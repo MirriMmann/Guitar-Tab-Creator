@@ -7,4 +7,6 @@
 - Не скрывать потери эффектов, неизвестные поля или неопределённость анализа. Не подменять номер версии GPIF для имитации совместимости.
 - Продукт локальный, без нейросетей и внешних AI API. Зависимости и внешние тестовые материалы фиксировать по версии/commit и контрольной сумме.
 - Для этапа 0: `npm test`, `npm run fixtures:fetch` (при отсутствии кэша), `npm run stage0`, `python scripts/inspect-gp-container.py artifacts/stage0/reference.gp`. В PowerShell при необходимости использовать `npm.cmd`.
+- Для этапа 1: `npm run setup`, `npm start`; проверки `npm test`, `npm run test:python`, `npm run build`, `npm run test:ui`, `.venv/Scripts/python.exe -m ruff check src tests scripts/check_real_media.py` (Linux: `.venv/bin/python`). Читать `docs/stage-1-report.md` и ADR 0002.
+- Не коммитить `real-test/`, `.local/`, `.tools/`, `.venv/`, сборку и браузерные артефакты. Ошибочные GP пользователя не являются эталоном точности.
 - `artifacts/`, `.cache/` и `node_modules/` не коммитить. Собственные маленькие контрольные GP-файлы и отчёт в `docs/reports/` допустимы; сторонние тестовые партитуры не добавлять в Git.

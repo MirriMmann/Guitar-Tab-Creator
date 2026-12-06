@@ -1,0 +1,505 @@
+"""Loopback-only API and bundled frontend for the manual review workstation."""
+
+import asyncio
+import base64
+import json
+import os
+import secrets
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+from uuid import uuid4
+
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import Field
+from starlette.concurrency import run_in_threadpool
+
+from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
+from .gp import ROOT, call_worker, import_gp
+from .media import Cancelled, prepare_media, source_frame
+from .project import Conflict, Projects, public_project, utc_now
+
+MEDIA_SUFFIXES = {".mp4", ".mov", ".mkv", ".wav", ".flac", ".mp3", ".m4a", ".webm"}
+
+
+class Command(StrictModel):
+    expected_revision: int = Field(ge=0)
+    idempotency_key: str = Field(min_length=8, max_length=128)
+    kind: str
+    payload: dict = Field(default_factory=dict)
+
+
+class LocalMedia(StrictModel):
+    relative_path: str = Field(max_length=512)
+
+
+def apply_command(state: dict, command: Command) -> dict:
+    payload = command.payload
+    if command.kind == "note":
+        event_id = payload.get("id")
+        address = next((address for address, value in state["event_ids"].items() if value == event_id), None)
+        event = next((e for e in state["score"]["events"] if e["address"] == address), None)
+        if event is None or event["track"] != state["selected_track"]:
+            raise ValueError("Выберите ноту текущей дорожки")
+        patch = NotePatch.model_validate(payload.get("patch", {})).model_dump(exclude_none=True)
+        if patch.get("fret", event["fret"]) > state["fret_count"]:
+            raise ValueError("Номер лада превышает число ладов инструмента")
+        timing = state["timing"].setdefault(event_id, {})
+        for key in ("onset_us", "offset_us"):
+            if key in patch:
+                timing[key] = patch.pop(key)
+        if "locked_fields" in patch:
+            state["locks"][event_id] = patch.pop("locked_fields")
+        if patch:
+            state["score"] = call_worker(
+                "patch", score_json=state["score"]["score_json"], address=address, patch=patch
+            )
+        updated = next(e for e in events_with_time(state) if e["id"] == event_id)
+        if updated["offset_us"] <= updated["onset_us"]:
+            raise ValueError("Конец ноты должен быть позже начала")
+    elif command.kind == "sync":
+        if not isinstance(payload.get("anchors"), list) or len(payload["anchors"]) > 128:
+            raise ValueError("Нужно от 0 до 128 точек синхронизации")
+        state["anchors"] = validate_anchors(payload["anchors"])
+    elif command.kind == "range":
+        start, end = payload.get("start_us"), payload.get("end_us")
+        if type(start) is not int or type(end) is not int or not 0 <= start < end <= 600_000_000:
+            raise ValueError("Неверный диапазон времени")
+        state["range"] = {"start_us": start, "end_us": end}
+        state["range_auto"] = False
+    elif command.kind == "track":
+        track = next((t for t in state["score"]["tracks"] if t["index"] == payload.get("track")), None)
+        if track is None or not track["editable"]:
+            raise ValueError("Для правок выберите одну шестиструнную гитарную дорожку")
+        state["selected_track"] = track["index"]
+    elif command.kind == "instrument":
+        capo, tuning, frets = payload.get("capo"), payload.get("tuning"), payload.get("fret_count")
+        if type(capo) is not int or not 0 <= capo <= 24 or type(frets) is not int or not 12 <= frets <= 36:
+            raise ValueError("Каподастр: 0–24; число ладов: 12–36")
+        if (
+            not isinstance(tuning, list)
+            or len(tuning) != 6
+            or any(type(t) is not int or not 20 <= t <= 100 for t in tuning)
+        ):
+            raise ValueError("Задайте MIDI-высоты шести открытых струн, от тонкой к толстой")
+        if any(e["fret"] > frets for e in state["score"]["events"] if e["track"] == state["selected_track"]):
+            raise ValueError("В партии есть ноты выше выбранного числа ладов")
+        state["score"] = call_worker(
+            "instrument",
+            score_json=state["score"]["score_json"],
+            track=state["selected_track"],
+            capo=capo,
+            tuning=tuning,
+        )
+        state["fret_count"] = frets
+    elif command.kind == "asset_alignment":
+        asset = next((a for a in state["assets"] if a["id"] == payload.get("id")), None)
+        offset, scale = payload.get("offset_us"), payload.get("scale")
+        if (
+            not asset
+            or type(offset) is not int
+            or not isinstance(scale, (int, float))
+            or not 0.1 <= scale <= 10
+        ):
+            raise ValueError("Неверное преобразование времени ресурса")
+        asset.update(offset_us=offset, scale=float(scale))
+    elif command.kind == "name":
+        name = payload.get("name", "").strip()
+        if not name or len(name) > 120:
+            raise ValueError("Имя проекта должно содержать 1–120 символов")
+        state["name"] = name
+    elif command.kind not in ("undo", "redo"):
+        raise ValueError("Неизвестная команда")
+    if command.kind in ("note", "instrument") and any(
+        not 0 <= event["base_midi"] <= 127 for event in state["score"]["events"]
+    ):
+        raise ValueError("Высота ноты выходит за диапазон MIDI 0–127")
+    return state
+
+
+class MediaJobs:
+    def __init__(self, projects: Projects):
+        self.projects = projects
+        self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="media")
+        self.cancels: dict[str, threading.Event] = {}
+        self.projects.recover_jobs()
+
+    def start(self, project_id: str, asset_id: str, source: Path) -> dict:
+        job = {
+            "id": str(uuid4()),
+            "project_id": project_id,
+            "asset_id": asset_id,
+            "status": "queued",
+            "stage": "queued",
+            "message": "Ожидание подготовки",
+            "created_at": utc_now(),
+            "project_revision": self.projects.get(project_id)["revision"],
+            "completed_units": 0,
+            "total_units": None,
+        }
+        cancel = threading.Event()
+        self.cancels[job["id"]] = cancel
+        self.projects.put_job(project_id, job)
+        self.executor.submit(self.run, job, source, cancel)
+        return job
+
+    def run(self, job: dict, source: Path, cancel: threading.Event):
+        project_id, asset_id = job["project_id"], job["asset_id"]
+
+        def progress(stage, message):
+            job.update(stage=stage, status="running", message=message)
+            self.projects.put_job(project_id, job)
+
+        try:
+            metadata = prepare_media(source, source.parent, cancel, progress)
+            if cancel.is_set():
+                raise Cancelled()
+
+            def attach(state):
+                asset = next((a for a in state["assets"] if a["id"] == asset_id), None)
+                if asset is None:
+                    raise Conflict("Импорт отменён через историю; результат не применён")
+                asset.update(
+                    {k: v for k, v in metadata.items() if k not in ("offset_us", "scale")}, status="ready"
+                )
+                if len(state["assets"]) == 1 and state.get("range_auto", False):
+                    state["range"] = {"start_us": 0, "end_us": metadata["duration_us"]}
+                return state
+
+            result = self.projects.change(
+                project_id,
+                None,
+                job["id"],
+                {"kind": "media_ready", "id": asset_id},
+                attach,
+                "Медиа подготовлены",
+            )
+            job.update(
+                status="completed", stage="done", message="Медиа готовы", project_revision=result["revision"]
+            )
+        except Exception as error:  # noqa: BLE001 -- persist all background job failures for recovery/UI
+            job.update(
+                status="cancelled" if isinstance(error, Cancelled) else "failed",
+                message=str(error) or "Подготовка отменена",
+            )
+        finally:
+            self.projects.put_job(project_id, job)
+            self.cancels.pop(job["id"], None)
+
+
+def create_app(data_root: Path | None = None, origin: str | None = None) -> FastAPI:
+    origin = origin or os.environ.get("TAB_REFINER_ORIGIN", "http://127.0.0.1:8765")
+    projects = Projects(data_root or Path(os.environ.get("TAB_REFINER_DATA", ROOT / ".local/projects")))
+    token = secrets.token_urlsafe(32)
+    jobs = MediaJobs(projects)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        for event in list(jobs.cancels.values()):
+            event.set()
+        jobs.executor.shutdown(wait=True, cancel_futures=True)
+
+    app = FastAPI(
+        title="Guitar Tab Refiner", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+    )
+    app.state.projects, app.state.jobs, app.state.token = projects, jobs, token
+
+    @app.middleware("http")
+    async def local_access(request: Request, call_next):
+        if request.headers.get("host") != origin.split("://")[1]:
+            return JSONResponse({"detail": "Недопустимый Host"}, 403)
+        request_origin = request.headers.get("origin")
+        if request_origin and request_origin != origin:
+            return JSONResponse({"detail": "Недопустимый Origin"}, 403)
+        if request.headers.get("sec-fetch-site") == "cross-site":
+            return JSONResponse({"detail": "Межсайтовый запрос запрещён"}, 403)
+        if request.url.path.startswith("/api/"):
+            bearer = request.headers.get("authorization", "").removeprefix("Bearer ")
+            cookie = request.cookies.get("tab_refiner_session", "")
+            if not secrets.compare_digest(bearer, token) and not secrets.compare_digest(cookie, token):
+                return JSONResponse(
+                    {"detail": "Откройте приложение заново для создания локальной сессии"}, 401
+                )
+            if (
+                request.method not in ("GET", "HEAD")
+                and not request_origin
+                and not secrets.compare_digest(bearer, token)
+            ):
+                return JSONResponse({"detail": "Для изменения проекта нужен Origin"}, 403)
+        response = await call_next(request)
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.url.path == "/":
+            response.set_cookie("tab_refiner_session", token, httponly=True, samesite="strict")
+        return response
+
+    @app.exception_handler(Conflict)
+    async def conflict_handler(request, error):
+        return JSONResponse({"detail": str(error)}, 409)
+
+    @app.exception_handler(ValueError)
+    async def value_handler(request, error):
+        return JSONResponse({"detail": str(error)}, 422)
+
+    @app.exception_handler(FileNotFoundError)
+    async def missing_handler(request, error):
+        return JSONResponse({"detail": "Файл или проект не найден"}, 404)
+
+    @app.get("/api/v1/projects")
+    def list_projects():
+        return projects.list()
+
+    async def new_project(data: bytes, filename: str, name: str):
+        score = await run_in_threadpool(import_gp, data)
+        state = await run_in_threadpool(projects.create, score, data, name, filename)
+        return public_project(state)
+
+    @app.post("/api/v1/projects")
+    async def create_project(request: Request, file: Annotated[UploadFile, File()]):
+        data = await file.read(32 * 1024 * 1024 + 1)
+        return await new_project(data, file.filename or "draft.gp", request.query_params.get("name", ""))
+
+    @app.post("/api/v1/example")
+    async def example():
+        return await new_project(
+            (ROOT / "tests/fixtures/stage0/reference.gp").read_bytes(), "reference.gp", "Учебный проект"
+        )
+
+    @app.get("/api/v1/projects/{project_id}")
+    def get_project(project_id: str):
+        return public_project(projects.get(project_id))
+
+    @app.get("/api/v1/projects/{project_id}/original-score")
+    async def original_score(project_id: str):
+        return await run_in_threadpool(
+            import_gp, (projects.directory(project_id) / "original.gp").read_bytes()
+        )
+
+    @app.post("/api/v1/projects/{project_id}/commands")
+    async def command(project_id: str, body: Command):
+        state = await run_in_threadpool(
+            projects.change,
+            project_id,
+            body.expected_revision,
+            body.idempotency_key,
+            body.model_dump(exclude={"expected_revision", "idempotency_key"}),
+            lambda state: apply_command(state, body),
+            body.kind,
+        )
+        return public_project(state)
+
+    @app.get("/api/v1/local-tests")
+    def local_tests():
+        folder = ROOT / "real-test"
+        if not folder.exists():
+            return []
+        return [
+            {
+                "relative_path": str(path.relative_to(folder)).replace("\\", "/"),
+                "name": path.name,
+                "bytes": path.stat().st_size,
+                "type": "media" if path.suffix.lower() in MEDIA_SUFFIXES else "gp",
+            }
+            for path in sorted(folder.rglob("*"))
+            if path.is_file()
+            and path.suffix.lower() in MEDIA_SUFFIXES | {".gp", ".gp3", ".gp4", ".gp5", ".gpx"}
+        ]
+
+    def local_file(relative_path: str) -> Path:
+        folder = (ROOT / "real-test").resolve()
+        path = (folder / relative_path).resolve()
+        if not path.is_relative_to(folder) or not path.is_file():
+            raise FileNotFoundError()
+        return path
+
+    @app.post("/api/v1/projects/local")
+    async def local_project(body: LocalMedia):
+        path = local_file(body.relative_path)
+        if path.suffix.lower() not in {".gp", ".gp3", ".gp4", ".gp5", ".gpx"}:
+            raise ValueError("Выберите GP-файл")
+        if path.stat().st_size > 32 * 1024 * 1024:
+            raise ValueError("GP-файл слишком большой")
+        return await new_project(path.read_bytes(), path.name, path.stem)
+
+    def start_asset(project_id: str, source_name: str, copy_source) -> dict:
+        projects.directory(project_id)
+        if any(j["status"] in ("queued", "running") for j in projects.jobs(project_id)):
+            raise Conflict("Дождитесь подготовки предыдущего файла или отмените её")
+        suffix = Path(source_name).suffix.lower()
+        if suffix not in MEDIA_SUFFIXES:
+            raise ValueError("Поддерживаются MP4/MOV/MKV/WebM, WAV/FLAC/MP3/M4A")
+        asset_id = str(uuid4())
+        directory = projects.directory(project_id) / "assets" / asset_id
+        directory.mkdir()
+        destination = directory / ("source" + suffix)
+        copy_source(destination)
+        asset = {
+            "id": asset_id,
+            "name": Path(source_name).name,
+            "source_file": destination.name,
+            "status": "preparing",
+            "offset_us": 0,
+            "scale": 1.0,
+        }
+        projects.change(
+            project_id,
+            None,
+            str(uuid4()),
+            {"kind": "media_import", "id": asset_id},
+            lambda state: {**state, "assets": [*state["assets"], asset]},
+            "Импорт медиа",
+        )
+        return jobs.start(project_id, asset_id, destination)
+
+    @app.post("/api/v1/projects/{project_id}/media/local")
+    async def add_local_media(project_id: str, body: LocalMedia):
+        path = local_file(body.relative_path)
+        if path.stat().st_size > 2 * 1024**3:
+            raise ValueError("Лимит файла — 2 ГБ")
+        import shutil
+
+        return await run_in_threadpool(
+            start_asset, project_id, path.name, lambda destination: shutil.copyfile(path, destination)
+        )
+
+    @app.post("/api/v1/projects/{project_id}/media")
+    async def upload_media(project_id: str, file: Annotated[UploadFile, File()]):
+        def copy(destination):
+            size = 0
+            with destination.open("wb") as output:
+                while chunk := file.file.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > 2 * 1024**3:
+                        raise ValueError("Лимит файла — 2 ГБ")
+                    output.write(chunk)
+
+        return await run_in_threadpool(start_asset, project_id, file.filename or "media.mp4", copy)
+
+    @app.get("/api/v1/projects/{project_id}/jobs")
+    def list_jobs(project_id: str):
+        return projects.jobs(project_id)
+
+    @app.get("/api/v1/projects/{project_id}/jobs/{job_id}/events")
+    async def job_events(project_id: str, job_id: str):
+        async def generate():
+            while True:
+                job = next((j for j in projects.jobs(project_id) if j["id"] == job_id), None)
+                if job is None:
+                    break
+                yield f"data: {json.dumps(job, ensure_ascii=False)}\n\n"
+                if job["status"] not in ("queued", "running"):
+                    break
+                await asyncio.sleep(0.3)
+
+        return StreamingResponse(
+            generate(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+        )
+
+    @app.post("/api/v1/projects/{project_id}/jobs/{job_id}/cancel")
+    def cancel_job(project_id: str, job_id: str):
+        if not any(j["id"] == job_id for j in projects.jobs(project_id)):
+            raise FileNotFoundError()
+        event = jobs.cancels.get(job_id)
+        if event:
+            event.set()
+        return {"requested": True}
+
+    def asset_info(project_id: str, asset_id: str):
+        state = projects.get(project_id)
+        asset = next((a for a in state["assets"] if a["id"] == asset_id), None)
+        if not asset or asset["status"] != "ready":
+            raise FileNotFoundError()
+        return asset, projects.directory(project_id) / "assets" / asset["id"]
+
+    @app.get("/api/v1/projects/{project_id}/assets/{asset_id}/file/{kind}")
+    def media_file(project_id: str, asset_id: str, kind: str):
+        asset, folder = asset_info(project_id, asset_id)
+        mapping = {"video": "preview.mp4", "audio": "audio.wav", "source": asset["source_file"]}
+        if kind not in mapping:
+            raise FileNotFoundError()
+        path = folder / mapping[kind]
+        if not path.is_file():
+            raise FileNotFoundError()
+        return FileResponse(path)
+
+    @app.get("/api/v1/projects/{project_id}/assets/{asset_id}/frame")
+    async def frame(project_id: str, asset_id: str, time_us: int):
+        asset, folder = asset_info(project_id, asset_id)
+        if not asset["has_video"] or not 0 <= time_us <= asset["duration_us"]:
+            raise ValueError("Кадр вне диапазона видео")
+        data, pts = await run_in_threadpool(
+            source_frame, str(folder / asset["source_file"]), time_us, asset["source_start_us"]
+        )
+        return Response(
+            data,
+            media_type="image/png",
+            headers={"X-Frame-PTS-US": str(pts), "Cache-Control": "private, max-age=3600"},
+        )
+
+    @app.post("/api/v1/projects/{project_id}/export/{kind}")
+    async def export_project(project_id: str, kind: str, request: Request):
+        state = projects.get(project_id)
+        expected = request.query_params.get("revision")
+        if expected is None or int(expected) != state["revision"]:
+            raise Conflict("Перед экспортом обновите ревизию проекта")
+        if kind == "json":
+            data = json.dumps(
+                {
+                    "schema_version": 1,
+                    "project_id": project_id,
+                    "revision": state["revision"],
+                    "original": state["original"],
+                    "original_events": state["original_events"],
+                    "anchors": state["anchors"],
+                    "events": events_with_time(state),
+                    "diagnostics": state["score"]["diagnostics"],
+                    "history": "Manual edits; no automatic corrections at stage 1",
+                },
+                ensure_ascii=False,
+                indent=2,
+            ).encode()
+        elif kind in ("gp", "midi"):
+            if any(d["track"] == state["selected_track"] for d in state["score"]["diagnostics"]):
+                raise ValueError("Исправьте длительности в отмеченных тактах перед экспортом")
+            response = await run_in_threadpool(
+                call_worker, "export" if kind == "gp" else "midi", score_json=state["score"]["score_json"]
+            )
+            data = base64.b64decode(response["data"])
+        else:
+            raise FileNotFoundError()
+        destination = (
+            projects.directory(project_id)
+            / "exports"
+            / f"revision-{state['revision']}.{kind if kind != 'midi' else 'mid'}"
+        )
+        if projects.get(project_id)["revision"] != state["revision"]:
+            raise Conflict("Проект изменился во время экспорта. Повторите экспорт текущей ревизии")
+        temporary = destination.with_suffix(destination.suffix + f".{uuid4()}.tmp")
+        temporary.write_bytes(data)
+        temporary.replace(destination)
+        return FileResponse(destination, filename=f"corrected.{kind if kind != 'midi' else 'mid'}")
+
+    frontend = ROOT / "apps/web/dist"
+    font = ROOT / "node_modules/@coderline/alphatab/dist/font"
+    soundfont = ROOT / "node_modules/@coderline/alphatab/dist/soundfont"
+    if font.exists():
+        app.mount("/alphatab/font", StaticFiles(directory=font), name="fonts")
+    if soundfont.exists():
+        app.mount("/alphatab/soundfont", StaticFiles(directory=soundfont), name="soundfont")
+    if font.parent.exists():
+        app.mount("/alphatab", StaticFiles(directory=font.parent), name="alphatab-modules")
+    if (frontend / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="frontend-assets")
+
+    @app.get("/")
+    def home():
+        if (frontend / "index.html").is_file():
+            return FileResponse(frontend / "index.html")
+        return Response("Сначала выполните npm run build", status_code=503)
+
+    return app

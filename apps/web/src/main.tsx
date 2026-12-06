@@ -1,0 +1,169 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Score, type TabApi } from './Score';
+import { Waveform } from './Waveform';
+import { API, api, assetUrl, beatTime, jsonPost, pitch, seconds, timeBeat, value } from './types';
+import type { Asset, Event as NoteEvent, Job, Project, Track } from './types';
+import './style.css';
+
+type LocalFile={relative_path:string;name:string;bytes:number;type:string};
+const supportedGP=/\.(gp|gp3|gp4|gp5|gpx)$/i;
+function App(){
+  const [project,setProject]=useState<Project|null>(null),[projects,setProjects]=useState<{id:string;name:string;revision:number}[]>([]);
+  const [catalog,setCatalog]=useState<LocalFile[]>([]),[selected,setSelected]=useState('');
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [time,setTime]=useState(0),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1),[loop,setLoop]=useState(false);
+  const [job,setJob]=useState<Job|null>(null),[original,setOriginal]=useState(false),[originalJson,setOriginalJson]=useState('');
+  const [audioId,setAudioId]=useState(''),[videoId,setVideoId]=useState(''),[soundMode,setSoundMode]=useState('original');
+  const [precise,setPrecise]=useState(false),[zoom,setZoom]=useState(1),[origin,setOrigin]=useState('50% 50%');
+  const [tabApi,setTabApi]=useState<TabApi|null>(null),[page,setPage]=useState<'notes'|'sync'|'media'>('notes');
+  const [rangeStart,setRangeStart]=useState('0'),[rangeEnd,setRangeEnd]=useState('20');
+  const [anchorBeat,setAnchorBeat]=useState('0'),[anchorTime,setAnchorTime]=useState('0');
+  const audio=useRef<HTMLAudioElement>(null),video=useRef<HTMLVideoElement>(null),gpInput=useRef<HTMLInputElement>(null),mediaInput=useRef<HTMLInputElement>(null);
+  const projectRef=useRef(project),timeRef=useRef(time),playingRef=useRef(playing),apiRef=useRef(tabApi);
+  projectRef.current=project;timeRef.current=time;playingRef.current=playing;apiRef.current=tabApi;
+  const event=project?.events.find(e=>e.id===selected);
+  const track=project?.score.tracks.find(t=>t.index===project.selected_track);
+  const ready=project?.assets.filter(a=>a.status==='ready')||[];
+  const sound=ready.find(a=>a.id===audioId&&a.has_audio)||ready.find(a=>a.has_audio);
+  const picture=ready.find(a=>a.id===videoId&&a.has_video)||ready.find(a=>a.has_video);
+  const events=project?.events.filter(e=>e.track===project.selected_track)||[];
+
+  const refresh=useCallback(async(id:string)=>{const p=await api<Project>(`/projects/${id}`);setProject(p);return p;},[]);
+  const openProject=async(id:string)=>{try{setPlaying(false);audio.current?.pause();tabApi?.stop();setBusy(true);const p=await refresh(id);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');setTime(0);setOriginal(false);localStorage.setItem('lastProject',id);const js=await api<Job[]>(`/projects/${id}/jobs`);setJob(js.find(j=>['running','queued'].includes(j.status))||null);const last=js.at(-1);if(last&&['failed','interrupted'].includes(last.status))setError(last.message);}catch(e){setError(String(e));}finally{setBusy(false);}};
+  useEffect(()=>{api<typeof projects>('/projects').then(setProjects).catch(e=>setError(e.message));api<LocalFile[]>('/local-tests').then(setCatalog).catch(()=>{});const id=localStorage.getItem('lastProject');if(id)void openProject(id);},[]);
+  useEffect(()=>{setOriginalJson('');setOriginal(false);setAudioId('');setVideoId('');setPrecise(false);},[project?.id]);
+  useEffect(()=>{if(!project)return;setRangeStart(seconds(project.range.start_us));setRangeEnd(seconds(project.range.end_us));},[project?.id,project?.range.start_us,project?.range.end_us]);
+  useEffect(()=>{if(!project)return;const note=project.events.find(e=>e.track===project.selected_track&&e.id===selected);if(!note)setSelected(project.events.find(e=>e.track===project.selected_track)?.id||'');},[project?.revision]);
+  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),4500);return()=>clearTimeout(timer);},[notice]);
+  useEffect(()=>{if(!tabApi)return;const finished=()=>{setPlaying(false);audio.current?.pause();video.current?.pause();};tabApi.playerFinished.on(finished);return()=>tabApi.playerFinished.off(finished);},[tabApi]);
+
+  const command=async(kind:string,payload:unknown={})=>{
+    const p=projectRef.current;if(!p)return;
+    setError('');setBusy(true);
+    try{const result=await api<Project>(`/projects/${p.id}/commands`,jsonPost({kind,payload,expected_revision:p.revision,idempotency_key:crypto.randomUUID()}));setProject(result);return result;}
+    catch(e){setError((e as Error).message);if((e as {status:number}).status===409)await refresh(p.id);}
+    finally{setBusy(false);}
+  };
+  const create=async(file?:File)=>{setBusy(true);setError('');try{let p:Project;if(file){const data=new FormData();data.append('file',file);p=await api<Project>('/projects',{method:'POST',body:data});}else p=await api<Project>('/example',{method:'POST'});setProject(p);setSelected(p.events[0]?.id||'');localStorage.setItem('lastProject',p.id);setTime(0);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+  const importMedia=async(file?:File,local?:LocalFile)=>{if(!project)return;setError('');setBusy(true);try{let result:Job;if(local)result=await api<Job>(`/projects/${project.id}/media/local`,jsonPost({relative_path:local.relative_path}));else{const data=new FormData();data.append('file',file!);result=await api<Job>(`/projects/${project.id}/media`,{method:'POST',body:data});}setJob(result);await refresh(project.id);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+  useEffect(()=>{if(!job||!project||!['queued','running'].includes(job.status))return;
+    const stream=new EventSource(`${API}/projects/${project.id}/jobs/${job.id}/events`);
+    stream.onmessage=e=>{const update=JSON.parse(e.data) as Job;setJob(update);if(!['running','queued'].includes(update.status)){stream.close();void refresh(project.id);if(update.status==='completed')setNotice('Медиа готовы. Выберите ноту и поставьте точки синхронизации.');else setError(update.message);}};
+    stream.onerror=()=>{stream.close();setError('Соединение с подготовкой прервано. Откройте проект повторно, чтобы проверить состояние.');};return()=>stream.close();
+  },[job?.id,project?.id]);
+
+  const seek=(target:number)=>{
+    const p=projectRef.current;if(!p)return;const t=Math.max(0,target);setPrecise(false);setTime(t);timeRef.current=t;
+    if(audio.current&&sound){audio.current.currentTime=Math.max(0,(t*1e6-sound.offset_us)/sound.scale/1e6-(sound.audio_start_us||0)/1e6);}
+    if(video.current&&picture)video.current.currentTime=Math.max(0,(t*1e6-picture.offset_us)/picture.scale/1e6);
+    if(apiRef.current)apiRef.current.tickPosition=Math.max(0,timeBeat(t,p)*960);
+  };
+  const chooseNote=(note:NoteEvent)=>{setSelected(note.id);seek(note.onset_us/1e6);setAnchorBeat(String(value(note.beat_position)));setAnchorTime(seconds(note.onset_us));};
+  const togglePlay=async()=>{
+    if(playingRef.current){audio.current?.pause();video.current?.pause();tabApi?.pause();setPlaying(false);return;}
+    if(soundMode!=='original'&&!tabApi?.isReadyForPlayback){setError('Синтез ещё загружается. Подождите несколько секунд или выберите оригинал.');return;}
+    if(soundMode!=='tab'&&!sound&&!picture){setError('Для воспроизведения оригинала добавьте видео или аудио.');return;}
+    setPrecise(false);setError('');
+    if(soundMode!=='tab'&&audio.current&&sound){audio.current.playbackRate=speed/sound.scale;audio.current.preservesPitch=true;try{await audio.current.play();}catch(e){setError((e as Error).message);return;}}
+    if(soundMode!=='original'&&tabApi){tabApi.playbackSpeed=speed;tabApi.play();}
+    if(video.current){video.current.playbackRate=speed/(picture?.scale||1);void video.current.play().catch(()=>{});}
+    setPlaying(true);
+  };
+  useEffect(()=>{let handle=0;const update=()=>{
+    const p=projectRef.current;if(p&&playingRef.current){
+      let t=timeRef.current;
+      if(soundMode==='tab'&&apiRef.current)t=beatTime(apiRef.current.tickPosition/960,p);
+      else if(audio.current&&sound)t=(audio.current.currentTime*1e6+(sound.audio_start_us||0))*sound.scale/1e6+sound.offset_us/1e6;
+      else if(video.current&&picture)t=video.current.currentTime*picture.scale+picture.offset_us/1e6;
+      if(loop&&t>=p.range.end_us/1e6){seek(p.range.start_us/1e6);t=p.range.start_us/1e6;}
+      if(soundMode!=='tab'&&audio.current?.ended){setPlaying(false);apiRef.current?.pause();video.current?.pause();}
+      if(soundMode!=='tab'&&!sound&&video.current?.ended){setPlaying(false);apiRef.current?.pause();}
+      if(video.current&&picture){const target=(t*1e6-picture.offset_us)/picture.scale/1e6;if(Math.abs(video.current.currentTime-target)>.08)video.current.currentTime=Math.max(0,target);}
+      if(apiRef.current&&soundMode!=='tab'){
+        const beat=timeBeat(t,p),target=beat*960;
+        if(soundMode==='both'){
+          const ratio=(beatTime(beat+.1,p)-beatTime(beat,p))/(.1*60/(p.score.tempo.findLast(x=>x.beat<=beat)?.bpm||120));
+          apiRef.current.playbackSpeed=speed/Math.max(.1,ratio);
+          if(Math.abs(apiRef.current.tickPosition-target)>100)apiRef.current.tickPosition=Math.max(0,target);
+        }else apiRef.current.tickPosition=Math.max(0,target);
+      }
+      setTime(t);timeRef.current=t;
+      const current=p.events.findLast(e=>e.track===p.selected_track&&e.onset_us<=t*1e6);if(current)setSelected(current.id);
+    }handle=requestAnimationFrame(update);
+  };handle=requestAnimationFrame(update);return()=>cancelAnimationFrame(handle);},[sound,picture,soundMode,loop,speed]);
+  useEffect(()=>{if(audio.current)audio.current.playbackRate=speed/(sound?.scale||1);if(video.current)video.current.playbackRate=speed/(picture?.scale||1);if(tabApi)tabApi.playbackSpeed=speed;},[speed]);
+
+  const step=(direction:number)=>{if(!picture)return;audio.current?.pause();video.current?.pause();tabApi?.pause();setPlaying(false);const t=(timeRef.current*1e6-picture.offset_us)/picture.scale;const frames=picture.frames_us;const next=direction>0?frames.find(v=>v>t+2):frames.findLast(v=>v<t-2);if(next!==undefined){seek((next*picture.scale+picture.offset_us)/1e6);setPrecise(true);}};
+  useEffect(()=>{const handler=(e:KeyboardEvent)=>{
+    if((e.target as HTMLElement).closest('input,textarea,select,[contenteditable]'))return;
+    if(e.code==='Space'){e.preventDefault();void togglePlay();}
+    if(e.key==='ArrowRight'){e.preventDefault();step(1);}if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();void command(e.shiftKey?'redo':'undo');}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();setNotice('Все подтверждённые правки уже сохранены локально.');}
+  };window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);});
+
+  const exportFile=async(kind:string)=>{if(!project)return;setBusy(true);setError('');try{const response=await fetch(`${API}/projects/${project.id}/export/${kind}?revision=${project.revision}`,{method:'POST'});if(!response.ok){const j=await response.json();throw Error(j.detail);}const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=`${project.name}-corrected.${kind==='midi'?'mid':kind}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice(kind==='gp'?'GP экспортирован. Для GP7 возможно предупреждение о версии файла.':'Файл экспортирован.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+  const showOriginal=async()=>{if(!project)return;if(!originalJson){try{const s=await api<{score_json:string}>(`/projects/${project.id}/original-score`);setOriginalJson(s.score_json);}catch(e){setError((e as Error).message);return;}}setOriginal(!original);};
+  const syncAnchor=async()=>{const beat=Number(anchorBeat),t=Number(anchorTime);if(!project||!Number.isFinite(beat)||!Number.isFinite(t)){setError('Введите долю и время числами');return;}const denominator=960;await command('sync',{anchors:[...project.anchors,{beat:{num:Math.round(beat*denominator),den:denominator},time_us:Math.round(t*1e6)}]});};
+  const mediaBusy=job&&['queued','running'].includes(job.status);
+
+  return <div className="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(!file)return;if(supportedGP.test(file.name))void create(file);else if(project)void importMedia(file);}}>
+    <header className="header"><button className="brand" onClick={()=>{audio.current?.pause();tabApi?.stop();setPlaying(false);setProject(null);void api<typeof projects>('/projects').then(setProjects);}} aria-label="Все проекты"><span className="brandmark">≋</span><span>GUITAR TAB <b>REFINER</b><small>ЛОКАЛЬНОЕ РАБОЧЕЕ МЕСТО</small></span></button>
+      {project?<><div className="projectTitle"><span className="eyebrow">ПРОЕКТ</span><strong>{project.name}</strong></div><span className="saveStatus"><i/>{busy?'Сохранение…':`Сохранено · рев. ${project.revision}`}</span><div className="historyButtons"><button disabled={busy||!project.can_undo} onClick={()=>void command('undo')} title="Отменить · Ctrl+Z" aria-label="Отменить">↶</button><button disabled={busy||!project.can_redo} onClick={()=>void command('redo')} title="Повторить · Ctrl+Shift+Z" aria-label="Повторить">↷</button></div><details className="exportMenu"><summary className="primary">Экспорт ↗</summary><div><button disabled={busy} onClick={()=>void exportFile('gp')}>Guitar Pro · .gp</button><button disabled={busy} onClick={()=>void exportFile('midi')}>MIDI · .mid</button><button disabled={busy} onClick={()=>void exportFile('json')}>Отчёт · .json</button><small>Вся партитура. Перед GP проверяется сохранение музыкальных данных.</small></div></details></>:<span className="localBadge"><i/> Без облака и нейросетей</span>}
+    </header>
+    {error&&<div className="banner error" role="alert"><span>{error}</span><button onClick={()=>setError('')} aria-label="Закрыть ошибку">×</button></div>}
+    {notice&&<div className="banner notice" role="status">{notice}</div>}
+    <input ref={gpInput} className="hidden" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" onChange={e=>{if(e.target.files?.[0])void create(e.target.files[0]);e.target.value='';}}/>
+    <input ref={mediaInput} className="hidden" type="file" accept="video/*,audio/*,.mkv,.flac" onChange={e=>{if(e.target.files?.[0])void importMedia(e.target.files[0]);e.target.value='';}}/>
+    {!project?<main className="home"><div className="intro"><span className="eyebrow accent">ЭТАП 1 · РУЧНАЯ СВЕРКА</span><h1>От черновика<br/>к точной партии<span>.</span></h1><p>Открой табулатуру и запись исполнения.<br/>Сопоставь ноты, проверь спорные места и сохрани исправления.</p><div className="introActions"><button className="primary large" disabled={busy} onClick={()=>gpInput.current?.click()}>Открыть Guitar Pro ↗</button><button className="secondary large" disabled={busy} onClick={()=>void create()}>Учебный проект</button></div><small>Перетащи .gp, .gp5 или .gpx в это окно. Исходные файлы сохраняются отдельно от правок.</small><div className="workflow"><span><b>01</b> Таб и запись</span><span><b>02</b> Синхронизация</span><span><b>03</b> Правка и экспорт</span></div></div><section className="projectLibrary"><div className="panelTitle"><h2>Твои проекты</h2><span>{projects.length}</span></div>{projects.length?projects.map(p=><button className="projectCard" key={p.id} onClick={()=>void openProject(p.id)}><span className="fileIcon">♬</span><span><strong>{p.name}</strong><small>Локальный проект · ревизия {p.revision}</small></span><span>↗</span></button>):<div className="emptyLibrary"><span>⌁</span><h3>Здесь будут твои партии</h3><p>Проекты сохраняются автоматически.<br/>Можно вернуться к работе после закрытия приложения.</p></div>}<div className="privacyNote"><span>●</span><p>Твои записи остаются на этом компьютере. На этапе 1 исправления вносятся вручную.</p></div></section></main>:<>
+      <div className="workspaceBar"><label>Партия <select aria-label="Партия" value={project.selected_track} disabled={busy} onChange={e=>{setOriginalJson('');void command('track',{track:Number(e.target.value)});}}>{project.score.tracks.map(t=><option key={t.index} value={t.index} disabled={!t.editable}>{t.index+1}. {t.name}{!t.editable?' · просмотр':''}</option>)}</select></label><span className="subtle">{project.score.bar_count} тактов · {events.length} нот</span><span className="workspaceHint">Пробел — воспроизведение &nbsp; ← → — кадры</span><button className="secondary" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>＋ Видео / аудио</button></div>
+      <main className="workspace"><section className="leftColumn"><section className="panel videoPanel"><div className="panelTitle"><h2>Запись исполнения</h2><div className="inline"><span className="miniTag">{picture?`${picture.width}×${picture.height}`:'МЕДИА'}</span>{picture&&<label className="zoom">Масштаб <select value={zoom} onChange={e=>setZoom(Number(e.target.value))}><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option><option value={3}>3×</option></select></label>}</div></div>
+      <div className="videoViewport" onPointerMove={e=>{if(zoom>1){const r=e.currentTarget.getBoundingClientRect();setOrigin(`${(e.clientX-r.left)/r.width*100}% ${(e.clientY-r.top)/r.height*100}%`);}}}>
+        {picture?<><video ref={video} src={assetUrl(project,picture,'video')} muted playsInline preload="auto" style={{transform:`scale(${zoom})`,transformOrigin:origin}}/>{precise&&!playing&&<img alt="Исходный кадр по PTS" src={`${API}/projects/${project.id}/assets/${picture.id}/frame?time_us=${Math.max(0,Math.round((time*1e6-picture.offset_us)/picture.scale))}`} style={{transform:`scale(${zoom})`,transformOrigin:origin}}/>}<span className="videoCaption">{precise&&!playing?'ИСХОДНЫЙ КАДР · PTS':'ПРОКСИ ДЛЯ ПРОСМОТРА'}</span></>:<div className="videoEmpty"><span className="playOutline">▷</span><h3>Добавь запись исполнения</h3><p>Видео грифа или отдельную звуковую дорожку</p><button className="secondary" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>Выбрать файл</button></div>}
+      </div><div className="mediaStrip"><span>{picture?.name||sound?.name||'MP4 · MOV · MKV · WAV · FLAC · MP3'}</span>{picture&&<span>{picture.frames_us.length} исходных кадров</span>}</div></section>
+      <section className="panel wavePanel"><div className="panelTitle"><h2>Звуковая волна</h2><span className="subtle">Клик — переход · протяжка — участок</span></div><Waveform asset={sound} project={project} time={time} onSeek={seek} onRange={(a,b)=>void command('range',{start_us:Math.round(a*1e6),end_us:Math.round(b*1e6)})}/><div className="transport"><div className="inline"><button disabled={!picture} onClick={()=>step(-1)} aria-label="Предыдущий кадр">Ⅰ‹</button><button className="play" onClick={()=>void togglePlay()} aria-label={playing?'Пауза':'Воспроизвести'}>{playing?'Ⅱ':'▶'}</button><button disabled={!picture} onClick={()=>step(1)} aria-label="Следующий кадр">›Ⅰ</button><span className="timecode">{time.toFixed(3)}<small> / {((sound?.duration_us||picture?.duration_us||project.range.end_us)/1e6).toFixed(3)} c</small></span></div><div className="inline"><button className={loop?'active':''} onClick={()=>setLoop(!loop)} aria-label="Повтор участка" aria-pressed={loop}>↻</button><select aria-label="Скорость" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[.25,.5,.75,1,1.25,1.5].map(s=><option key={s} value={s}>{s}×</option>)}</select><select aria-label="Источник звучания" value={soundMode} onChange={e=>{audio.current?.pause();video.current?.pause();tabApi?.pause();setPlaying(false);setSoundMode(e.target.value);}}><option value="original">Оригинал</option><option value="tab">Синтез таба</option><option value="both">Оригинал + таб</option></select></div></div><div className="rangeEditor"><span className="eyebrow">УЧАСТОК</span><label>От <input aria-label="Начало участка" value={rangeStart} onChange={e=>setRangeStart(e.target.value)}/></label><label>До <input aria-label="Конец участка" value={rangeEnd} onChange={e=>setRangeEnd(e.target.value)}/></label><button disabled={busy} onClick={()=>void command('range',{start_us:Math.round(Number(rangeStart)*1e6),end_us:Math.round(Number(rangeEnd)*1e6)})}>Задать</button><span className="subtle">секунды</span></div></section>
+      <section className="panel scorePanel"><div className="panelTitle"><h2>Табулатура <span className="count">{track?.name}</span></h2><button className={original?'active':''} onClick={()=>void showOriginal()}>{original?'Показать результат':'Исходный таб'}</button></div>{original&&<div className="sourceNotice">Исходная партия · выбор нот доступен, правки применяются к результату</div>}<div className="scoreScroll"><Score scoreJson={original&&originalJson?originalJson:project.score.score_json} track={project.selected_track} onApi={setTabApi} onError={setError} onNote={address=>{const note=project.events.find(e=>e.address===address);if(note)chooseNote(note);}}/></div></section></section>
+      <aside className="rightColumn"><nav className="tabs"><button className={page==='notes'?'selected':''} onClick={()=>setPage('notes')}>Ноты</button><button className={page==='sync'?'selected':''} onClick={()=>setPage('sync')}>Синхронизация</button><button className={page==='media'?'selected':''} onClick={()=>setPage('media')}>Файлы</button></nav>
+        {page==='notes'?<><div className="notesList"><div className="listHeading"><span>НОТА / АППЛИКАТУРА</span><span>ВРЕМЯ</span></div>{events.map(n=>{const old=project.original_events?.find(e=>e.address===n.address);const changed=old&&(old.fret!==n.fret||old.string!==n.string||old.duration!==n.duration||old.dots!==n.dots);return <button key={n.id} className={`noteRow ${selected===n.id?'selected':''}`} onClick={()=>chooseNote(n)} aria-label={`Такт ${n.bar+1}, струна ${n.string}, лад ${n.fret}`}><span className="barNumber">{n.bar+1}</span><span className="notePitch">{pitch(n.base_midi)}<small>{n.string} струна · {n.fret} лад {n.bend_points.length?'· bend':''}</small></span><span className="noteTime">{seconds(n.onset_us)}<small>{changed?'правка':n.locked_fields.length?'закреплено':`${value(n.duration_beats)} дол.`}</small></span><span className={changed?'changeDot':'rowDot'}/></button>;})}</div>{event?<NoteEditor key={`${event.id}-${project.revision}`} note={event} original={project.original_events?.find(e=>e.address===event.address)} disabled={busy} onApply={patch=>void command('note',{id:event.id,patch})}/>:<div className="emptySmall">Выбери ноту в табе или списке</div>}</>:page==='sync'?<section className="settingsPanel"><span className="eyebrow accent">ПРИВЯЗКА ТАБА К ЗАПИСИ</span><h3>Поставь опорные точки</h3><p>Выбери ноту и найди её начало в записи. Одна точка задаёт сдвиг; две и более уточняют темп между ними.</p><label>Доля в партии (с нуля)<input aria-label="Доля точки" type="number" step="0.25" value={anchorBeat} onChange={e=>setAnchorBeat(e.target.value)}/></label><label>Время в записи, с<input aria-label="Время точки" type="number" step="0.001" value={anchorTime} onChange={e=>setAnchorTime(e.target.value)}/></label><div className="inline"><button className="secondary" onClick={()=>setAnchorTime(timeRef.current.toFixed(3))}>Текущее время</button><button className="primary" disabled={busy} onClick={()=>void syncAnchor()}>Добавить точку</button></div><div className="anchorList">{project.anchors.map((a,i)=><div key={i}><span>Доля <b>{value(a.beat)}</b></span><span>→ {seconds(a.time_us)} c</span><button aria-label={`Удалить точку ${i+1}`} disabled={busy} onClick={()=>void command('sync',{anchors:project.anchors.filter((_,j)=>j!==i)})}>×</button></div>)}</div><Instrument key={`${project.id}-${project.revision}`} track={track} frets={project.fret_count} disabled={busy} onSave={p=>void command('instrument',p)}/></section>:<section className="settingsPanel"><span className="eyebrow accent">ИСТОЧНИКИ ПРОЕКТА</span><h3>Видео и звук</h3><p>Подготовленные копии и исходники хранятся в каталоге проекта. Дополнительное аудио можно сдвинуть относительно видео.</p>{ready.map(a=><div className="assetCard" key={a.id}><strong>{a.name}</strong><small>{(a.duration_us/1e6).toFixed(2)} c · {a.has_video?`${a.width}×${a.height}`:`${a.channels} кан.`}</small><div className="inline">{a.has_video&&<button className={picture?.id===a.id?'active':''} onClick={()=>setVideoId(a.id)}>Видео</button>}{a.has_audio&&<button className={sound?.id===a.id?'active':''} onClick={()=>setAudioId(a.id)}>Звук</button>}</div><AssetAlignment asset={a} disabled={busy} onSave={p=>void command('asset_alignment',p)}/></div>)}<button className="secondary full" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>＋ Выбрать медиафайл</button><h4>Локальный набор real-test</h4>{catalog.filter(f=>f.type==='media').map(f=><button className="localFile" key={f.relative_path} disabled={busy||!!mediaBusy} onClick={()=>void importMedia(undefined,f)}><span>▷</span><span>{f.name}<small>{(f.bytes/1024/1024).toFixed(1)} МБ</small></span><span>＋</span></button>)}{!catalog.length&&<small>Добавь записи в real-test. Папка исключена из Git.</small>}</section>}
+        {mediaBusy&&<div className="jobStatus" role="status"><span className="spinner"/><div><strong>Подготовка медиа</strong><small>{job.message}</small></div><button onClick={()=>void api(`/projects/${project.id}/jobs/${job.id}/cancel`,{method:'POST'})}>Отмена</button></div>}
+        {project.score.diagnostics.filter(d=>d.track===project.selected_track).length>0&&<div className="diagnostics" role="status"><strong>Проверь ритм тактов</strong>{project.score.diagnostics.filter(d=>d.track===project.selected_track).map((d,i)=><p key={i}>{d.message}</p>)}</div>}
+      </aside></main><audio ref={audio} src={sound?assetUrl(project,sound,'audio'):undefined} preload="auto"/>
+      <footer><span><i/> Работа локально · автоматическое сохранение</span><span>Ручная сверка · автоматические предложения появятся на этапе 2</span><button onClick={()=>void refresh(project.id).then(()=>setNotice('Проект обновлён с диска'))}>Обновить проект</button></footer>
+    </>}
+  </div>;
+}
+
+function NoteEditor({note,original,disabled,onApply}:{note:NoteEvent;original:NoteEvent|undefined;disabled:boolean;onApply:(patch:unknown)=>void}){
+  const [fret,setFret]=useState(note.fret),[string,setString]=useState(note.string),[duration,setDuration]=useState(note.duration),[dots,setDots]=useState(note.dots);
+  const [onset,setOnset]=useState(seconds(note.onset_us)),[offset,setOffset]=useState(seconds(note.offset_us));
+  const [bend,setBend]=useState(note.bend_points.map(p=>`${p.position}:${p.cents}`).join(' ')),[slide,setSlide]=useState(note.slide_out),[vibrato,setVibrato]=useState(note.vibrato),[tie,setTie]=useState(note.tie),[hammer,setHammer]=useState(note.hammer),[mute,setMute]=useState(note.palm_mute),[locks,setLocks]=useState(note.locked_fields);
+  const [formError,setFormError]=useState('');
+  const save=(e:React.FormEvent)=>{e.preventDefault();setFormError('');let points: {position:number;cents:number}[]=[];
+    if(bend.trim()) {points=bend.trim().split(/\s+/).map(p=>{const [position,cents]=p.split(':').map(Number);return {position,cents};});if(points.some(p=>!Number.isFinite(p.position)||!Number.isFinite(p.cents))){setFormError('Бенд: пары позиция:центы, например 0:0 1:200');return;}}
+    const patch:Record<string,unknown>={};
+    for(const [key,a,b] of [['string',string,note.string],['fret',fret,note.fret],['duration',duration,note.duration],['dots',dots,note.dots],['slide_out',slide,note.slide_out],['vibrato',vibrato,note.vibrato],['tie',tie,note.tie],['hammer',hammer,note.hammer],['palm_mute',mute,note.palm_mute]] as const){if(a!==b)patch[key]=a;}
+    if(onset!==seconds(note.onset_us))patch.onset_us=Math.round(Number(onset)*1e6);
+    if(offset!==seconds(note.offset_us))patch.offset_us=Math.round(Number(offset)*1e6);
+    if(bend!==note.bend_points.map(p=>`${p.position}:${p.cents}`).join(' '))patch.bend_points=points;
+    if(JSON.stringify(locks)!==JSON.stringify(note.locked_fields))patch.locked_fields=locks;
+    onApply(patch);
+  };
+  return <form className="noteEditor" onSubmit={save}><div className="editorHeading"><div><span className="eyebrow">ВЫБРАННАЯ НОТА · ТАКТ {note.bar+1}</span><h2>{pitch(note.base_midi)} <small>{note.string} струна / {note.fret} лад</small></h2></div><span className="miniTag">РУЧНАЯ ПРАВКА</span></div>{original&&<div className="originalValue">В исходнике <strong>{original.string} струна · {original.fret} лад</strong></div>}
+    <div className="formGrid"><label>Струна<select aria-label="Струна" value={string} onChange={e=>setString(Number(e.target.value))}>{[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n}{n===1?' · тонкая e':''}</option>)}</select></label><label>Лад<input aria-label="Лад" type="number" min={0} max={36} value={fret} onChange={e=>setFret(Number(e.target.value))}/></label><label>Длительность<select aria-label="Длительность" value={duration} onChange={e=>setDuration(Number(e.target.value))}>{[1,2,4,8,16,32,64].map(d=><option key={d} value={d}>1/{d}</option>)}</select></label><label>Точки<select aria-label="Точки длительности" value={dots} onChange={e=>setDots(Number(e.target.value))}><option value={0}>Без точки</option><option value={1}>Одна</option><option value={2}>Две</option></select></label><label>Начало в записи, с<input aria-label="Начало ноты" type="number" step=".001" value={onset} onChange={e=>setOnset(e.target.value)}/></label><label>Конец в записи, с<input aria-label="Конец ноты" type="number" step=".001" value={offset} onChange={e=>setOffset(e.target.value)}/></label></div>
+    <small className="fieldHelp">Времена в записи — ручные метки проекта. Ритм GP меняется полями длительности и точек.</small>
+    <details className="techniques"><summary>Техники исполнения</summary><label>Кривая бенда · позиция:центы<input aria-label="Кривая бенда" value={bend} placeholder="0:0 1:200" onChange={e=>setBend(e.target.value)}/></label><div className="formGrid"><label>Слайд<select value={slide} onChange={e=>setSlide(Number(e.target.value))} aria-label="Слайд"><option value={0}>Нет</option><option value={1}>Shift</option><option value={2}>Legato</option></select></label><label>Вибрато<select value={vibrato} onChange={e=>setVibrato(Number(e.target.value))}><option value={0}>Нет</option><option value={1}>Обычное</option><option value={2}>Широкое</option></select></label></div><label className="check"><input type="checkbox" checked={tie} onChange={e=>setTie(e.target.checked)}/>Лига от предыдущей ноты</label><label className="check"><input type="checkbox" checked={hammer} onChange={e=>setHammer(e.target.checked)}/>Hammer-on / pull-off к следующей</label><label className="check"><input type="checkbox" checked={mute} onChange={e=>setMute(e.target.checked)}/>Palm mute</label><small>Цель слайда — следующая нота на той же струне. Высота связанных лигой нот правится вместе.</small></details>
+    <details className="locks"><summary>Закрепить поля для будущего анализа</summary><div className="lockFields">{[['pitch','Высота'],['string','Струна'],['fret','Лад'],['time','Время'],['technique','Техника']].map(([key,label])=><label className="check" key={key}><input type="checkbox" checked={locks.includes(key)} onChange={e=>setLocks(e.target.checked?[...locks,key]:locks.filter(k=>k!==key))}/>{label}</label>)}</div></details>
+    {formError&&<p className="errorText">{formError}</p>}<button className="primary full" type="submit" disabled={disabled}>Применить правку</button>
+  </form>;
+}
+function Instrument({track,frets,disabled,onSave}:{track:Track|undefined;frets:number;disabled:boolean;onSave:(p:unknown)=>void}){
+  const [tuning,setTuning]=useState(track?.tuning.join(' ')||''),[capo,setCapo]=useState(track?.capo||0),[fretCount,setFretCount]=useState(frets);
+  return <details className="instrument"><summary>Параметры инструмента</summary><label>Строй · MIDI от тонкой струны<input aria-label="Строй MIDI" value={tuning} onChange={e=>setTuning(e.target.value)}/></label><small>Стандарт: 64 59 55 50 45 40 · строй подтверждает пользователь.</small><div className="formGrid"><label>Каподастр<input aria-label="Каподастр" type="number" min={0} max={24} value={capo} onChange={e=>setCapo(Number(e.target.value))}/></label><label>Число ладов<input type="number" min={12} max={36} value={fretCount} onChange={e=>setFretCount(Number(e.target.value))}/></label></div><button className="secondary full" disabled={disabled} onClick={()=>onSave({capo,tuning:tuning.trim().split(/\s+/).map(Number),fret_count:fretCount})}>Сохранить инструмент</button></details>;
+}
+function AssetAlignment({asset,disabled,onSave}:{asset:Asset;disabled:boolean;onSave:(p:unknown)=>void}){
+  const [offset,setOffset]=useState(seconds(asset.offset_us)),[scale,setScale]=useState(String(asset.scale));
+  return <details><summary>Сдвиг и масштаб времени</summary><div className="formGrid"><label>Сдвиг, с<input value={offset} onChange={e=>setOffset(e.target.value)}/></label><label>Масштаб<input value={scale} onChange={e=>setScale(e.target.value)}/></label></div><button disabled={disabled} onClick={()=>onSave({id:asset.id,offset_us:Math.round(Number(offset)*1e6),scale:Number(scale)})}>Применить привязку</button></details>;
+}
+
+createRoot(document.getElementById('root')!).render(<App/>);

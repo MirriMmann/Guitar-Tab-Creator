@@ -12,7 +12,7 @@ export function toDomainString(alphaString, stringCount = 6) {
 }
 
 export const toAlphaString = toDomainString;
-export const loadGp = (bytes) => importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(bytes), settings());
+export const loadGp = (bytes, options = settings()) => importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(bytes), options);
 
 export function* notesOf(score) {
   for (const track of score.tracks) for (const staff of track.staves) {

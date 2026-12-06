@@ -5,3 +5,12 @@ artifacts/
 .env
 .venv/
 __pycache__/
+real-test/
+.tools/
+.local/
+apps/web/dist/
+.pytest_cache/
+.ruff_cache/
+test-results/
+playwright-report/
+.playwright-mcp/

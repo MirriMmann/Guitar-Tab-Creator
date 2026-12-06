@@ -3,14 +3,25 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["packages/*"],
+  "engines": { "node": ">=22.12" },
+  "workspaces": ["packages/*", "apps/*"],
   "scripts": {
     "test": "node --test packages/gp-adapter/test/*.test.mjs",
     "stage0": "node scripts/verify-stage0.mjs",
     "stage0:gp7": "node scripts/verify-gp7-resave.mjs",
     "fixtures:fetch": "node scripts/fetch-fixtures.mjs",
     "gp:inspect": "node packages/gp-adapter/src/cli.mjs inspect",
-    "gp:roundtrip": "node packages/gp-adapter/src/cli.mjs roundtrip"
+    "gp:roundtrip": "node packages/gp-adapter/src/cli.mjs roundtrip",
+    "build": "npm run build --workspace @tab-refiner/web",
+    "typecheck": "npm run typecheck --workspace @tab-refiner/web",
+    "start": "node scripts/start.mjs",
+    "setup": "node scripts/setup.mjs",
+    "test:ui": "playwright test",
+    "test:python": "node scripts/python.mjs -m pytest"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@ffprobe-installer/ffprobe": "2.1.2"
   }
 }

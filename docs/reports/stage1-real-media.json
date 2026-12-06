@@ -1,0 +1,84 @@
+{
+  "scope": "Local media smoke test only; GP drafts and ground truth are not yet available.",
+  "contains_private_media": false,
+  "cases": [
+    {
+      "name": "first-easy-two-notes.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 6436600,
+      "channels": 2,
+      "frames": 382,
+      "waveform_bins": 2005,
+      "frame_checks": [
+        {
+          "requested_us": 0,
+          "decoded_us": 0
+        },
+        {
+          "requested_us": 3259933,
+          "decoded_us": 3259933
+        },
+        {
+          "requested_us": 6420067,
+          "decoded_us": 6420067
+        }
+      ],
+      "elapsed_seconds": 24.7,
+      "status": "media decoding and source PTS checks passed"
+    },
+    {
+      "name": "second-medium-temp-test.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 8452063,
+      "channels": 2,
+      "frames": 503,
+      "waveform_bins": 2004,
+      "frame_checks": [
+        {
+          "requested_us": 13600,
+          "decoded_us": 13600
+        },
+        {
+          "requested_us": 4238244,
+          "decoded_us": 4238244
+        },
+        {
+          "requested_us": 8412811,
+          "decoded_us": 8412811
+        }
+      ],
+      "elapsed_seconds": 25.08,
+      "status": "media decoding and source PTS checks passed"
+    },
+    {
+      "name": "third-hard-full-melody.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 16049944,
+      "channels": 2,
+      "frames": 955,
+      "waveform_bins": 2002,
+      "frame_checks": [
+        {
+          "requested_us": 0,
+          "decoded_us": 0
+        },
+        {
+          "requested_us": 8083322,
+          "decoded_us": 8083322
+        },
+        {
+          "requested_us": 16033422,
+          "decoded_us": 16033422
+        }
+      ],
+      "elapsed_seconds": 34.58,
+      "status": "media decoding and source PTS checks passed"
+    }
+  ]
+}
