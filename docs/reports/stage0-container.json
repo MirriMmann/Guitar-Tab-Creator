@@ -1,0 +1,20 @@
+{
+  "file": "artifacts\\stage0\\reference.gp",
+  "entries": [
+    "VERSION",
+    "Content/",
+    "Content/BinaryStylesheet",
+    "Content/PartConfiguration",
+    "Content/LayoutConfiguration",
+    "Content/score.gpif"
+  ],
+  "container_version": "7.0",
+  "gpif_version": "8.1.3",
+  "gpif_revision_required": "12024",
+  "encoding": "GP8",
+  "tracks": 2,
+  "master_bars": 7,
+  "notes": 33,
+  "reference_expectations": "passed",
+  "scope": "ZIP CRC + XML structure/references; application compatibility remains unverified"
+}

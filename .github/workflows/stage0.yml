@@ -1,0 +1,33 @@
+name: GP adapter stage 0
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run fixtures:fetch
+      - run: npm run stage0
+      - run: python scripts/inspect-gp-container.py artifacts/stage0/reference.gp --expect-reference
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage0-${{ matrix.os }}
+          path: |
+            artifacts/stage0/report.json
+            artifacts/stage0/reference.gp
+            artifacts/stage0/edited.gp
+            artifacts/stage0/bend-release.gp

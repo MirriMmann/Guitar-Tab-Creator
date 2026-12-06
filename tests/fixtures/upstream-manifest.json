@@ -1,0 +1,91 @@
+{
+  "repository": "CoderLine/alphaTab",
+  "ref": "9f1aa10460df1b326123d28a2222f7b20d081e61",
+  "license": "MPL-2.0 (upstream repository; files downloaded only for local testing)",
+  "files": [
+    {
+      "name": "guitarpro3/notes.gp3",
+      "path": "packages/alphatab/test-data/guitarpro3/notes.gp3",
+      "git_blob_sha1": "1ed5350a9bc581c94de24adff5b98899a6d9afcc",
+      "size": 1165
+    },
+    {
+      "name": "guitarpro4/notes.gp4",
+      "path": "packages/alphatab/test-data/guitarpro4/notes.gp4",
+      "git_blob_sha1": "b39a1d15a5f08cfd58e11c286144937425cc3aab",
+      "size": 1208
+    },
+    {
+      "name": "guitarpro5/notes.gp5",
+      "path": "packages/alphatab/test-data/guitarpro5/notes.gp5",
+      "git_blob_sha1": "45865f8cb35d41f9e980e55f94c212928a19380a",
+      "size": 1721
+    },
+    {
+      "name": "guitarpro5/bends.gp5",
+      "path": "packages/alphatab/test-data/guitarpro5/bends.gp5",
+      "git_blob_sha1": "3bec70fb4835ebbf7e3f4aa5844345d740e73e24",
+      "size": 1695
+    },
+    {
+      "name": "guitarpro5/slides.gp5",
+      "path": "packages/alphatab/test-data/guitarpro5/slides.gp5",
+      "git_blob_sha1": "d8fe751cc23babd9ecae0be6d87c7a32148b8f33",
+      "size": 1547
+    },
+    {
+      "name": "guitarpro5/effects.gp5",
+      "path": "packages/alphatab/test-data/guitarpro5/effects.gp5",
+      "git_blob_sha1": "ce4f40736d0821797bd04540697e837d5b8e4b3e",
+      "size": 4338
+    },
+    {
+      "name": "guitarpro6/notes.gpx",
+      "path": "packages/alphatab/test-data/guitarpro6/notes.gpx",
+      "git_blob_sha1": "0462caebfa64ba6553ba5a0af111b05d77229206",
+      "size": 14895
+    },
+    {
+      "name": "guitarpro7/notes.gp",
+      "path": "packages/alphatab/test-data/guitarpro7/notes.gp",
+      "git_blob_sha1": "334c303439cabef381b85c9de358c5390a0598a1",
+      "size": 9382
+    },
+    {
+      "name": "guitarpro7/bends.gp",
+      "path": "packages/alphatab/test-data/guitarpro7/bends.gp",
+      "git_blob_sha1": "140190f5d47e59e4dbf9fbcc9309925d8c62a7b9",
+      "size": 8828
+    },
+    {
+      "name": "guitarpro7/bends-advanced.gp",
+      "path": "packages/alphatab/test-data/guitarpro7/bends-advanced.gp",
+      "git_blob_sha1": "cab0d95550af9e1e14c8ccf2454a898561d4cc03",
+      "size": 10259
+    },
+    {
+      "name": "guitarpro7/slides.gp",
+      "path": "packages/alphatab/test-data/guitarpro7/slides.gp",
+      "git_blob_sha1": "fa6b29313887f06b624636cb628d3759428870a5",
+      "size": 8962
+    },
+    {
+      "name": "guitarpro7/effects.gp",
+      "path": "packages/alphatab/test-data/guitarpro7/effects.gp",
+      "git_blob_sha1": "29a44091c9d70b5e1ea37b5930aec19b6030aaaf",
+      "size": 12905
+    },
+    {
+      "name": "guitarpro8/tuning-before-staff.gp",
+      "path": "packages/alphatab/test-data/guitarpro8/tuning-before-staff.gp",
+      "git_blob_sha1": "4028c8bcf8614e75bd8a61783bd4162592216640",
+      "size": 12012
+    },
+    {
+      "name": "visual-tests/special-notes/tied-notes.gp",
+      "path": "packages/alphatab/test-data/visual-tests/special-notes/tied-notes.gp",
+      "git_blob_sha1": "4cb4679181310ba004ca6a109bd6a3d12dceeadc",
+      "size": 9150
+    }
+  ]
+}

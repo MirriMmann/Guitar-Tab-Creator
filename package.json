@@ -1,0 +1,15 @@
+{
+  "name": "guitar-tab-refiner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "node --test packages/gp-adapter/test/*.test.mjs",
+    "stage0": "node scripts/verify-stage0.mjs",
+    "fixtures:fetch": "node scripts/fetch-fixtures.mjs",
+    "gp:inspect": "node packages/gp-adapter/src/cli.mjs inspect",
+    "gp:roundtrip": "node packages/gp-adapter/src/cli.mjs roundtrip"
+  }
+}
