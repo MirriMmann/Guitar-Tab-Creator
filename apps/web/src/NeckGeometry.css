@@ -1,0 +1,25 @@
+.neckOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.neckOverlay line,.previewGrid line{stroke:#a5e5d3;stroke-width:2;vector-effect:non-scaling-stroke}
+.neckOverlay .stringLine,.previewGrid .stringLine{stroke:#f2b966;stroke-width:1;opacity:.8}
+.neckOverlay text,.previewGrid text{fill:#f5cc8f;font-size:24px;paint-order:stroke;stroke:#10202b;stroke-width:4px}
+.gridState{position:absolute;bottom:10px;right:12px;z-index:3;background:#16302ee8;color:#bce3d8;border:1px solid #436e61;padding:6px 9px;border-radius:4px;font-size:10px;max-width:70%}
+.gridState.lost{background:#382b21ed;color:#f3cc9d;border-color:#8f6840}
+.neckPanel>small{display:block;line-height:1.7;font-size:10px;color:#92a7b3;margin:16px 0}
+.neckPanel>label:not(.check){margin-top:18px}
+.keyframeList{margin:20px 0}.keyframeList article{padding:12px;background:#192733;border:1px solid #2d424f;border-radius:5px;margin-bottom:10px;display:grid;gap:10px;font-size:11px}
+.keyframeList button{font-size:10px}.lossList{display:grid;gap:8px}.lossList button{white-space:normal;font-size:10px;text-align:left}
+.trackingGood{font-size:11px;line-height:1.7;color:#b1dace;background:#20342f;border:1px solid #426358;padding:12px;border-radius:5px;margin:14px 0}
+.calibrationDialog{color:var(--text);background:#14212b;border:1px solid #45606c;border-radius:9px;padding:20px;width:min(1180px,96vw);max-width:96vw;max-height:96vh;overflow:auto;margin:auto;box-shadow:0 20px 100px #0009}
+.calibrationDialog::backdrop{background:#050e17df}.calibrationDialog h2{font-size:21px;font-weight:500;margin:7px 0}
+.calibrationHeading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:16px}
+.calibrationToolbar{display:flex;align-items:end;gap:14px;flex-wrap:wrap}.calibrationToolbar input[type=number]{width:90px}.calibrationToolbar label{font-size:10px}.calibrationToolbar .check{margin:0 0 10px}
+.calibrationToolbar button{margin-left:auto;font-size:11px}.calibrationPrompt{padding:12px 0;font-size:11px;color:#d0bb95;line-height:1.7}
+.calibrationImage{position:relative;background:#0a151f;width:100%;overflow:hidden}
+.calibrationImage img{width:100%;height:100%;object-fit:contain;display:block}.calibrationImage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.calibrationImage .fitLine line{stroke:#ffbd73}.calibrationImage .checkLine line{stroke:#bc99ed;stroke-dasharray:6 3}.calibrationImage line{stroke-width:2;vector-effect:non-scaling-stroke}
+.calibrationImage circle{fill:#eab267;stroke:#172733;stroke-width:3}.calibrationImage .checkLine circle{fill:#bc99ed}.calibrationImage text{fill:#ffe4b0;font-size:24px;paint-order:stroke;stroke:#10202b;stroke-width:4px}
+.calibrationImage .pendingPoint{fill:#e1eacb}.calibrationImage .exclusionRect{fill:#df806655;stroke:#eaa38e;stroke-width:2;vector-effect:non-scaling-stroke}
+.calibrationFooter{display:flex;align-items:end;justify-content:space-between;gap:25px;margin-top:16px}.calibrationFooter>div:first-child{flex:1}.calibrationFooter input{width:100%;max-width:420px}
+.calibrationFooter small{display:block;margin:8px 0;font-size:10px;color:#8fa7b4;line-height:1.6}.calibrationChips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}.calibrationChips button{font-size:10px;padding:6px 9px}
+.calibrationFooter .inline{flex-wrap:wrap;justify-content:end}.calibrationDialog .analysisWarning p{margin:8px 0}
+@media(max-width:800px){.calibrationDialog{padding:12px}.calibrationFooter{flex-direction:column;align-items:stretch}.calibrationFooter .inline{justify-content:stretch}.calibrationToolbar{gap:8px}.calibrationImage{max-height:none}.gridState{font-size:9px;max-width:80%}}

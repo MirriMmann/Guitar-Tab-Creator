@@ -24,6 +24,16 @@ from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
 from .gp import ROOT, call_worker, import_gp
 from .media import Cancelled, prepare_media, source_frame
 from .project import Conflict, Projects, public_project, utc_now
+from .vision import (
+    Calibration,
+    TrackingConfig,
+    VisionJobs,
+    export_vision_reports,
+    fit_geometry,
+    load_tracking,
+    save_calibration,
+    video_asset,
+)
 
 MEDIA_SUFFIXES = {".mp4", ".mov", ".mkv", ".wav", ".flac", ".mp3", ".m4a", ".webm"}
 
@@ -44,6 +54,15 @@ class AnalysisRequest(StrictModel):
     expected_revision: int = Field(ge=0)
     idempotency_key: str = Field(min_length=8, max_length=128)
     config: AudioConfig = Field(default_factory=AudioConfig)
+    start_us: int | None = Field(default=None, ge=0)
+    end_us: int | None = Field(default=None, ge=0)
+
+
+class TrackingRequest(StrictModel):
+    asset_id: str
+    expected_revision: int = Field(ge=0)
+    idempotency_key: str = Field(min_length=8, max_length=128)
+    config: TrackingConfig = Field(default_factory=TrackingConfig)
     start_us: int | None = Field(default=None, ge=0)
     end_us: int | None = Field(default=None, ge=0)
 
@@ -124,6 +143,8 @@ def apply_command(state: dict, command: Command) -> dict:
         ):
             raise ValueError("Неверное преобразование времени ресурса")
         asset.update(offset_us=offset, scale=float(scale))
+    elif command.kind == "calibration":
+        return save_calibration(state, payload)
     elif command.kind == "name":
         name = payload.get("name", "").strip()
         if not name or len(name) > 120:
@@ -214,6 +235,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     token = secrets.token_urlsafe(32)
     jobs = MediaJobs(projects)
     analysis_jobs = AnalysisJobs(projects, jobs.executor, jobs.cancels)
+    vision_jobs = VisionJobs(projects, jobs.executor, jobs.cancels, analysis_jobs.start_lock)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -227,6 +249,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     )
     app.state.projects, app.state.jobs, app.state.token = projects, jobs, token
     app.state.analysis_jobs = analysis_jobs
+    app.state.vision_jobs = vision_jobs
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
@@ -340,6 +363,39 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}")
     def get_analysis(project_id: str, analysis_id: str):
         return load_analysis(projects.directory(project_id), analysis_id, projects.get(project_id))
+
+    @app.post("/api/v1/projects/{project_id}/vision/preview")
+    def preview_geometry(project_id: str, body: Calibration):
+        state = projects.get(project_id)
+        asset = video_asset(state, body.asset_id)
+        if body.track != state["selected_track"]:
+            raise ValueError("Выберите текущую дорожку")
+        return fit_geometry(body, asset["width"], asset["height"], state["fret_count"])
+
+    @app.post("/api/v1/projects/{project_id}/vision/track")
+    async def track_video(project_id: str, body: TrackingRequest):
+        return await run_in_threadpool(
+            vision_jobs.start,
+            project_id,
+            body.asset_id,
+            body.config,
+            body.expected_revision,
+            body.idempotency_key,
+            body.start_us,
+            body.end_us,
+        )
+
+    @app.get("/api/v1/projects/{project_id}/vision/tracks")
+    def list_tracks(project_id: str):
+        return [
+            {"id": j["tracking_id"], "asset_id": j["asset_id"], "created_at": j["created_at"]}
+            for j in projects.jobs(project_id)
+            if j.get("tracking_id") and j["status"] == "completed"
+        ]
+
+    @app.get("/api/v1/projects/{project_id}/vision/tracks/{tracking_id}")
+    def get_tracking(project_id: str, tracking_id: str):
+        return load_tracking(projects.directory(project_id), tracking_id, projects.get(project_id))
 
     @app.get("/api/v1/local-tests")
     def local_tests():
@@ -508,6 +564,8 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     "diagnostics": state["score"]["diagnostics"],
                     "reviews": state.get("reviews", {}),
                     "analysis_sessions": state.get("analysis_sessions", {}),
+                    "vision": state.get("vision", {"calibrations": []}),
+                    "tracking_reports": export_vision_reports(projects.directory(project_id), state),
                     "analyses": export_analysis_reports(projects.directory(project_id), state),
                     "history": "Manual edits and explicitly accepted audio proposals; analysis never applies automatically",
                 },

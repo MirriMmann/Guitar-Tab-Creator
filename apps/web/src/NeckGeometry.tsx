@@ -1,0 +1,95 @@
+import {useEffect,useRef,useState} from 'react';
+import './NeckGeometry.css';
+import type {CSSProperties,PointerEvent} from 'react';
+import {API,api,jsonPost,seconds} from './types';
+import type {Asset,Job,Project} from './types';
+
+type Point={x:number;y:number};
+type FretLine={fret:number;first:Point;last:Point;role:'fit'|'check'};
+export type Calibration={id:string;asset_id:string;track:number;source_pts_us:number;string_count:number;mirrored:boolean;handedness:'right'|'left';frets:FretLine[];string_positions:number[];exclusions:{left:number;top:number;right:number;bottom:number}[]};
+type Grid={frets:{fret:number;points:number[][]}[];strings:{string:number;points:number[][]}[]};
+type Geometry={matrix:number[][];grid:Grid;fit_rms_px:number;check_errors_px:number[];warnings:string[];valid:boolean;control_checked:boolean};
+export type TrackingFrame={time_us:number;source_pts_us:number;valid_until_us:number;valid:boolean;status:string;reason:string;matrix:number[][]|null;calibration_id?:string;visual_weight:number;plane_taper?:number};
+export type Tracking={id:string;asset_id:string;stale:boolean;frames:TrackingFrame[];calibrations:Calibration[];summary:{frames:number;valid_frames:number;lost_frames:number;coverage:number};cache_hit:boolean;warnings:string[]};
+type History={id:string;asset_id:string;created_at:string};
+export type VisionProject=Project&{vision?:{calibrations:Calibration[]}};
+
+export function useNeckTracking(project:Project|null,asset:Asset|undefined,job:Job|null,onError:(message:string)=>void){
+  const [result,setResult]=useState<Tracking|null>(null),[history,setHistory]=useState<History[]>([]);
+  const [selected,setSelected]=useState('');
+  useEffect(()=>{setSelected('');setResult(null);},[project?.id,asset?.id]);
+  useEffect(()=>{let disposed=false;if(!project||!asset){setResult(null);return;}
+    void (async()=>{try{const list=(await api<History[]>(`/projects/${project.id}/vision/tracks`)).filter(h=>h.asset_id===asset.id);if(disposed)return;setHistory(list);const id=list.some(h=>h.id===selected)?selected:list.at(-1)?.id;if(!id){setResult(null);return;}const r=await api<Tracking>(`/projects/${project.id}/vision/tracks/${id}`);if(!disposed)setResult(r);}catch(e){if(!disposed)onError(String(e));}})();
+    return()=>{disposed=true;};
+  },[project?.id,asset?.id,project?.revision,job?.id,job?.status,selected]);
+  return {result,history,select:setSelected};
+}
+
+function transform(h:number[][],x:number,y:number){const d=h[2][0]*x+h[2][1]*y+h[2][2];return [(h[0][0]*x+h[0][1]*y+h[0][2])/d,(h[1][0]*x+h[1][1]*y+h[1][2])/d];}
+function makeGrid(h:number[][],c:Calibration,taper=0):Grid{const fs=c.frets.filter(f=>f.role==='fit').map(f=>f.fret),lo=Math.min(...fs),hi=Math.max(...fs),fx=(f:number)=>1-2**(-f/12);return {frets:Array.from({length:hi-lo+1},(_,i)=>({fret:lo+i,points:[transform(h,fx(lo+i),0),transform(h,fx(lo+i),1+taper*fx(lo+i))]})),strings:c.string_positions.map((p,i)=>({string:i+1,points:[transform(h,fx(lo),p*(1+taper*fx(lo))),transform(h,fx(hi),p*(1+taper*fx(hi)))]}))};}
+export function frameAt(result:Tracking|null,time:number){return result?.frames.findLast(f=>f.time_us<=time*1e6&&time*1e6<f.valid_until_us);}
+function GridLines({grid,width,height}:{grid:Grid;width:number;height:number}){return <g>{grid.frets.map(f=><g key={f.fret}><line x1={f.points[0][0]*width} y1={f.points[0][1]*height} x2={f.points[1][0]*width} y2={f.points[1][1]*height}/><text x={f.points[0][0]*width} y={f.points[0][1]*height-7}>{f.fret}</text></g>)}{grid.strings.map(s=><line className="stringLine" key={s.string} x1={s.points[0][0]*width} y1={s.points[0][1]*height} x2={s.points[1][0]*width} y2={s.points[1][1]*height}/>)}</g>;}
+
+export function GeometryOverlay({result,time,asset,style,visible}:{result:Tracking|null;time:number;asset:Asset;style:CSSProperties;visible:boolean}){
+  if(!visible||!result||result.stale||result.asset_id!==asset.id)return null;
+  const frame=frameAt(result,time),calibration=result.calibrations.find(c=>c.id===frame?.calibration_id);
+  if(!frame?.valid||!frame.matrix||!calibration)return <span className="gridState lost" role="status">Сетка отключена · {frame?.reason||'Вне проверенного участка'}</span>;
+  return <><svg className="neckOverlay" viewBox={`0 0 ${asset.width} ${asset.height}`} style={style} aria-label="Сетка грифа"><GridLines grid={makeGrid(frame.matrix,calibration,frame.plane_taper||0)} width={asset.width} height={asset.height}/></svg><span className="gridState">{frame.status==='keyframe'?'Ручной ключевой кадр':'Гриф отслеживается'}</span></>;
+}
+
+export function NeckPanel({project,asset,time,busy,job,tracking,onJob,onCommand,onError,onSeek,showGrid,onShowGrid}:{project:VisionProject;asset:Asset|undefined;time:number;busy:boolean;job:Job|null;tracking:ReturnType<typeof useNeckTracking>;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onError:(s:string)=>void;onSeek:(time:number)=>void;showGrid:boolean;onShowGrid:(v:boolean)=>void}){
+  const [editing,setEditing]=useState<{calibration:Calibration;image:string}|null>(null),[loading,setLoading]=useState(false);
+  const keys=(project.vision?.calibrations||[]).filter(c=>c.asset_id===asset?.id&&c.track===project.selected_track);
+  const active=!!job&&['queued','running'].includes(job.status);
+  const open=async(existing?:Calibration)=>{if(!asset)return;setLoading(true);try{const target=existing?.source_pts_us??Math.max(0,Math.round((time*1e6-asset.offset_us)/asset.scale));const pts=asset.frames_us.find(t=>t>=target)??asset.frames_us.at(-1)!;
+    const response=await fetch(`${API}/projects/${project.id}/assets/${asset.id}/frame?time_us=${pts}`);if(!response.ok)throw Error('Не удалось получить исходный кадр');const actual=Number(response.headers.get('X-Frame-PTS-US'));const image=URL.createObjectURL(await response.blob());const count=project.score.tracks.find(t=>t.index===project.selected_track)!.tuning.length;
+    setEditing({image,calibration:existing||{id:crypto.randomUUID(),asset_id:asset.id,track:project.selected_track,source_pts_us:actual,string_count:count,mirrored:false,handedness:'right',frets:[],string_positions:Array.from({length:count},(_,i)=>i/(count-1)),exclusions:[]}});
+  }catch(e){onError(String(e));}finally{setLoading(false);}};
+  const close=()=>{if(editing)URL.revokeObjectURL(editing.image);setEditing(null);};
+  useEffect(()=>()=>{if(editing)URL.revokeObjectURL(editing.image);},[editing]);
+  const start=async()=>{if(!asset)return;setLoading(true);try{onJob(await api<Job>(`/projects/${project.id}/vision/track`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID()})));}catch(e){onError(String(e));}finally{setLoading(false);}};
+  const r=tracking.result,frame=frameAt(r,time);
+  return <section className="neckPanel settingsPanel"><span className="eyebrow accent">ГЕОМЕТРИЯ ПО ВИДЕО</span><h3>Гриф и опорные кадры</h3><p>Отметьте концы двух известных ладов: сначала у тонкой струны, затем у толстой. Проверьте сетку дополнительной линией. После потери движения нужен новый опорный кадр.</p>
+    <button className="primary full" disabled={!asset||busy||loading||active} onClick={()=>void open()}>Разметить текущий кадр</button>
+    {!asset&&<p>Добавьте видео и дождитесь его подготовки.</p>}
+    <label className="check"><input type="checkbox" checked={showGrid} onChange={e=>onShowGrid(e.target.checked)}/>Показывать сетку на видео</label>
+    <div className="keyframeList">{keys.map(c=><article key={c.id}><button className="secondary" onClick={()=>onSeek((c.source_pts_us*(asset?.scale||1)+(asset?.offset_us||0))/1e6)}>{seconds(c.source_pts_us)} c · PTS</button><span>Лады {c.frets.filter(f=>f.role==='fit').map(f=>f.fret).join(', ')}</span><div className="inline"><button disabled={busy||active} onClick={()=>void open(c)}>Изменить</button><button disabled={busy||active} onClick={()=>void onCommand('calibration',{remove_id:c.id})}>Удалить</button></div></article>)}</div>
+    <button className="primary full" disabled={!keys.length||busy||loading||active} onClick={()=>void start()}>Отследить гриф на участке</button>
+    {!!tracking.history.length&&<label>Результаты<select aria-label="Сохранённый трекинг" value={r?.id||''} onChange={e=>tracking.select(e.target.value)}>{tracking.history.map((h,i)=><option key={h.id} value={h.id}>Запуск {i+1} · {new Date(h.created_at).toLocaleTimeString()}</option>)}</select></label>}
+    {r&&<><div className="analysisSummary"><strong>{r.summary.valid_frames}/{r.summary.frames} кадров с сеткой</strong><span>{(r.summary.coverage*100).toFixed(1)}% покрытия{r.cache_hit?' · из кэша':''}</span></div>{r.stale?<p className="analysisWarning" role="status">Калибровка или видео изменились. Сетка отключена; повторите трекинг.</p>:<p className={frame?.valid?'trackingGood':'analysisWarning'} role="status">{frame?.valid?'Геометрия доступна на этом кадре':frame?.reason||'Вне проверенного участка — сетка отключена'}</p>}
+      <h4>Участки потери</h4><div className="lossList">{r.frames.filter((f,i)=>!f.valid&&(i===0||r.frames[i-1].valid)).map(f=><button key={f.time_us} className="secondary full" onClick={()=>onSeek(f.time_us/1e6)}>{seconds(f.time_us)} с · {f.reason}</button>)}</div><small>После потери перейдите к чёткому кадру и добавьте разметку. Визуальный вклад потерянных кадров равен нулю.</small></>}
+    <small>Сетка пока не определяет нажатую струну или ноту и не изменяет аудиопредложения.</small>
+    {editing&&asset&&<CalibrationEditor key={editing.calibration.id} initial={editing.calibration} image={editing.image} asset={asset} project={project} busy={busy} onError={onError} onClose={close} onSave={async c=>{const updated=await onCommand('calibration',c);if(updated)close();else throw Error('Не удалось сохранить кадр. Проверьте ревизию проекта.');}}/>}
+  </section>;
+}
+
+function CalibrationEditor({initial,image,asset,project,busy,onError,onClose,onSave}:{initial:Calibration;image:string;asset:Asset;project:Project;busy:boolean;onError:(s:string)=>void;onClose:()=>void;onSave:(c:Calibration)=>Promise<void>}){
+  const dialog=useRef<HTMLDialogElement>(null),svg=useRef<SVGSVGElement>(null);
+  const [c,setC]=useState(initial),[first,setFirst]=useState('0'),[last,setLast]=useState('12'),[number,setNumber]=useState('6'),[stringText,setStringText]=useState(initial.string_positions.join(' '));
+  const [mode,setMode]=useState<'base'|'fit'|'check'|'mask'>(initial.frets.length?'check':'base'),[pending,setPending]=useState<Point[]>([]),[geometry,setGeometry]=useState<Geometry|null>(null),[checking,setChecking]=useState(false),[localError,setLocalError]=useState(''),[drag,setDrag]=useState<{line:number;end:'first'|'last'}|null>(null);
+  useEffect(()=>{dialog.current?.showModal();},[]);
+  const clearPreview=()=>setGeometry(null);
+  const edit=(next:Calibration)=>{setC(next);clearPreview();};
+  const point=(e:PointerEvent<SVGSVGElement>)=>{const p=svg.current!.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const v=p.matrixTransform(svg.current!.getScreenCTM()!.inverse());return {x:Math.max(0,Math.min(1,v.x/asset.width)),y:Math.max(0,Math.min(1,v.y/asset.height))};};
+  const click=(e:PointerEvent<SVGSVGElement>)=>{if(e.button!==0)return;const p=point(e);const hit=c.frets.flatMap((f,line)=>(['first','last'] as const).map(end=>({line,end,point:f[end]}))).find(v=>Math.hypot((v.point.x-p.x)*asset.width,(v.point.y-p.y)*asset.height)<asset.width*.012);
+    if(hit){setDrag({line:hit.line,end:hit.end});e.currentTarget.setPointerCapture(e.pointerId);return;}
+    const values=[...pending,p];if(mode==='mask'){if(values.length===2){edit({...c,exclusions:[...c.exclusions,{left:Math.min(values[0].x,p.x),top:Math.min(values[0].y,p.y),right:Math.max(values[0].x,p.x),bottom:Math.max(values[0].y,p.y)}]});setPending([]);}else setPending(values);return;}
+    if(mode==='base'&&c.frets.length===0){if(values.length===4){edit({...c,frets:[{fret:Number(first),first:values[0],last:values[1],role:'fit'},{fret:Number(last),first:values[2],last:values[3],role:'fit'}]});setPending([]);setMode('check');}else setPending(values);return;}
+    if(values.length===2){edit({...c,frets:[...c.frets,{fret:Number(number),first:values[0],last:values[1],role:mode==='check'?'check':'fit'}]});setPending([]);}else setPending(values);
+  };
+  const preview=async()=>{setLocalError('');setChecking(true);try{const next={...c,string_positions:stringText.trim().split(/\s+/).map(Number)};const g=await api<Geometry>(`/projects/${project.id}/vision/preview`,jsonPost(next));setC(next);setGeometry(g);}catch(e){setLocalError(String(e));onError(String(e));}finally{setChecking(false);}};
+  const prompts=mode==='base'&&!c.frets.length?[`Лад ${first}: конец у тонкой струны`,`Лад ${first}: конец у толстой струны`,`Лад ${last}: конец у тонкой струны`,`Лад ${last}: конец у толстой струны`]:mode==='mask'?['Первый угол исключаемой области','Противоположный угол области']:[`Лад ${number}: конец у тонкой струны`,`Лад ${number}: конец у толстой струны`];
+  return <dialog ref={dialog} className="calibrationDialog" onCancel={e=>{e.preventDefault();onClose();}}><div className="calibrationHeading"><div><span className="eyebrow">ИСХОДНЫЙ КАДР · PTS {seconds(c.source_pts_us)} с</span><h2>Разметка грифа</h2></div><button className="secondary" onClick={onClose} aria-label="Закрыть разметку">✕</button></div>
+    <div className="calibrationToolbar">{!c.frets.length?<><label>Первый лад<input aria-label="Первый опорный лад" type="number" min={0} max={project.fret_count} value={first} onChange={e=>{setFirst(e.target.value);setPending([]);}}/></label><label>Второй лад<input aria-label="Второй опорный лад" type="number" min={0} max={project.fret_count} value={last} onChange={e=>{setLast(e.target.value);setPending([]);}}/></label></>:<><label>Добавить<select aria-label="Тип разметки" value={mode} onChange={e=>{setMode(e.target.value as typeof mode);setPending([]);}}><option value="check">Контрольную линию</option><option value="fit">Опорную линию</option><option value="mask">Исключаемую область</option></select></label>{mode!=='mask'&&<label>Номер лада<input aria-label="Дополнительный лад" type="number" min={0} max={project.fret_count} value={number} onChange={e=>{setNumber(e.target.value);setPending([]);}}/></label>}</>}
+      <label className="check"><input type="checkbox" checked={c.mirrored} onChange={e=>edit({...c,mirrored:e.target.checked})}/>Видео зеркальное</label><label>Инструмент<select aria-label="Ориентация инструмента" value={c.handedness} onChange={e=>edit({...c,handedness:e.target.value as Calibration['handedness']})}><option value="right">Праворукий</option><option value="left">Леворукий</option></select></label><button className="secondary" onClick={()=>{edit({...c,frets:[],exclusions:[]});setPending([]);setMode('base');}}>Начать разметку заново</button></div>
+    <p className="calibrationPrompt" role="status">{prompts[pending.length]||prompts[0]} · точки можно перетаскивать. Тонкая струна всегда №1; зеркальность не переставляет отмеченные концы.</p>
+    <div className="calibrationImage" style={{aspectRatio:`${asset.width}/${asset.height}`}}><img alt="Кадр для разметки грифа" src={image}/><svg ref={svg} viewBox={`0 0 ${asset.width} ${asset.height}`} aria-label="Разметка ладов на кадре" onPointerDown={click} onPointerMove={e=>{if(!drag)return;const p=point(e);edit({...c,frets:c.frets.map((f,i)=>i===drag.line?{...f,[drag.end]:p}:f)});}} onPointerUp={()=>setDrag(null)} onPointerCancel={()=>setDrag(null)}>
+      {geometry&&<g className="previewGrid"><GridLines grid={geometry.grid} width={asset.width} height={asset.height}/></g>}
+      {c.exclusions.map((r,i)=><rect className="exclusionRect" key={i} x={r.left*asset.width} y={r.top*asset.height} width={(r.right-r.left)*asset.width} height={(r.bottom-r.top)*asset.height}/>)}
+      {c.frets.map(f=><g className={f.role==='check'?'checkLine':'fitLine'} key={f.fret}><line x1={f.first.x*asset.width} y1={f.first.y*asset.height} x2={f.last.x*asset.width} y2={f.last.y*asset.height}/>{[f.first,f.last].map((p,i)=><circle key={i} cx={p.x*asset.width} cy={p.y*asset.height} r={asset.width*.006}/>)}<text x={f.first.x*asset.width+10} y={f.first.y*asset.height-10}>{f.fret}{f.role==='check'?' · контроль':''}</text></g>)}
+      {pending.map((p,i)=><circle className="pendingPoint" key={i} cx={p.x*asset.width} cy={p.y*asset.height} r={asset.width*.006}/>)}
+    </svg></div>
+    <div className="calibrationFooter"><div>{localError&&<p className="analysisWarning" role="alert">{localError}</p>}<div className="calibrationChips">{c.frets.map(f=><button className="secondary" key={f.fret} onClick={()=>edit({...c,frets:c.frets.filter(v=>v!==f)})}>{f.fret} · {f.role==='check'?'контроль':'опора'} ×</button>)}{c.exclusions.length>0&&<button className="secondary" onClick={()=>edit({...c,exclusions:[]})}>Убрать области исключения</button>}</div><label>Позиции {c.string_count} струн, от 0 до 1<input aria-label="Позиции струн" value={stringText} onChange={e=>{setStringText(e.target.value);clearPreview();}}/></label><small>Равномерные позиции — начальная модель. Уточните промежуточные струны при заметном отклонении.</small>
+      {geometry&&<div className={geometry.valid?'trackingGood':'analysisWarning'} role="status">Ошибка опор: {geometry.fit_rms_px.toFixed(2)} px{geometry.check_errors_px.length?` · контроль: ${geometry.check_errors_px.map(v=>v.toFixed(2)).join(', ')} px`:''}{geometry.warnings.map(w=><p key={w}>{w}</p>)}</div>}</div><div className="inline"><button className="secondary" disabled={c.frets.filter(f=>f.role==='fit').length<2||checking} onClick={()=>void preview()}>Проверить сетку</button><button className="primary" disabled={!geometry?.valid||busy||checking||pending.length>0} onClick={()=>{setLocalError('');void onSave(c).catch(e=>setLocalError(String(e)));}}>Сохранить ключевой кадр</button></div></div>
+  </dialog>;
+}

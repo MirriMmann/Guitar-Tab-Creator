@@ -171,7 +171,11 @@ class Projects:
                 if job["status"] in ("queued", "running"):
                     job.update(
                         status="interrupted",
-                        message="Подготовка прервана при закрытии приложения. Импортируйте файл повторно",
+                        message=(
+                            "Анализ прерван при закрытии приложения. Повторите запуск на сохранённом проекте"
+                            if job.get("kind") in ("analysis", "vision")
+                            else "Подготовка прервана при закрытии приложения. Импортируйте файл повторно"
+                        ),
                     )
                     self.put_job(project["id"], job)
 

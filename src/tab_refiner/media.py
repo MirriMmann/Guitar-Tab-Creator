@@ -203,7 +203,7 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
                 "2",
                 "-an",
                 "-vf",
-                "scale=1280:720:force_original_aspect_ratio=decrease",
+                "scale=1280:720:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
                 "-vsync",
                 "vfr",
                 "-c:v",

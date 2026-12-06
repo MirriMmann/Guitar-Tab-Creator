@@ -1,0 +1,272 @@
+{
+  "scope": "Developer initial manual marks from viewed source frames; provisional fret labels and no independent motion truth. Not a held-out accuracy set.",
+  "metric_limit": "Initial manual line residuals are not independent tracking accuracy. No ground-truth trajectories or finger contact labels. Media overlays remain local.",
+  "cases": [
+    {
+      "name": "first-easy-two-notes",
+      "project_id": "f440cba1-4e79-46c4-afe9-742a3688979f",
+      "tracking_id": "b53d8d50-f121-45ab-8c84-8e978ce3f3fb",
+      "algorithm": "fretboard-lk-3.1",
+      "source_sha256": "14fb48633805bc2aa1e5390bd5a5d007c6136cfb5bbb06e0f4e1f318e2cc71da",
+      "annotation_sha256": "a3353b3428297251b06af0c35132ab2873c49e0ed27189a3066a5c19b664b9f2",
+      "keyframe_pts_us": 2511533,
+      "fit_rms_px": 0.6142944800343253,
+      "check_errors_px": [
+        5.41495004401701,
+        1.2336955612834442
+      ],
+      "geometry_valid": true,
+      "config": {
+        "sample_fps": 15,
+        "max_width": 960,
+        "min_inliers": 12,
+        "ransac_px": 2.5,
+        "blur_min": 12
+      },
+      "summary": {
+        "frames": 78,
+        "valid_frames": 48,
+        "coverage": 0.6153846153846154,
+        "lost_frames": 30
+      },
+      "coverage_after_keyframe": 1.0,
+      "losses": [
+        {
+          "time_us": 0,
+          "reason": "До первого ключевого кадра"
+        }
+      ],
+      "overlay_samples": [
+        {
+          "source_pts_us": 2511533,
+          "file": "first-easy-two-notes-overlay-0.jpg"
+        },
+        {
+          "source_pts_us": 4507333,
+          "file": "first-easy-two-notes-overlay-1.jpg"
+        },
+        {
+          "source_pts_us": 6420067,
+          "file": "first-easy-two-notes-overlay-2.jpg"
+        }
+      ],
+      "cache_hit": true,
+      "elapsed_seconds": 5.3,
+      "score_unchanged": true,
+      "cold_elapsed_seconds": 17.93
+    },
+    {
+      "name": "second-medium-temp-test",
+      "project_id": "9d61ec33-b265-4250-8219-c0835f20d8f3",
+      "tracking_id": "294087a2-8b9b-43e4-8f40-e76b47246786",
+      "algorithm": "fretboard-lk-3.1",
+      "source_sha256": "76f972d04c6ccbf8ecacd80d06d00a81a1caf0a91af94b6c0fa26012854b0b32",
+      "annotation_sha256": "5c81c1935108a59b2374635001b0b545cfca229d978a808b9ccd8639bdf7439f",
+      "keyframe_pts_us": 2308878,
+      "fit_rms_px": 0.3568335157298237,
+      "check_errors_px": [
+        1.4619696173664412,
+        0.42497139949115786
+      ],
+      "geometry_valid": true,
+      "config": {
+        "sample_fps": 15,
+        "max_width": 960,
+        "min_inliers": 12,
+        "ransac_px": 2.5,
+        "blur_min": 12
+      },
+      "summary": {
+        "frames": 102,
+        "valid_frames": 74,
+        "coverage": 0.7254901960784313,
+        "lost_frames": 28
+      },
+      "coverage_after_keyframe": 1.0,
+      "losses": [
+        {
+          "time_us": 13600,
+          "reason": "До первого ключевого кадра"
+        }
+      ],
+      "overlay_samples": [
+        {
+          "source_pts_us": 2308878,
+          "file": "second-medium-temp-test-overlay-0.jpg"
+        },
+        {
+          "source_pts_us": 5385844,
+          "file": "second-medium-temp-test-overlay-1.jpg"
+        },
+        {
+          "source_pts_us": 8379444,
+          "file": "second-medium-temp-test-overlay-2.jpg"
+        }
+      ],
+      "cache_hit": true,
+      "elapsed_seconds": 4.16,
+      "score_unchanged": true,
+      "cold_elapsed_seconds": 14.87
+    },
+    {
+      "name": "third-hard-full-melody",
+      "project_id": "43d53284-caf0-4939-9e37-a5944032bf47",
+      "tracking_id": "6d9e81ad-a82d-406f-98ff-86ab9598ae1a",
+      "algorithm": "fretboard-lk-3.1",
+      "source_sha256": "cdc50ab46c709b650ad56c4c9841c39149c0ea6cb9f0eabba34f457e7a5f0976",
+      "annotation_sha256": "fa7de3e162fc174f9a317925d8699723ba6c87144e45eff138e801dff4deac25",
+      "keyframe_pts_us": 1513611,
+      "fit_rms_px": 1.2799386900335912,
+      "check_errors_px": [
+        5.004331872165374,
+        3.7789966033693267
+      ],
+      "geometry_valid": true,
+      "config": {
+        "sample_fps": 15,
+        "max_width": 960,
+        "min_inliers": 12,
+        "ransac_px": 2.5,
+        "blur_min": 12
+      },
+      "summary": {
+        "frames": 193,
+        "valid_frames": 175,
+        "coverage": 0.9067357512953368,
+        "lost_frames": 18
+      },
+      "coverage_after_keyframe": 1.0,
+      "losses": [
+        {
+          "time_us": 0,
+          "reason": "До первого ключевого кадра"
+        }
+      ],
+      "overlay_samples": [
+        {
+          "source_pts_us": 1513611,
+          "file": "third-hard-full-melody-overlay-0.jpg"
+        },
+        {
+          "source_pts_us": 8781822,
+          "file": "third-hard-full-melody-overlay-1.jpg"
+        },
+        {
+          "source_pts_us": 16016789,
+          "file": "third-hard-full-melody-overlay-2.jpg"
+        }
+      ],
+      "cache_hit": true,
+      "elapsed_seconds": 5.49,
+      "score_unchanged": true,
+      "cold_elapsed_seconds": 21.28
+    },
+    {
+      "name": "bass-finger-full-melody",
+      "project_id": "b2611088-343d-46fc-b9ea-1dc842b76586",
+      "tracking_id": "1abccffa-a54e-446c-b7e7-469dc7c8cb7b",
+      "algorithm": "fretboard-lk-3.1",
+      "source_sha256": "6502a0baba67abc43d720579c96e09bab9371d211acf6d2e46c7ec851ec8c944",
+      "annotation_sha256": "4317e60461a8195f212d09a2ba80d283ee564423c305300a13f1c8bf7e13a5e5",
+      "keyframe_pts_us": 3112311,
+      "fit_rms_px": 1.5611008050475217,
+      "check_errors_px": [
+        3.547393017780476,
+        7.21410317210116
+      ],
+      "geometry_valid": true,
+      "config": {
+        "sample_fps": 15,
+        "max_width": 960,
+        "min_inliers": 12,
+        "ransac_px": 2.5,
+        "blur_min": 12
+      },
+      "summary": {
+        "frames": 119,
+        "valid_frames": 81,
+        "coverage": 0.680672268907563,
+        "lost_frames": 38
+      },
+      "coverage_after_keyframe": 1.0,
+      "losses": [
+        {
+          "time_us": 2100,
+          "reason": "До первого ключевого кадра"
+        }
+      ],
+      "overlay_samples": [
+        {
+          "source_pts_us": 3112311,
+          "file": "bass-finger-full-melody-overlay-0.jpg"
+        },
+        {
+          "source_pts_us": 6438678,
+          "file": "bass-finger-full-melody-overlay-1.jpg"
+        },
+        {
+          "source_pts_us": 9798367,
+          "file": "bass-finger-full-melody-overlay-2.jpg"
+        }
+      ],
+      "cache_hit": true,
+      "elapsed_seconds": 4.96,
+      "score_unchanged": true,
+      "cold_elapsed_seconds": 14.62
+    },
+    {
+      "name": "bass-pick-full-melody",
+      "project_id": "83cbbd45-7c48-41d5-8683-8157a11f1d92",
+      "tracking_id": "76ff8ee6-8129-4942-9865-569d6dbe517a",
+      "algorithm": "fretboard-lk-3.1",
+      "source_sha256": "7c539ea8cd3ccee2aab1ca0d3c712b117c593f6ba1281c69ae108eefe4555a05",
+      "annotation_sha256": "0d057a47968b490460d1637d2eca1ad8d807591f64633167e34bb09b6f7ca25b",
+      "keyframe_pts_us": 2511500,
+      "fit_rms_px": 2.7201377872741603,
+      "check_errors_px": [
+        9.064065450224689,
+        4.424323349553877
+      ],
+      "geometry_valid": true,
+      "config": {
+        "sample_fps": 15,
+        "max_width": 960,
+        "min_inliers": 12,
+        "ransac_px": 2.5,
+        "blur_min": 12
+      },
+      "summary": {
+        "frames": 104,
+        "valid_frames": 74,
+        "coverage": 0.7115384615384616,
+        "lost_frames": 30
+      },
+      "coverage_after_keyframe": 1.0,
+      "losses": [
+        {
+          "time_us": 0,
+          "reason": "До первого ключевого кадра"
+        }
+      ],
+      "overlay_samples": [
+        {
+          "source_pts_us": 2511500,
+          "file": "bass-pick-full-melody-overlay-0.jpg"
+        },
+        {
+          "source_pts_us": 5588467,
+          "file": "bass-pick-full-melody-overlay-1.jpg"
+        },
+        {
+          "source_pts_us": 8598844,
+          "file": "bass-pick-full-melody-overlay-2.jpg"
+        }
+      ],
+      "cache_hit": true,
+      "elapsed_seconds": 4.74,
+      "score_unchanged": true,
+      "cold_elapsed_seconds": 13.66
+    }
+  ],
+  "timing_note": "cold_elapsed_seconds preserves the initial uncached development run; elapsed_seconds is the latest recheck with the integrity/cache protections."
+}

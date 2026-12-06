@@ -16,6 +16,7 @@ from .domain import events_with_time
 from .gp import call_worker, import_gp
 from .media import prepare_media
 from .project import Projects, public_project
+from .vision import TrackingConfig, export_vision_reports, load_tracking, run_tracking
 
 
 def main(argv=None):
@@ -29,6 +30,15 @@ def main(argv=None):
     inspect = sub.add_parser("inspect")
     inspect.add_argument("project", type=Path)
     inspect.add_argument("--analysis")
+    inspect.add_argument("--tracking")
+    calibrate = sub.add_parser("calibrate")
+    calibrate.add_argument("project", type=Path)
+    calibrate.add_argument("--input", type=Path, required=True, help="JSON ключевого кадра с asset_id и PTS")
+    track = sub.add_parser("track")
+    track.add_argument("project", type=Path)
+    track.add_argument("--asset", required=True)
+    track.add_argument("--range", help="Начало:конец в секундах основной шкалы")
+    track.add_argument("--sample-fps", type=int, default=15)
     analyze = sub.add_parser("analyze")
     analyze.add_argument("project", type=Path)
     analyze.add_argument("--asset")
@@ -90,7 +100,56 @@ def main(argv=None):
         path = args.project.resolve()
         store = Projects(path.parent)
         state = store.get(path.name)
-        if args.command == "analyze":
+        if args.command == "calibrate":
+            payload = json.loads(args.input.read_text(encoding="utf8"))
+            command = Command(
+                expected_revision=state["revision"],
+                idempotency_key=str(uuid4()),
+                kind="calibration",
+                payload=payload,
+            )
+            state = store.change(
+                state["id"],
+                state["revision"],
+                command.idempotency_key,
+                command.model_dump(),
+                lambda s: apply_command(s, command),
+                "Калибровка грифа",
+            )
+            print(json.dumps({"revision": state["revision"]}))
+        elif args.command == "track":
+            start, end = (
+                [round(float(v) * 1e6) for v in args.range.split(":")]
+                if args.range
+                else (state["range"]["start_us"], state["range"]["end_us"])
+            )
+            result = run_tracking(
+                store,
+                state,
+                args.asset,
+                TrackingConfig(sample_fps=args.sample_fps),
+                start,
+                end,
+                str(uuid4()),
+                Event(),
+                lambda stage, message, *rest: print(message, file=sys.stderr),
+            )
+            store.put_job(
+                state["id"],
+                {
+                    "id": result["id"],
+                    "tracking_id": result["id"],
+                    "kind": "vision",
+                    "asset_id": args.asset,
+                    "status": "completed",
+                    "created_at": result["created_at"],
+                    "project_revision": state["revision"],
+                },
+            )
+            print(json.dumps({"tracking_id": result["id"], "summary": result["summary"]}))
+        elif args.command == "inspect" and args.tracking:
+            print(json.dumps(load_tracking(path, args.tracking, state), ensure_ascii=False, indent=2))
+        elif args.command == "analyze":
             asset = args.asset or next(
                 (a["id"] for a in state["assets"] if a.get("has_audio") and a["status"] == "ready"), None
             )
@@ -176,6 +235,8 @@ def main(argv=None):
                         "events": events_with_time(state),
                         "reviews": state.get("reviews", {}),
                         "analyses": export_analysis_reports(path, state),
+                        "vision": state.get("vision", {"calibrations": []}),
+                        "tracking_reports": export_vision_reports(path, state),
                     },
                     ensure_ascii=False,
                     indent=2,
