@@ -1,0 +1,623 @@
+{
+  "scope": "Development checks, not held-out acceptance; no onset/duration ground truth in seconds. Hypothetical pitch changes are not automatically applied to any project.",
+  "first_reference_clarification": "User confirmed two first-string attacks: fret 12 and open; repeated glyphs are held notes.",
+  "bass_reference_clarification": "User confirms same melody, standard tuning and approximately 120 bpm in both bass recordings; treat the finger recording disagreement as an unresolved recognition/alignment failure, not evidence of changed instrument tuning.",
+  "cases": [
+    {
+      "name": "first-easy-two-notes",
+      "draft_sha256": "5f37129da046f4ebf2fb23b5027c9d45f95738ad99c6af3d9b5d1429f7e8794e",
+      "reference_sha256": "9ac00ddb772a5bfc3a76588b3cc460f30d201215fc5f0455a238a27a2a7d26fe",
+      "project_id": "796d2636-07fc-456d-977c-c9e646cc9eae",
+      "analysis_id": "99156d57-2558-4324-b37e-ac05f3d3de6a",
+      "draft_notes": 2,
+      "reference_written_notes": 6,
+      "observations": 2,
+      "alignment": {
+        "algorithm": "draft-alignment-2.4",
+        "mode": "order",
+        "cost": 0.3758054485807543,
+        "matched": 2,
+        "unmatched": 0,
+        "observations": 2,
+        "draft_groups": 2,
+        "hard_anchors": [],
+        "constraints": "ordered match/insertion/deletion; same-pitch observation merge; folded tied chains"
+      },
+      "algorithm": "audio-baseline-2.3",
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 62.22539674441619,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "channel": {
+        "selected": 0,
+        "rms": [
+          0.016994712682101388,
+          0.015704730017284233
+        ],
+        "periodicity": [
+          0.6124134321201307,
+          0.6350915912186237
+        ],
+        "sum_ratio": 0.842041360614712
+      },
+      "warnings": [
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "pitch_proposals": [
+        {
+          "event_index_1based": 2,
+          "before_midi": 64,
+          "proposed_midi": 63,
+          "pitch_status": "alternatives"
+        }
+      ],
+      "non_actionable_pitch_proposals": [],
+      "sequence_distance_before": 5,
+      "sequence_distance_after_hypothetical_pitch_review": 4,
+      "collapsed_pitch_sequence_distance_before": 1,
+      "collapsed_pitch_sequence_distance_after": 0,
+      "confirmed_first_clip_attack_truth": [
+        75,
+        63
+      ],
+      "confirmed_first_clip_detected_pitches": [
+        75,
+        63
+      ],
+      "rhythm_diagnostics_draft": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 2,
+            "den": 1
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 2 из 4 четвертей"
+        }
+      ],
+      "rhythm_diagnostics_reference": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 6,
+            "den": 1
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 6 из 4 четвертей"
+        }
+      ],
+      "elapsed_seconds": 3.35,
+      "no_changes_applied": true
+    },
+    {
+      "name": "second-medium-temp-test",
+      "draft_sha256": "86f6c77f59c67036cefd5e1f28ffef2b4e33ac0cc6319fecad77bb5411b890c7",
+      "reference_sha256": "9dc95fe1c9852b492f130d1b09f4aa4b0116ad8165d752ec159756eb348d4494",
+      "project_id": "e05074f4-346f-475b-a03a-f299c580a181",
+      "analysis_id": "ab6f33e8-45b9-46f9-994b-cf4e71d3f334",
+      "draft_notes": 11,
+      "reference_written_notes": 15,
+      "observations": 12,
+      "alignment": {
+        "algorithm": "draft-alignment-2.4",
+        "mode": "order",
+        "cost": 4.231267148836794,
+        "matched": 11,
+        "unmatched": 0,
+        "observations": 12,
+        "draft_groups": 11,
+        "hard_anchors": [],
+        "constraints": "ordered match/insertion/deletion; same-pitch observation merge; folded tied chains"
+      },
+      "algorithm": "audio-baseline-2.3",
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 62.22539674441619,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "channel": {
+        "selected": 0,
+        "rms": [
+          0.008357654862579028,
+          0.00831406701884398
+        ],
+        "periodicity": [
+          0.7569376490817052,
+          0.7453597828146188
+        ],
+        "sum_ratio": 0.8692982686514897
+      },
+      "warnings": [
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "pitch_proposals": [
+        {
+          "event_index_1based": 2,
+          "before_midi": 75,
+          "proposed_midi": 74,
+          "pitch_status": "alternatives"
+        }
+      ],
+      "non_actionable_pitch_proposals": [
+        {
+          "before_midi": 75,
+          "target_midi": 63,
+          "pitch_status": "insufficient",
+          "reason": "Неоднозначная октава или соответствие нескольких нот одному звуку; проверьте запись вручную"
+        }
+      ],
+      "sequence_distance_before": 5,
+      "sequence_distance_after_hypothetical_pitch_review": 4,
+      "collapsed_pitch_sequence_distance_before": 2,
+      "collapsed_pitch_sequence_distance_after": 1,
+      "confirmed_first_clip_attack_truth": null,
+      "confirmed_first_clip_detected_pitches": null,
+      "rhythm_diagnostics_draft": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 15,
+            "den": 2
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 7.5 из 4 четвертей"
+        }
+      ],
+      "rhythm_diagnostics_reference": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 19,
+            "den": 4
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 4.75 из 4 четвертей"
+        }
+      ],
+      "elapsed_seconds": 4.03,
+      "no_changes_applied": true
+    },
+    {
+      "name": "third-hard-full-melody",
+      "draft_sha256": "287b604257c1faa9916fe7da3ee96407dd0b74aed1134f9609d860e38480fdcf",
+      "reference_sha256": "3757b783630c46ccab226da580e27b319947867ae9faf485ad3865bddce60f37",
+      "project_id": "7ba2819a-59c0-4068-87c0-7e0de65457f5",
+      "analysis_id": "25d682aa-30fe-4612-9dab-6b5c0772b58d",
+      "draft_notes": 17,
+      "reference_written_notes": 44,
+      "observations": 36,
+      "alignment": {
+        "algorithm": "draft-alignment-2.4",
+        "mode": "order",
+        "cost": 3.7149019370157563,
+        "matched": 16,
+        "unmatched": 1,
+        "observations": 36,
+        "draft_groups": 17,
+        "hard_anchors": [],
+        "constraints": "ordered match/insertion/deletion; same-pitch observation merge; folded tied chains"
+      },
+      "algorithm": "audio-baseline-2.3",
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 62.22539674441619,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "channel": {
+        "selected": 1,
+        "rms": [
+          0.008492125806748158,
+          0.009409769139568694
+        ],
+        "periodicity": [
+          0.8936125950998227,
+          0.8641055545868068
+        ],
+        "sum_ratio": 0.7663584232511469
+      },
+      "warnings": [
+        "В записи значительно больше атак, чем в черновике. Без якорей возможны повторы: сопоставлен локальный фрагмент, остальные события требуют проверки",
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "pitch_proposals": [
+        {
+          "event_index_1based": 1,
+          "before_midi": 76,
+          "proposed_midi": 75,
+          "pitch_status": "alternatives"
+        },
+        {
+          "event_index_1based": 17,
+          "before_midi": 76,
+          "proposed_midi": 75,
+          "pitch_status": "alternatives"
+        }
+      ],
+      "non_actionable_pitch_proposals": [],
+      "sequence_distance_before": 29,
+      "sequence_distance_after_hypothetical_pitch_review": 27,
+      "collapsed_pitch_sequence_distance_before": 18,
+      "collapsed_pitch_sequence_distance_after": 16,
+      "confirmed_first_clip_attack_truth": null,
+      "confirmed_first_clip_detected_pitches": null,
+      "rhythm_diagnostics_draft": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 17,
+            "den": 2
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 8.5 из 4 четвертей"
+        }
+      ],
+      "rhythm_diagnostics_reference": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 8,
+            "den": 1
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 8 из 4 четвертей"
+        },
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 1,
+          "voice": 0,
+          "actual": {
+            "num": 14,
+            "den": 1
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 2, голос 1: 14 из 4 четвертей"
+        }
+      ],
+      "elapsed_seconds": 5.52,
+      "no_changes_applied": true
+    },
+    {
+      "name": "bass-finger-full-melody",
+      "draft_sha256": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+      "reference_sha256": "cd5a82cf9c809031c14f6523aa47522328a975e6ae3b17316aaa14d84e440886",
+      "project_id": "a0eb0ea1-57f5-4647-bd6c-777e349a4af3",
+      "analysis_id": "83155a26-733f-4871-bb79-1e5abdaf929d",
+      "draft_notes": 23,
+      "reference_written_notes": 23,
+      "observations": 16,
+      "alignment": {
+        "algorithm": "draft-alignment-2.4",
+        "mode": "order",
+        "cost": 23.518147717992182,
+        "matched": 12,
+        "unmatched": 6,
+        "observations": 16,
+        "draft_groups": 18,
+        "hard_anchors": [],
+        "constraints": "ordered match/insertion/deletion; same-pitch observation merge; folded tied chains"
+      },
+      "algorithm": "audio-baseline-2.3",
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 32.962755691287,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "channel": {
+        "selected": 1,
+        "rms": [
+          0.003027159935719949,
+          0.003763887232693164
+        ],
+        "periodicity": [
+          0.4888147035338197,
+          0.5979930454851126
+        ],
+        "sum_ratio": 0.7905131007174065
+      },
+      "warnings": [
+        "Многие сопоставленные ноты смещены на -2 полутона. Возможна ошибка распознавания: проверьте запись и параметры инструмента; исправления высоты заблокированы",
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "pitch_proposals": [],
+      "non_actionable_pitch_proposals": [
+        {
+          "before_midi": 41,
+          "target_midi": 38,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 41,
+          "target_midi": 39,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 42,
+          "target_midi": 40,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 42,
+          "target_midi": 43,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 42,
+          "target_midi": 43,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 41,
+          "target_midi": 40,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 40,
+          "target_midi": 38,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 47,
+          "target_midi": 45,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 40,
+          "target_midi": 38,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 47,
+          "target_midi": 45,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 40,
+          "target_midi": 39,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        },
+        {
+          "before_midi": 41,
+          "target_midi": 40,
+          "pitch_status": "insufficient",
+          "reason": "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
+        }
+      ],
+      "sequence_distance_before": 2,
+      "sequence_distance_after_hypothetical_pitch_review": 2,
+      "collapsed_pitch_sequence_distance_before": 1,
+      "collapsed_pitch_sequence_distance_after": 1,
+      "confirmed_first_clip_attack_truth": null,
+      "confirmed_first_clip_detected_pitches": null,
+      "rhythm_diagnostics_draft": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 23,
+            "den": 2
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 11.5 из 4 четвертей"
+        }
+      ],
+      "rhythm_diagnostics_reference": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 23,
+            "den": 2
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 11.5 из 4 четвертей"
+        }
+      ],
+      "elapsed_seconds": 0.73,
+      "no_changes_applied": true
+    },
+    {
+      "name": "bass-pick-full-melody",
+      "draft_sha256": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+      "reference_sha256": "cd5a82cf9c809031c14f6523aa47522328a975e6ae3b17316aaa14d84e440886",
+      "project_id": "a01f97be-98d1-4879-b0b6-6ef13b34ed55",
+      "analysis_id": "fdda7863-27d9-479b-9c4e-47b479886ca4",
+      "draft_notes": 23,
+      "reference_written_notes": 23,
+      "observations": 22,
+      "alignment": {
+        "algorithm": "draft-alignment-2.4",
+        "mode": "order",
+        "cost": 15.737334317278092,
+        "matched": 15,
+        "unmatched": 3,
+        "observations": 22,
+        "draft_groups": 18,
+        "hard_anchors": [],
+        "constraints": "ordered match/insertion/deletion; same-pitch observation merge; folded tied chains"
+      },
+      "algorithm": "audio-baseline-2.3",
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 32.962755691287,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "channel": {
+        "selected": 1,
+        "rms": [
+          0.005352741538094427,
+          0.006362433326098999
+        ],
+        "periodicity": [
+          0.7435214080191308,
+          0.7659645345605115
+        ],
+        "sum_ratio": 0.8356164009729763
+      },
+      "warnings": [
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "pitch_proposals": [
+        {
+          "event_index_1based": 1,
+          "before_midi": 33,
+          "proposed_midi": 40,
+          "pitch_status": "alternatives"
+        },
+        {
+          "event_index_1based": 2,
+          "before_midi": 41,
+          "proposed_midi": 40,
+          "pitch_status": "alternatives"
+        }
+      ],
+      "non_actionable_pitch_proposals": [
+        {
+          "before_midi": 40,
+          "target_midi": 28,
+          "pitch_status": "insufficient",
+          "reason": "Неоднозначная октава или соответствие нескольких нот одному звуку; проверьте запись вручную"
+        }
+      ],
+      "sequence_distance_before": 2,
+      "sequence_distance_after_hypothetical_pitch_review": 0,
+      "collapsed_pitch_sequence_distance_before": 1,
+      "collapsed_pitch_sequence_distance_after": 0,
+      "confirmed_first_clip_attack_truth": null,
+      "confirmed_first_clip_detected_pitches": null,
+      "rhythm_diagnostics_draft": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 23,
+            "den": 2
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 11.5 из 4 четвертей"
+        }
+      ],
+      "rhythm_diagnostics_reference": [
+        {
+          "type": "bar_duration",
+          "track": 0,
+          "staff": 0,
+          "bar": 0,
+          "voice": 0,
+          "actual": {
+            "num": 23,
+            "den": 2
+          },
+          "expected": {
+            "num": 4,
+            "den": 1
+          },
+          "message": "Такт 1, голос 1: 11.5 из 4 четвертей"
+        }
+      ],
+      "elapsed_seconds": 0.79,
+      "no_changes_applied": true
+    }
+  ]
+}

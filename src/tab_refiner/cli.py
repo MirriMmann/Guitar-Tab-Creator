@@ -9,7 +9,9 @@ from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
+from .analysis import export_analysis_reports, load_analysis, review_proposal, run_analysis
 from .api import Command, apply_command
+from .audio import AudioConfig
 from .domain import events_with_time
 from .gp import call_worker, import_gp
 from .media import prepare_media
@@ -26,6 +28,21 @@ def main(argv=None):
     create.add_argument("--name", default="")
     inspect = sub.add_parser("inspect")
     inspect.add_argument("project", type=Path)
+    inspect.add_argument("--analysis")
+    analyze = sub.add_parser("analyze")
+    analyze.add_argument("project", type=Path)
+    analyze.add_argument("--asset")
+    analyze.add_argument("--profile", choices=("mono-clean", "mix"), default="mono-clean")
+    analyze.add_argument("--alignment", choices=("order", "rhythm"), default="order")
+    analyze.add_argument("--channel", choices=("auto", "left", "right", "sum"), default="auto")
+    analyze.add_argument("--range", help="Начало:конец в секундах")
+    analyze.add_argument("--speed-pitch", choices=("preserved", "changed", "unknown"), default="preserved")
+    review = sub.add_parser("review")
+    review.add_argument("project", type=Path)
+    review.add_argument("--analysis", required=True)
+    review.add_argument("--proposal", required=True)
+    review.add_argument("--choice", help='JSON с подтверждённой аппликатурой: {"string":1,"fret":12}')
+    review.add_argument("--reject", action="store_true")
     edit = sub.add_parser("edit")
     edit.add_argument("project", type=Path)
     edit.add_argument("--event", required=True)
@@ -73,7 +90,63 @@ def main(argv=None):
         path = args.project.resolve()
         store = Projects(path.parent)
         state = store.get(path.name)
-        if args.command == "inspect":
+        if args.command == "analyze":
+            asset = args.asset or next(
+                (a["id"] for a in state["assets"] if a.get("has_audio") and a["status"] == "ready"), None
+            )
+            start, end = (
+                [round(float(v) * 1e6) for v in args.range.split(":")]
+                if args.range
+                else (state["range"]["start_us"], state["range"]["end_us"])
+            )
+            config = AudioConfig(
+                profile=args.profile,
+                alignment=args.alignment,
+                channel=args.channel,
+                speed_pitch=args.speed_pitch,
+            )
+            result = run_analysis(
+                store,
+                state,
+                asset,
+                config,
+                start,
+                end,
+                str(uuid4()),
+                Event(),
+                lambda stage, message, *rest: print(message, file=sys.stderr),
+            )
+            store.put_job(
+                state["id"],
+                {
+                    "id": result["id"],
+                    "kind": "analysis",
+                    "status": "completed",
+                    "analysis_id": result["id"],
+                    "created_at": result["created_at"],
+                    "project_revision": result["input_revision"],
+                },
+            )
+            print(json.dumps({"analysis_id": result["id"], "proposals": len(result["proposals"])}))
+        elif args.command == "review":
+            payload = {
+                "analysis_id": args.analysis,
+                "proposal_id": args.proposal,
+                "decision": "reject" if args.reject else "accept",
+                "choice": json.loads(args.choice) if args.choice else None,
+            }
+            state = store.change(
+                state["id"],
+                state["revision"],
+                str(uuid4()),
+                {"kind": "review", "payload": payload},
+                lambda s: review_proposal(s, path, payload),
+                "Аудиопредложение",
+            )
+            print(json.dumps({"revision": state["revision"]}))
+        elif args.command == "inspect" and args.analysis:
+            print(json.dumps(load_analysis(path, args.analysis, state), ensure_ascii=False, indent=2))
+        elif args.command == "inspect":
             result = public_project(state)
             result["score"].pop("score_json")
             print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -101,6 +174,8 @@ def main(argv=None):
                         "revision": state["revision"],
                         "original_events": state["original_events"],
                         "events": events_with_time(state),
+                        "reviews": state.get("reviews", {}),
+                        "analyses": export_analysis_reports(path, state),
                     },
                     ensure_ascii=False,
                     indent=2,

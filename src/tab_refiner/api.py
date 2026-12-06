@@ -18,6 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
+from .analysis import AnalysisJobs, export_analysis_reports, load_analysis, review_proposal
+from .audio import AudioConfig
 from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
 from .gp import ROOT, call_worker, import_gp
 from .media import Cancelled, prepare_media, source_frame
@@ -37,6 +39,15 @@ class LocalMedia(StrictModel):
     relative_path: str = Field(max_length=512)
 
 
+class AnalysisRequest(StrictModel):
+    asset_id: str
+    expected_revision: int = Field(ge=0)
+    idempotency_key: str = Field(min_length=8, max_length=128)
+    config: AudioConfig = Field(default_factory=AudioConfig)
+    start_us: int | None = Field(default=None, ge=0)
+    end_us: int | None = Field(default=None, ge=0)
+
+
 def apply_command(state: dict, command: Command) -> dict:
     payload = command.payload
     if command.kind == "note":
@@ -46,6 +57,9 @@ def apply_command(state: dict, command: Command) -> dict:
         if event is None or event["track"] != state["selected_track"]:
             raise ValueError("Выберите ноту текущей дорожки")
         patch = NotePatch.model_validate(payload.get("patch", {})).model_dump(exclude_none=True)
+        track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
+        if patch.get("string", event["string"]) > len(track["tuning"]):
+            raise ValueError("В выбранном инструменте нет такой струны")
         if patch.get("fret", event["fret"]) > state["fret_count"]:
             raise ValueError("Номер лада превышает число ладов инструмента")
         timing = state["timing"].setdefault(event_id, {})
@@ -74,18 +88,21 @@ def apply_command(state: dict, command: Command) -> dict:
     elif command.kind == "track":
         track = next((t for t in state["score"]["tracks"] if t["index"] == payload.get("track")), None)
         if track is None or not track["editable"]:
-            raise ValueError("Для правок выберите одну шестиструнную гитарную дорожку")
+            raise ValueError("Для правок выберите гитарную или басовую дорожку с 4–6 струнами")
         state["selected_track"] = track["index"]
     elif command.kind == "instrument":
         capo, tuning, frets = payload.get("capo"), payload.get("tuning"), payload.get("fret_count")
+        track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
         if type(capo) is not int or not 0 <= capo <= 24 or type(frets) is not int or not 12 <= frets <= 36:
             raise ValueError("Каподастр: 0–24; число ладов: 12–36")
         if (
             not isinstance(tuning, list)
-            or len(tuning) != 6
+            or len(tuning) != len(track["tuning"])
             or any(type(t) is not int or not 20 <= t <= 100 for t in tuning)
         ):
-            raise ValueError("Задайте MIDI-высоты шести открытых струн, от тонкой к толстой")
+            raise ValueError(
+                "Задайте MIDI-высоты открытых струн от тонкой к толстой; число струн берётся из партии"
+            )
         if any(e["fret"] > frets for e in state["score"]["events"] if e["track"] == state["selected_track"]):
             raise ValueError("В партии есть ноты выше выбранного числа ладов")
         state["score"] = call_worker(
@@ -196,6 +213,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     projects = Projects(data_root or Path(os.environ.get("TAB_REFINER_DATA", ROOT / ".local/projects")))
     token = secrets.token_urlsafe(32)
     jobs = MediaJobs(projects)
+    analysis_jobs = AnalysisJobs(projects, jobs.executor, jobs.cancels)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -208,6 +226,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         title="Guitar Tab Refiner", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.projects, app.state.jobs, app.state.token = projects, jobs, token
+    app.state.analysis_jobs = analysis_jobs
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
@@ -288,10 +307,39 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             body.expected_revision,
             body.idempotency_key,
             body.model_dump(exclude={"expected_revision", "idempotency_key"}),
-            lambda state: apply_command(state, body),
+            lambda state: (
+                review_proposal(state, projects.directory(project_id), body.payload)
+                if body.kind == "review"
+                else apply_command(state, body)
+            ),
             body.kind,
         )
         return public_project(state)
+
+    @app.post("/api/v1/projects/{project_id}/analyze")
+    async def analyze(project_id: str, body: AnalysisRequest):
+        return await run_in_threadpool(
+            analysis_jobs.start,
+            project_id,
+            body.asset_id,
+            body.config,
+            body.expected_revision,
+            body.idempotency_key,
+            body.start_us,
+            body.end_us,
+        )
+
+    @app.get("/api/v1/projects/{project_id}/analyses")
+    def list_analyses(project_id: str):
+        return [
+            {"id": j["analysis_id"], "created_at": j["created_at"], "input_revision": j["project_revision"]}
+            for j in projects.jobs(project_id)
+            if j.get("analysis_id") and j["status"] == "completed"
+        ]
+
+    @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}")
+    def get_analysis(project_id: str, analysis_id: str):
+        return load_analysis(projects.directory(project_id), analysis_id, projects.get(project_id))
 
     @app.get("/api/v1/local-tests")
     def local_tests():
@@ -458,7 +506,10 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     "anchors": state["anchors"],
                     "events": events_with_time(state),
                     "diagnostics": state["score"]["diagnostics"],
-                    "history": "Manual edits; no automatic corrections at stage 1",
+                    "reviews": state.get("reviews", {}),
+                    "analysis_sessions": state.get("analysis_sessions", {}),
+                    "analyses": export_analysis_reports(projects.directory(project_id), state),
+                    "history": "Manual edits and explicitly accepted audio proposals; analysis never applies automatically",
                 },
                 ensure_ascii=False,
                 indent=2,

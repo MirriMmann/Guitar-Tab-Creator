@@ -3,7 +3,15 @@ name = "guitar-tab-refiner"
 version = "0.1.0"
 description = "Local manual guitar tablature review workstation"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi", "uvicorn", "python-multipart", "av", "pillow"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "av",
+    "pillow",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+]
 
 [dependency-groups]
 dev = ["pytest", "httpx", "ruff"]

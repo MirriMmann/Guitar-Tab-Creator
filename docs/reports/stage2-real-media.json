@@ -1,0 +1,136 @@
+{
+  "scope": "Local media preparation and source PTS checks for three guitar and two bass clips; accuracy evaluation is in stage2-real-audio.json.",
+  "contains_private_media": false,
+  "cases": [
+    {
+      "name": "bass-finger-full-melody.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 9848267,
+      "channels": 2,
+      "frames": 583,
+      "waveform_bins": 2001,
+      "frame_checks": [
+        {
+          "requested_us": 2100,
+          "decoded_us": 2100
+        },
+        {
+          "requested_us": 4891878,
+          "decoded_us": 4891878
+        },
+        {
+          "requested_us": 9831633,
+          "decoded_us": 9831633
+        }
+      ],
+      "elapsed_seconds": 27.41,
+      "status": "media decoding and source PTS checks passed"
+    },
+    {
+      "name": "bass-pick-full-melody.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 8707347,
+      "channels": 2,
+      "frames": 515,
+      "waveform_bins": 2006,
+      "frame_checks": [
+        {
+          "requested_us": 0,
+          "decoded_us": 0
+        },
+        {
+          "requested_us": 4324433,
+          "decoded_us": 4324433
+        },
+        {
+          "requested_us": 8648744,
+          "decoded_us": 8648744
+        }
+      ],
+      "elapsed_seconds": 21.42,
+      "status": "media decoding and source PTS checks passed"
+    },
+    {
+      "name": "first-easy-two-notes.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 6436600,
+      "channels": 2,
+      "frames": 382,
+      "waveform_bins": 2005,
+      "frame_checks": [
+        {
+          "requested_us": 0,
+          "decoded_us": 0
+        },
+        {
+          "requested_us": 3259933,
+          "decoded_us": 3259933
+        },
+        {
+          "requested_us": 6420067,
+          "decoded_us": 6420067
+        }
+      ],
+      "elapsed_seconds": 26.94,
+      "status": "media decoding and source PTS checks passed"
+    },
+    {
+      "name": "second-medium-temp-test.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 8452063,
+      "channels": 2,
+      "frames": 503,
+      "waveform_bins": 2004,
+      "frame_checks": [
+        {
+          "requested_us": 13600,
+          "decoded_us": 13600
+        },
+        {
+          "requested_us": 4238244,
+          "decoded_us": 4238244
+        },
+        {
+          "requested_us": 8412811,
+          "decoded_us": 8412811
+        }
+      ],
+      "elapsed_seconds": 27.23,
+      "status": "media decoding and source PTS checks passed"
+    },
+    {
+      "name": "third-hard-full-melody.mp4",
+      "width": 1920,
+      "height": 1080,
+      "nominal_rate": "60/1",
+      "duration_us": 16049944,
+      "channels": 2,
+      "frames": 955,
+      "waveform_bins": 2002,
+      "frame_checks": [
+        {
+          "requested_us": 0,
+          "decoded_us": 0
+        },
+        {
+          "requested_us": 8083322,
+          "decoded_us": 8083322
+        },
+        {
+          "requested_us": 16033422,
+          "decoded_us": 16033422
+        }
+      ],
+      "elapsed_seconds": 38.41,
+      "status": "media decoding and source PTS checks passed"
+    }
+  ]
+}

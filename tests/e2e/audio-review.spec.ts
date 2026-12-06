@@ -1,0 +1,58 @@
+import {test,expect} from '@playwright/test';
+import {spawnSync} from 'node:child_process';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+
+const folder=resolve('artifacts/stage2');
+test.beforeAll(()=>{
+  mkdirSync(folder,{recursive:true});
+  const result=spawnSync(process.execPath,['scripts/create-audio-fixture.mjs',resolve(folder,'ui-draft.gp')],{encoding:'utf8'});expect(result.status,result.stderr).toBe(0);
+  const rate=44100,count=rate*3,data=Buffer.alloc(44+count*2);data.write('RIFF');data.writeUInt32LE(data.length-8,4);data.write('WAVEfmt ',8);data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);data.writeUInt32LE(rate,24);data.writeUInt32LE(rate*2,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);data.write('data',36);data.writeUInt32LE(count*2,40);
+  for(const [i,midi] of [64,67,69,71].entries()){const start=Math.round((.3+i*.5)*rate);for(let j=0;j<.42*rate;j++){const t=j/rate,envelope=Math.min(1,t/.005,(.42-t)/.02);data.writeInt16LE(Math.round(Math.sin(2*Math.PI*440*2**((midi-69)/12)*t)*envelope*15000),44+(start+j)*2);}}
+  writeFileSync(resolve(folder,'ui-audio.wav'),data);
+  const bass=spawnSync(process.execPath,['scripts/create-audio-fixture.mjs',resolve(folder,'ui-bass.gp'),'--bass'],{encoding:'utf8'});expect(bass.status,bass.stderr).toBe(0);
+});
+
+test('bass editor uses four strings and retains standard tuning',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-bass.gp'));
+  const strings=page.getByRole('combobox',{name:'Струна',exact:true});
+  await expect(strings.locator('option')).toHaveCount(4);
+  await strings.selectOption('4');await page.getByRole('spinbutton',{name:'Лад',exact:true}).fill('0');
+  await page.getByRole('button',{name:'Применить правку',exact:true}).click();
+  await expect(page.locator('.noteRow').first()).toContainText('E1');
+  await page.getByRole('button',{name:'Синхронизация',exact:true}).click();
+  await page.getByText('Параметры инструмента',{exact:true}).click();
+  await expect(page.getByLabel('Строй MIDI',{exact:true})).toHaveValue('43 38 33 28');
+});
+
+test('audio proposals require explicit review, survive reopening and respect locks',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:60000});
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  const proposal=page.locator('.proposalCard[data-kind=pitch]');
+  await expect(proposal).toHaveCount(1,{timeout:60000});
+  await expect(proposal).toContainText('F♯4 → E4');
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  await proposal.getByLabel('Аппликатура предложения').selectOption('0');
+  await proposal.getByRole('button',{name:'Принять',exact:true}).click();
+  await page.getByLabel('Фильтр предложений').selectOption('all');
+  await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
+  await page.reload();await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await page.getByLabel('Фильтр предложений').selectOption('all');
+  await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect(proposal).not.toContainText('ПРИНЯТО ВРУЧНУЮ');
+  await page.getByRole('button',{name:'Ноты',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.getByText('Закрепить поля для будущего анализа',{exact:true}).click();await page.locator('.locks').getByLabel('Высота',{exact:true}).check();
+  await page.getByRole('button',{name:'Применить правку',exact:true}).click();
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  await expect(page.locator('.analysisSummary')).toContainText('из кэша',{timeout:60000});
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  await page.screenshot({path:resolve(folder,'audio-review.png'),fullPage:true});
+});

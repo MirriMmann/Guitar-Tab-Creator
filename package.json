@@ -17,7 +17,8 @@
     "start": "node scripts/start.mjs",
     "setup": "node scripts/setup.mjs",
     "test:ui": "playwright test",
-    "test:python": "node scripts/python.mjs -m pytest"
+    "test:python": "node scripts/python.mjs -m pytest",
+    "benchmark:audio": "node scripts/python.mjs benchmarks/audio_baseline.py"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

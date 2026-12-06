@@ -1,0 +1,259 @@
+"""Immutable analysis artifacts and transactional, explicit review of proposals."""
+
+import hashlib
+import json
+import threading
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from .alignment import compare_draft
+from .audio import analyze_asset, check_cancel, midi_frequency
+from .domain import events_with_time
+from .gp import call_worker
+from .media import Cancelled
+from .project import Conflict, Projects, utc_now
+
+
+def fingerprint(state):
+    data = {
+        "score": state["score"]["score_json"],
+        "track": state["selected_track"],
+        "frets": state["fret_count"],
+        "anchors": state["anchors"],
+        "timing": state["timing"],
+        "locks": state["locks"],
+        "range": state["range"],
+        "assets": [
+            {k: a.get(k) for k in ("id", "source_sha256", "offset_us", "scale", "status")}
+            for a in state["assets"]
+        ],
+    }
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def analysis_path(directory: Path, analysis_id: str):
+    if not isinstance(analysis_id, str):
+        raise FileNotFoundError("Анализ не найден")
+    try:
+        canonical = str(UUID(analysis_id))
+    except ValueError as error:
+        raise FileNotFoundError("Анализ не найден") from error
+    return directory / "analyses" / f"{canonical}.json"
+
+
+def load_analysis(directory, analysis_id, state=None):
+    result = json.loads(analysis_path(directory, analysis_id).read_text(encoding="utf8"))
+    if state is not None:
+        expected = state.get("analysis_sessions", {}).get(analysis_id, result["input_fingerprint"])
+        result["stale"] = fingerprint(state) != expected
+        for p in result["proposals"]:
+            p.update(state.get("reviews", {}).get(p["id"], {}))
+    return result
+
+
+def export_analysis_reports(directory, state):
+    reports = []
+    for path in sorted((directory / "analyses").glob("*.json")):
+        result = load_analysis(directory, path.stem, state)
+        reports.append(
+            {
+                **{k: v for k, v in result.items() if k != "features"},
+                "audio_evidence": {
+                    k: result["features"][k]
+                    for k in ("algorithm", "cache_key", "channel", "preprocess", "tuning_cents")
+                },
+            }
+        )
+    return reports
+
+
+def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, analysis_id, cancel, progress):
+    if not 0 <= start_us < end_us <= 600_000_000:
+        raise ValueError("Участок должен находиться в пределах 0–600 секунд")
+    track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
+    if track["tuning"] and "fmin" not in config.model_fields_set:
+        config = config.model_copy(
+            update={"fmin": max(25.0, min(65.0, float(midi_frequency(min(track["tuning"]))) * 0.8))}
+        )
+    asset = next(
+        (a for a in state["assets"] if a["id"] == asset_id and a.get("has_audio") and a["status"] == "ready"),
+        None,
+    )
+    if asset is None:
+        raise ValueError("Выберите подготовленный ресурс со звуком")
+    directory = store.directory(state["id"])
+    source = directory / "assets" / asset_id / asset["source_file"]
+    pitch_pool = [
+        event["base_midi"] for event in state["score"]["events"] if event["track"] == state["selected_track"]
+    ]
+    features = analyze_asset(source, asset, config, start_us, end_us, cancel, progress, pitch_pool)
+    progress("alignment", "Сопоставление последовательностей с черновиком", 0, None)
+    comparison = compare_draft(state, features, config, start_us, end_us, cancel)
+    result = {
+        "schema_version": 1,
+        "id": analysis_id,
+        "project_id": state["id"],
+        "input_revision": state["revision"],
+        "input_fingerprint": fingerprint(state),
+        "asset_id": asset_id,
+        "range": {"start_us": start_us, "end_us": end_us},
+        "config": config.model_dump(),
+        "created_at": utc_now(),
+        "features": features,
+        **comparison,
+    }
+    result["warnings"] += features["warnings"]
+    check_cancel(cancel)
+    path = analysis_path(directory, analysis_id)
+    path.parent.mkdir(exist_ok=True)
+    temporary = path.with_suffix(f".{uuid4()}.tmp")
+    temporary.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False), encoding="utf8")
+    temporary.replace(path)
+    return result
+
+
+def review_proposal(state, directory, payload):
+    result = load_analysis(directory, payload.get("analysis_id", ""))
+    proposal = next((p for p in result["proposals"] if p["id"] == payload.get("proposal_id")), None)
+    if proposal is None or payload.get("decision") not in ("accept", "reject"):
+        raise ValueError("Выберите предложение и действие")
+    reviews = state.setdefault("reviews", {})
+    if proposal["id"] in reviews:
+        raise Conflict("Предложение уже рассмотрено; используйте undo для отмены решения")
+    if payload["decision"] == "reject":
+        reviews[proposal["id"]] = {"status": "rejected", "analysis_id": result["id"]}
+        return state
+    expected = state.get("analysis_sessions", {}).get(result["id"], result["input_fingerprint"])
+    if fingerprint(state) != expected:
+        raise Conflict("Входные данные изменились после анализа. Повторите анализ; ручные правки сохранены")
+    if not proposal["actionable"]:
+        raise ValueError("Недостаточно данных для этой правки; используйте ручной редактор")
+    events = events_with_time(state)
+    members = [e for e in events if e["id"] in proposal["member_ids"]]
+    note = next(e for e in members if e["id"] == proposal["event_id"])
+    before = proposal["before"]
+    patch = {}
+    if proposal["kind"] == "pitch":
+        choice = payload.get("choice")
+        if not isinstance(choice, dict) or not any(
+            all(choice.get(k) == a[k] for k in ("string", "fret")) for a in proposal["alternatives"]
+        ):
+            raise ValueError("Подтвердите конкретную струну и лад из вариантов")
+        for member in members:
+            locks = member["locked_fields"]
+            if (
+                "pitch" in locks
+                or ("string" in locks and choice["string"] != member["string"])
+                or ("fret" in locks and choice["fret"] != member["fret"])
+            ):
+                raise Conflict("Поле ноты закреплено вручную")
+        if any(note[k] != before[k] for k in ("base_midi", "string", "fret")):
+            raise Conflict("Нота уже изменилась; повторите анализ")
+        patch = {k: choice[k] for k in ("string", "fret")}
+        state["score"] = call_worker(
+            "patch", score_json=state["score"]["score_json"], address=note["address"], patch=patch
+        )
+    elif proposal["kind"] == "timing":
+        if any("time" in e["locked_fields"] for e in members):
+            raise Conflict("Время ноты закреплено вручную")
+        patch = {"onset_us": proposal["target_onset_us"], "offset_us": proposal["target_offset_us"]}
+        # Preserve the relative positions of written tied notes within the one
+        # acoustic event; the group remains one pitch and the GP rhythm is intact.
+        old_start = members[0]["onset_us"]
+        old_end = max(e["offset_us"] for e in members)
+        ratio = (patch["offset_us"] - patch["onset_us"]) / max(1, old_end - old_start)
+        for member in members:
+            state["timing"][member["id"]] = {
+                "onset_us": round(patch["onset_us"] + (member["onset_us"] - old_start) * ratio),
+                "offset_us": round(patch["onset_us"] + (member["offset_us"] - old_start) * ratio),
+            }
+    else:
+        raise ValueError("Этот тип предложения требует ручного редактирования")
+    reviews[proposal["id"]] = {
+        "status": "accepted",
+        "analysis_id": result["id"],
+        "accepted_patch": patch,
+        "event_id": note["id"],
+        "before": before,
+        "reason": proposal["reason"],
+    }
+    state.setdefault("analysis_sessions", {})[result["id"]] = fingerprint(state)
+    return state
+
+
+class AnalysisJobs:
+    def __init__(self, store, executor, cancels):
+        self.store, self.executor, self.cancels = store, executor, cancels
+        self.start_lock = threading.Lock()
+
+    def start(self, project_id, asset_id, config, expected_revision, key, start_us=None, end_us=None):
+        with self.start_lock:
+            state = self.store.get(project_id)
+            request = {
+                "asset_id": asset_id,
+                "config": config.model_dump(),
+                "revision": expected_revision,
+                "range": [start_us, end_us],
+            }
+            digest = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+            for existing in self.store.jobs(project_id):
+                if existing.get("request_key") == key:
+                    if existing.get("request_digest") != digest:
+                        raise Conflict("Ключ запуска анализа уже использован для других параметров")
+                    return existing
+            if state["revision"] != expected_revision:
+                raise Conflict("Перед анализом обновите ревизию проекта")
+            if any(j["status"] in ("queued", "running") for j in self.store.jobs(project_id)):
+                raise Conflict("Дождитесь текущей задачи или отмените её")
+            start_us = state["range"]["start_us"] if start_us is None else start_us
+            end_us = state["range"]["end_us"] if end_us is None else end_us
+            if not 0 <= start_us < end_us <= 600000000:
+                raise ValueError("Неверный диапазон анализа")
+            job = {
+                "id": str(uuid4()),
+                "kind": "analysis",
+                "project_id": project_id,
+                "asset_id": asset_id,
+                "status": "queued",
+                "stage": "queued",
+                "message": "Ожидание аудиоанализа",
+                "project_revision": expected_revision,
+                "request_key": key,
+                "request_digest": digest,
+                "created_at": utc_now(),
+                "completed_units": 0,
+                "total_units": None,
+            }
+            event = threading.Event()
+            self.cancels[job["id"]] = event
+            self.store.put_job(project_id, job)
+            self.executor.submit(self.run, job, state, config, start_us, end_us, event)
+            return job
+
+    def run(self, job, state, config, start_us, end_us, cancel):
+        def progress(stage, message, completed=0, total=None):
+            job.update(
+                status="running", stage=stage, message=message, completed_units=completed, total_units=total
+            )
+            self.store.put_job(state["id"], job)
+
+        try:
+            result = run_analysis(
+                self.store, state, job["asset_id"], config, start_us, end_us, job["id"], cancel, progress
+            )
+            stale = fingerprint(self.store.get(state["id"])) != result["input_fingerprint"]
+            job.update(
+                status="completed",
+                stage="done",
+                analysis_id=result["id"],
+                stale=stale,
+                message="Анализ готов; входы изменились, требуется повтор" if stale else "Аудиосверка готова",
+            )
+        except Exception as error:  # noqa: BLE001 -- persist background failures for recovery and UI
+            job.update(
+                status="cancelled" if isinstance(error, Cancelled) else "failed",
+                message=str(error) or "Анализ отменён",
+            )
+        finally:
+            self.store.put_job(state["id"], job)
+            self.cancels.pop(job["id"], None)

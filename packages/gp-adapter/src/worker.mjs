@@ -15,7 +15,7 @@ function describe(score) {
   const tracks = score.tracks.map((track) => ({
     index: track.index, name: track.name, string_count: track.staves[0]?.tuning.length ?? 0,
     tuning: [...(track.staves[0]?.tuning ?? [])], capo: track.staves[0]?.capo ?? 0,
-    editable: track.staves.length === 1 && track.staves[0].tuning.length === 6 && !track.isPercussion,
+    editable: track.staves.length === 1 && [4,5,6].includes(track.staves[0].tuning.length) && !track.isPercussion,
   }));
   for (const track of score.tracks) for (const staff of track.staves) for (const bar of staff.bars) {
     for (const voice of bar.voices) {
@@ -31,11 +31,11 @@ function describe(score) {
   }
   for (const note of notesOf(score)) {
     const beat = note.beat, bar = beat.voice.bar, staff = bar.staff;
-    if (!note.isStringed || staff.tuning.length !== 6 || staff.index !== 0) continue;
+    if (!note.isStringed || ![4,5,6].includes(staff.tuning.length) || staff.index !== 0) continue;
     events.push({ address: noteAddress(note), track: staff.track.index, bar: bar.index,
       voice: beat.voice.index, beat_index: beat.index, note_index: note.index,
       beat_position: fraction(beat.absoluteDisplayStart), duration_beats: fraction(beat.displayDuration),
-      duration: beat.duration, dots: beat.dots, string: toDomainString(note.string), fret: note.fret,
+      duration: beat.duration, dots: beat.dots, string: toDomainString(note.string,staff.tuning.length), fret: note.fret,
       base_midi: note.realValueWithoutHarmonic, sounding_midi: note.realValue,
       bend_points: (note.bendPoints ?? []).map(p => ({ position: p.offset / 60, cents: p.value * 50 })),
       slide_out: note.slideOutType, slide_target: noteAddress(note.slideTarget),
@@ -62,7 +62,7 @@ function patchScore(score, request) {
     if (item.tieDestination) family.add(item.tieDestination);
   }
   if ('string' in patch || 'fret' in patch) for (const item of family) {
-    if ('string' in patch) item.string = toAlphaString(patch.string);
+    if ('string' in patch) item.string = toAlphaString(patch.string,item.beat.voice.bar.staff.tuning.length);
     if ('fret' in patch) item.fret = patch.fret;
   }
   if ('duration' in patch) note.beat.duration = patch.duration;
@@ -105,7 +105,7 @@ async function main(request) {
   if (request.action === 'patch') return describe(patchScore(score, request));
   if (request.action === 'instrument') {
     const staff = score.tracks[request.track]?.staves[0];
-    if (!staff || staff.tuning.length !== 6) throw new Error('Нужна шестиструнная гитарная дорожка');
+    if (!staff || ![4,5,6].includes(staff.tuning.length) || request.tuning.length!==staff.tuning.length) throw new Error('Нужна гитарная или басовая дорожка с 4–6 струнами; число струн при смене строя сохраняется');
     staff.capo = request.capo;
     staff.stringTuning = new model.Tuning('', request.tuning);
     score.finish(options);

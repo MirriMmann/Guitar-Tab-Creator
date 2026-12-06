@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "purpose": "Frozen initial audio baseline evaluation, separate from the development fixtures and the three user clips",
+  "seed": 409103,
+  "conditions": {"clean": 12, "distorted": 8, "mix": 12},
+  "notes_per_clip": 6,
+  "pitch_tolerance_cents": 50,
+  "onset_tolerance_ms": 50,
+  "offset_tolerance": "max(50 ms, 20% of true active duration)",
+  "correction_unit": "one actionable pitch proposal for one written event, correct only if its target MIDI equals that event's known target; wrong string/fret is never inferred from audio",
+  "strong_status": "mono-clean only; YIN periodicity >= .97, spread < 18 cents, >=12 voiced frames, harmonic estimate agreement >= .75; heuristic evidence, not calibrated probability or independent-source consensus",
+  "minimum_strong_proposals": 60,
+  "minimum_strong_error_coverage": 0.2,
+  "precision_target": 0.95,
+  "pitch_onset_f1_target": 0.85,
+  "confidence_interval": "Wilson 95% binomial interval",
+  "real_data": "Three user clips are development checks. GP references without verified onset annotations do not establish 50 ms onset truth. Report note counts and sequence edit distances separately; never use the erroneous draft as truth.",
+  "limitations": "Synthetic mixtures are not an independently annotated real full mix. The required real 30-clip 10-20 minute corpus and human time-saving study remain future acceptance work. Do not tune thresholds on this evaluation and continue to label it held-out."
+}

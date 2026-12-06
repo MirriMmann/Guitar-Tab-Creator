@@ -7,7 +7,7 @@ export type Event = {
   bend_points: { position: number; cents: number }[]; slide_out: number;
   slide_target: string | null; tie: boolean; hammer: boolean; vibrato: number; palm_mute: boolean;
 };
-export type Track = { index: number; name: string; tuning: number[]; capo: number; editable: boolean };
+export type Track = { index: number; name: string; tuning: number[]; capo: number; editable: boolean; string_count:number };
 export type Asset = {
   id: string; name: string; status: string; has_video: boolean; has_audio: boolean;
   width: number; height: number; nominal_rate: string; channels: number; duration_us: number;
@@ -22,7 +22,7 @@ export type Project = {
   assets: Asset[]; anchors: {beat: Rational; time_us: number}[];
   range: {start_us: number; end_us: number};
 };
-export type Job = { id: string; status: string; stage: string; message: string };
+export type Job = { id: string; status: string; stage: string; message: string; kind?:string; analysis_id?:string;completed_units?:number;total_units?:number|null };
 
 export const API = '/api/v1';
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
