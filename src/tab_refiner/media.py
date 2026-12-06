@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -20,18 +21,25 @@ from .gp import NODE, ROOT
 
 def binaries() -> tuple[str, str]:
     ffmpeg, ffprobe = os.environ.get("TAB_REFINER_FFMPEG"), os.environ.get("TAB_REFINER_FFPROBE")
-    if ffmpeg and ffprobe:
-        return ffmpeg, ffprobe
-    command = "console.log(JSON.stringify([require('@ffmpeg-installer/ffmpeg').path,require('@ffprobe-installer/ffprobe').path]))"
-    result = subprocess.run(
-        [NODE, "-e", command],
-        cwd=ROOT,
-        capture_output=True,
-        timeout=15,
-        check=True,
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-    )
-    return tuple(json.loads(result.stdout))
+    if not (ffmpeg and ffprobe):
+        command = "console.log(JSON.stringify([require('@ffmpeg-installer/ffmpeg').path,require('@ffprobe-installer/ffprobe').path]))"
+        result = subprocess.run(
+            [NODE, "-e", command],
+            cwd=ROOT,
+            capture_output=True,
+            timeout=15,
+            check=True,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        ffmpeg, ffprobe = json.loads(result.stdout)
+    # npm ci --ignore-scripts skips the ffprobe package's postinstall chmod.
+    # Restore owner execute only for the installed binaries inside this repo.
+    if os.name != "nt":
+        for binary in (ffmpeg, ffprobe):
+            path = Path(binary).resolve()
+            if path.is_relative_to(ROOT / "node_modules") and not os.access(path, os.X_OK):
+                path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    return ffmpeg, ffprobe
 
 
 class Cancelled(Exception):
