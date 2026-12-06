@@ -1,0 +1,58 @@
+import {test,expect} from '@playwright/test';
+import {spawnSync} from 'node:child_process';
+import {mkdirSync,readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+
+const folder=resolve('artifacts/stage4'),video=resolve(folder,'joint.mp4');
+let matrix:number[][];
+test.beforeAll(()=>{
+  mkdirSync(folder,{recursive:true});
+  const python=resolve(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
+  const clip=spawnSync(python,['-m','scripts.fusion_fixture',video],{encoding:'utf8',windowsHide:true});expect(clip.status,clip.stderr).toBe(0);
+  matrix=JSON.parse(readFileSync(video.replace('.mp4','.json'),'utf8')).truth[0].matrix;
+  const gp=spawnSync(process.execPath,['scripts/create-audio-fixture.mjs',resolve(folder,'draft.gp')],{encoding:'utf8'});expect(gp.status,gp.stderr).toBe(0);
+});
+
+test('paired manual hand fusion, alternative paths, stale protection and explicit review',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(video);
+  await expect(page.locator('.mediaStrip')).toContainText('joint.mp4',{timeout:60000});
+  await page.getByRole('button',{name:'Гриф',exact:true}).click();
+  await page.getByRole('button',{name:'Разметить текущий кадр',exact:true}).click();
+  const svg=page.getByLabel('Разметка ладов на кадре'),box=(await svg.boundingBox())!;
+  for(const [f,y] of [[0,0],[0,1],[12,0],[12,1]]){const x=1-2**(-f/12),d=matrix[2][0]*x+matrix[2][1]*y+matrix[2][2];await svg.click({position:{x:(matrix[0][0]*x+matrix[0][1]*y+matrix[0][2])/d*box.width,y:(matrix[1][0]*x+matrix[1][1]*y+matrix[1][2])/d*box.height}});}
+  await page.getByRole('button',{name:'Проверить сетку',exact:true}).click();
+  await page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true}).click();
+  await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
+  await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:60000});
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await expect(page.getByLabel('Источники анализа')).toHaveValue('off');
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  const proposal=page.locator('.proposalCard[data-kind=pitch]');
+  await expect(proposal).toContainText('F♯4 → E4',{timeout:60000});
+  await page.getByLabel('Источники анализа').selectOption('manual');
+  await page.getByLabel('Рука конец').fill('3.5');await page.getByLabel('Рука последний лад').fill('12');
+  await page.getByRole('button',{name:'Сохранить область',exact:true}).click();
+  await expect(page.locator('.handRanges .proposalCard')).toHaveCount(1);
+  await expect(page.getByLabel('Ручная область руки',{exact:true})).toBeVisible();
+  await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toHaveCount(0);
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  await expect(page.getByLabel('Вариант пути')).toBeVisible({timeout:60000});
+  await expect(page.getByLabel('Вариант пути').locator('option')).toHaveCount(3);
+  await expect(page.locator('.analysisSummary')).toContainText('из кэша');
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  await page.getByLabel('Вариант пути').selectOption('1');
+  await page.getByRole('button',{name:'Удалить область',exact:true}).click();
+  await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toHaveCount(0);
+  await proposal.getByLabel('Аппликатура предложения').selectOption('0');
+  await proposal.getByRole('button',{name:'Принять',exact:true}).click();
+  await page.getByLabel('Фильтр предложений').selectOption('all');
+  await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
+  await page.reload();await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await expect(page.getByLabel('Вариант пути')).toBeVisible();
+  await page.getByLabel('Фильтр предложений').selectOption('all');await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
+  await page.screenshot({path:resolve(folder,'fusion-review.png'),fullPage:true});
+});

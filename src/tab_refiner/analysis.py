@@ -3,15 +3,18 @@
 import hashlib
 import json
 import threading
+from copy import deepcopy
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from .alignment import compare_draft
-from .audio import analyze_asset, check_cancel, midi_frequency
+from .audio import AudioConfig, analyze_asset, check_cancel, midi_frequency
 from .domain import events_with_time
+from .fusion import combine, fusion_stale
 from .gp import call_worker
 from .media import Cancelled
 from .project import Conflict, Projects, utc_now
+from .vision import load_tracking
 
 
 def fingerprint(state):
@@ -45,7 +48,9 @@ def load_analysis(directory, analysis_id, state=None):
     result = json.loads(analysis_path(directory, analysis_id).read_text(encoding="utf8"))
     if state is not None:
         expected = state.get("analysis_sessions", {}).get(analysis_id, result["input_fingerprint"])
-        result["stale"] = fingerprint(state) != expected
+        result["stale"] = fingerprint(state) != expected or fusion_stale(
+            directory, state, result.get("fusion")
+        )
         for p in result["proposals"]:
             p.update(state.get("reviews", {}).get(p["id"], {}))
     return result
@@ -86,9 +91,23 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
     pitch_pool = [
         event["base_midi"] for event in state["score"]["events"] if event["track"] == state["selected_track"]
     ]
-    features = analyze_asset(source, asset, config, start_us, end_us, cancel, progress, pitch_pool)
+    audio_config = AudioConfig.model_validate(
+        {k: v for k, v in config.model_dump().items() if k in AudioConfig.model_fields}
+    )
+    tracking = None
+    if getattr(config, "fusion", "off") != "off":
+        tracking = load_tracking(directory, config.tracking_id, state)
+        if tracking["stale"]:
+            raise ValueError("Трекинг устарел; повторите отслеживание грифа")
+    features = analyze_asset(source, asset, audio_config, start_us, end_us, cancel, progress, pitch_pool)
     progress("alignment", "Сопоставление последовательностей с черновиком", 0, None)
-    comparison = compare_draft(state, features, config, start_us, end_us, cancel)
+    comparison = compare_draft(state, features, audio_config, start_us, end_us, cancel)
+    fusion = None
+    baseline = None
+    if tracking is not None:
+        progress("fusion", "Поиск вариантов аппликатуры с ручной областью руки", 0, None)
+        baseline = deepcopy(comparison)
+        fusion = combine(state, features, comparison, config, tracking, cancel, start_us, end_us)
     result = {
         "schema_version": 1,
         "id": analysis_id,
@@ -102,6 +121,8 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         "features": features,
         **comparison,
     }
+    if fusion is not None:
+        result.update(fusion=fusion, audio_draft_baseline=baseline)
     result["warnings"] += features["warnings"]
     check_cancel(cancel)
     path = analysis_path(directory, analysis_id)
@@ -124,7 +145,7 @@ def review_proposal(state, directory, payload):
         reviews[proposal["id"]] = {"status": "rejected", "analysis_id": result["id"]}
         return state
     expected = state.get("analysis_sessions", {}).get(result["id"], result["input_fingerprint"])
-    if fingerprint(state) != expected:
+    if fingerprint(state) != expected or fusion_stale(directory, state, result.get("fusion")):
         raise Conflict("Входные данные изменились после анализа. Повторите анализ; ручные правки сохранены")
     if not proposal["actionable"]:
         raise ValueError("Недостаточно данных для этой правки; используйте ручной редактор")
@@ -133,7 +154,7 @@ def review_proposal(state, directory, payload):
     note = next(e for e in members if e["id"] == proposal["event_id"])
     before = proposal["before"]
     patch = {}
-    if proposal["kind"] == "pitch":
+    if proposal["kind"] in ("pitch", "fingering"):
         choice = payload.get("choice")
         if not isinstance(choice, dict) or not any(
             all(choice.get(k) == a[k] for k in ("string", "fret")) for a in proposal["alternatives"]
@@ -241,7 +262,9 @@ class AnalysisJobs:
             result = run_analysis(
                 self.store, state, job["asset_id"], config, start_us, end_us, job["id"], cancel, progress
             )
-            stale = fingerprint(self.store.get(state["id"])) != result["input_fingerprint"]
+            stale = load_analysis(
+                self.store.directory(state["id"]), result["id"], self.store.get(state["id"])
+            )["stale"]
             job.update(
                 status="completed",
                 stage="done",

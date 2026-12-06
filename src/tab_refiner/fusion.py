@@ -1,0 +1,506 @@
+"""Reviewable fingering paths. A hand range is a soft observation, never contact."""
+
+import hashlib
+import json
+from bisect import bisect_right
+from typing import Literal
+from uuid import UUID, uuid4
+
+import cv2
+import numpy as np
+from pydantic import Field, model_validator
+
+from .alignment import draft_groups
+from .audio import AudioConfig, check_cancel
+from .domain import StrictModel
+from .vision import (
+    Calibration,
+    TrackingConfig,
+    fit_geometry,
+    iter_video,
+    load_tracking,
+    project_points,
+    video_asset,
+)
+
+ALGORITHM = "fingering-beam-4.2"
+
+
+class AnalysisConfig(AudioConfig):
+    fusion: Literal["off", "manual"] = "off"
+    tracking_id: str | None = None
+
+    @model_validator(mode="after")
+    def require_tracking(self):
+        if self.fusion != "off":
+            try:
+                UUID(self.tracking_id)
+            except (ValueError, TypeError, AttributeError) as error:
+                raise ValueError("Для объединения выберите сохранённый трекинг грифа") from error
+        return self
+
+
+class HandRange(StrictModel):
+    id: str = Field(default_factory=lambda: str(uuid4()))
+    asset_id: str
+    track: int = Field(ge=0)
+    start_pts_us: int = Field(ge=0)
+    end_pts_us: int = Field(gt=0)
+    min_fret: int = Field(ge=0, le=36)
+    max_fret: int = Field(ge=0, le=36)
+
+    @model_validator(mode="after")
+    def ordered(self):
+        UUID(self.id)
+        if self.start_pts_us >= self.end_pts_us or self.min_fret > self.max_fret:
+            raise ValueError("Начало должно быть раньше конца; лады указаны от меньшего к большему")
+        return self
+
+
+def save_hand_range(state, payload):
+    values = state.setdefault("vision", {}).setdefault("hand_ranges", [])
+    if "remove_id" in payload:
+        if not any(v["id"] == payload["remove_id"] for v in values):
+            raise ValueError("Отметка руки не найдена")
+        state["vision"]["hand_ranges"] = [v for v in values if v["id"] != payload["remove_id"]]
+        return state
+    mark = HandRange.model_validate(payload)
+    asset = video_asset(state, mark.asset_id)
+    if mark.track != state["selected_track"] or mark.max_fret > state["fret_count"]:
+        raise ValueError("Проверьте выбранную дорожку и число ладов")
+    if mark.end_pts_us > asset["duration_us"]:
+        raise ValueError("Отметка выходит за длительность исходного видео")
+    existing = next((v for v in values if v["id"] == mark.id), None)
+    if existing and (existing["asset_id"], existing["track"]) != (mark.asset_id, mark.track):
+        raise ValueError("Отметка принадлежит другому ресурсу или дорожке")
+    if any(
+        v["id"] != mark.id
+        and v["asset_id"] == mark.asset_id
+        and v["track"] == mark.track
+        and v["start_pts_us"] < mark.end_pts_us
+        and mark.start_pts_us < v["end_pts_us"]
+        for v in values
+    ):
+        raise ValueError("Отметки руки одной дорожки не должны перекрываться")
+    if len(values) >= 500 and existing is None:
+        raise ValueError("Не более 500 отметок руки")
+    state["vision"]["hand_ranges"] = sorted(
+        [v for v in values if v["id"] != mark.id] + [mark.model_dump()],
+        key=lambda v: v["start_pts_us"],
+    )
+    return state
+
+
+def context_fingerprint(state, tracking_id):
+    # Audio-only artifacts deliberately do not depend on these annotations.
+    return hashlib.sha256(
+        json.dumps(
+            {
+                "algorithm": ALGORITHM,
+                "tracking_id": tracking_id,
+                "ranges": state.get("vision", {}).get("hand_ranges", []),
+                "calibrations": state.get("vision", {}).get("calibrations", []),
+            },
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+
+
+def fusion_stale(directory, state, fusion):
+    if not fusion:
+        return False
+    try:
+        return (
+            context_fingerprint(state, fusion["tracking_id"]) != fusion["context_fingerprint"]
+            or load_tracking(directory, fusion["tracking_id"], state)["stale"]
+        )
+    except (ValueError, FileNotFoundError, KeyError):
+        return True
+
+
+def range_evidence(state, tracking, start_us, end_us):
+    """Require continuous, valid geometry and one unchanged manual mark over the event.
+
+    Source PTS -> master time is handled by the asset transformation. A moving
+    hand during a long note is unknown, rather than a union of incompatible marks.
+    """
+    asset = video_asset(state, tracking["asset_id"])
+    frames = tracking["frames"]
+    index = bisect_right([f["time_us"] for f in frames], start_us) - 1
+    if index < 0:
+        return {"weight": 0.0, "reason": "До начала трекинга"}
+    until, selected = start_us, []
+    for frame in frames[index:]:
+        if frame["time_us"] >= end_us:
+            break
+        if frame["time_us"] > until or not frame["valid"] or frame["matrix"] is None:
+            return {"weight": 0.0, "reason": "Потеря или разрыв трекинга"}
+        until = max(until, frame["valid_until_us"])
+        selected.append(frame)
+    if until < end_us or not selected:
+        return {"weight": 0.0, "reason": "За пределами трекинга"}
+    source_start = (start_us - asset["offset_us"]) / asset["scale"]
+    source_end = (end_us - asset["offset_us"]) / asset["scale"]
+    mark = next(
+        (
+            v
+            for v in state.get("vision", {}).get("hand_ranges", [])
+            if v["asset_id"] == asset["id"]
+            and v["track"] == state["selected_track"]
+            and v["start_pts_us"] <= source_start
+            and source_end <= v["end_pts_us"]
+        ),
+        None,
+    )
+    if mark is None:
+        return {"weight": 0.0, "reason": "Нет единой ручной отметки на всём звуке"}
+    # Do not extrapolate a calibrated open section of the neck into the hand.
+    keys = {c["id"]: c for c in tracking["calibrations"]}
+    for frame in selected:
+        fit = [f["fret"] for f in keys[frame["calibration_id"]]["frets"] if f["role"] == "fit"]
+        if mark["min_fret"] < min(fit) or mark["max_fret"] > max(fit):
+            return {"weight": 0.0, "reason": "Область руки вне размеченного участка грифа"}
+    return {
+        "weight": 1.0,
+        "source": "manual_range",
+        "mark_id": mark["id"],
+        "min_fret": mark["min_fret"],
+        "max_fret": mark["max_fret"],
+        "reason": f"Рука отмечена на физических ладах {mark['min_fret']}–{mark['max_fret']}; контакт не установлен",
+    }
+
+
+def candidate_states(state, group, observation, visual):
+    track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
+    locks = set().union(*(set(e["locked_fields"]) for e in group["members"]))
+    heard = round(observation["midi"])
+    pitches = list(
+        dict.fromkeys(
+            [heard, group["base_midi"]]
+            + [
+                round(a["midi"] if isinstance(a, dict) else a)
+                for a in observation.get("alternatives", [])[:3]
+            ]
+        )
+    )
+    candidates = []
+    for midi in pitches:
+        for string, open_midi in enumerate(track["tuning"], 1):
+            fret = midi - open_midi - track["capo"]
+            if not 0 <= fret <= state["fret_count"] - track["capo"]:
+                continue
+            if any(
+                field in locks and value != group[field]
+                for field, value in (("string", string), ("fret", fret))
+            ) or ("pitch" in locks and midi != group["base_midi"]):
+                continue
+            audio = min(1.0, abs(midi - observation["midi"]) / 3)
+            draft = 0.0 if (string, fret) == (group["string"], group["fret"]) else 0.12
+            # Open strings (also capo-open) need no visible pressing finger.
+            physical = fret + track["capo"]
+            distance = max(
+                visual.get("min_fret", physical) - physical, physical - visual.get("max_fret", physical), 0
+            )
+            video = min(1.0, distance / 3) * visual["weight"] if fret else 0.0
+            components = {"audio": audio, "visual": video, "draft": draft, "rhythm": 0.0}
+            candidates.append(
+                {
+                    "kind": "note",
+                    "midi": midi,
+                    "string": string,
+                    "fret": fret,
+                    "physical_fret": physical,
+                    "components": components,
+                    "cost": 2.0 * audio * observation["periodicity"] + 1.2 * video + draft,
+                }
+            )
+    # The instrument permits at most 6 pairs per MIDI; retain each source's
+    # strongest alternative, bounded to 22 notes plus explicit unknown/noise.
+    candidates.sort(key=lambda c: c["cost"])
+    retained = []
+    for midi in pitches:
+        strongest = next((c for c in candidates if c["midi"] == midi), None)
+        if strongest is not None:
+            retained.append(strongest)
+    retained += [c for c in candidates if c not in retained][: 22 - len(retained)]
+    retained.sort(key=lambda c: c["cost"])
+    return retained + [
+        {"kind": "unknown", "cost": 1.25, "components": {}},
+        {"kind": "noise", "cost": 1.4 + observation["periodicity"], "components": {}},
+    ]
+
+
+def transition(previous, current, elapsed_us):
+    if previous is None or previous["kind"] != "note" or current["kind"] != "note":
+        return 0.0
+    # Deliberately small and capped: comfort must not erase witnessed jumps.
+    distance = abs(previous["fret"] - current["fret"])
+    return min(0.18, distance / 24 * 0.12 + abs(previous["string"] - current["string"]) * 0.015) * min(
+        1, 500000 / max(1, elapsed_us)
+    )
+
+
+def search_paths(segments, cancel, width=24, keep=3):
+    """Bounded beam, persistent back-pointers (no quadratic prefix copying)."""
+    beam = [(0.0, None)]
+    for index, segment in enumerate(segments):
+        check_cancel(cancel)
+        elapsed = segment["onset_us"] - segments[index - 1]["onset_us"] if index else 1
+        expanded = []
+        for total, node in beam:
+            for ci, candidate in enumerate(segment["candidates"]):
+                travel = transition(node["candidate"] if node else None, candidate, elapsed)
+                expanded.append(
+                    (
+                        total + candidate["cost"] + travel,
+                        {
+                            "candidate": candidate,
+                            "candidate_index": ci,
+                            "transition_cost": travel,
+                            "previous": node,
+                        },
+                    )
+                )
+        beam = sorted(expanded, key=lambda item: item[0])[:width]
+    paths = []
+    for cost, node in beam[:keep]:
+        steps = []
+        while node is not None:
+            steps.append(
+                {"candidate_index": node["candidate_index"], "transition_cost": node["transition_cost"]}
+            )
+            node = node["previous"]
+        paths.append({"cost": cost, "steps": list(reversed(steps))})
+    return paths
+
+
+def combine(state, features, comparison, config, tracking, cancel, start_us, end_us):
+    groups = {g["id"]: g for g in draft_groups(state, start_us, end_us, config.alignment)}
+    observations = {o["id"]: o for o in features["observations"]}
+    segments = []
+    for match in comparison["matches"]:
+        group = groups[match["event_id"]]
+        obs = observations[match["observation_ids"][0]]
+        visual = range_evidence(state, tracking, match["onset_us"], match["offset_us"])
+        segments.append(
+            {
+                "event_id": group["id"],
+                "onset_us": match["onset_us"],
+                "offset_us": match["offset_us"],
+                "heard_midi": obs["midi"],
+                "visual": visual,
+                "reliability": {
+                    "pitch": match["pitch_status"],
+                    "fingering": "alternatives",
+                    "time": "alignment_only",
+                    "technique": "unknown",
+                },
+                "candidates": candidate_states(state, group, obs, visual),
+            }
+        )
+    paths = search_paths(segments, cancel)
+    by_event = {s["event_id"]: s for s in segments}
+    best = (
+        {
+            s["event_id"]: s["candidates"][step["candidate_index"]]
+            for s, step in zip(segments, paths[0]["steps"])
+        }
+        if paths
+        else {}
+    )
+    for segment in segments:
+        choice = best[segment["event_id"]]
+        heard = round(segment["heard_midi"])
+        segment["path_conflict"] = choice["kind"] != "note" or choice["midi"] != heard
+        if segment["path_conflict"]:
+            segment["reliability"]["fingering"] = "insufficient"
+    # Baseline actionability and pitch confidence are immutable gates. The path
+    # can rank existing choices, never turn a blocked pitch into an accepted one.
+    for proposal in comparison["proposals"]:
+        segment = by_event.get(proposal["event_id"])
+        if proposal["kind"] != "pitch" or segment is None:
+            continue
+        ranked = [
+            c for c in segment["candidates"] if c["kind"] == "note" and c["midi"] == proposal["target_midi"]
+        ]
+        selected = best[proposal["event_id"]]
+        if selected["kind"] == "note" and selected["midi"] == proposal["target_midi"]:
+            ranked.sort(key=lambda c: (c["string"], c["fret"]) != (selected["string"], selected["fret"]))
+        original = {(c["string"], c["fret"]): c for c in proposal["alternatives"]}
+        proposal["alternatives"] = [
+            original[(c["string"], c["fret"])] for c in ranked if (c["string"], c["fret"]) in original
+        ]
+        proposal["actionable"] &= bool(proposal["alternatives"])
+        proposal["visual_evidence"] = segment["visual"]
+        proposal["reason"] += ". " + segment["visual"]["reason"] + "; варианты пути требуют ручного выбора"
+    pitch_events = {p["event_id"] for p in comparison["proposals"] if p["kind"] == "pitch"}
+    for segment in segments:
+        group = groups[segment["event_id"]]
+        choice = best[segment["event_id"]]
+        if (
+            group["id"] in pitch_events
+            or not segment["visual"]["weight"]
+            or choice["kind"] != "note"
+            or choice["midi"] != group["base_midi"]
+            or (choice["string"], choice["fret"]) == (group["string"], group["fret"])
+        ):
+            continue
+        alternatives = [
+            c for c in segment["candidates"] if c["kind"] == "note" and c["midi"] == group["base_midi"]
+        ]
+        alternatives.sort(key=lambda c: (c["string"], c["fret"]) != (choice["string"], choice["fret"]))
+        comparison["proposals"].append(
+            {
+                "id": str(uuid4()),
+                "kind": "fingering",
+                "event_id": group["id"],
+                "member_ids": [m["id"] for m in group["members"]],
+                "before": {k: group[k] for k in ("base_midi", "string", "fret", "onset_us", "offset_us")},
+                "time_us": segment["onset_us"],
+                "status": "pending",
+                "target_midi": group["base_midi"],
+                "pitch_status": segment["reliability"]["pitch"],
+                "fingering_status": "alternatives",
+                "actionable": segment["reliability"]["pitch"] == "strong_audio"
+                and not (group["bend_points"] or group["slide_out"] or group["vibrato"])
+                and not any("pitch" in m["locked_fields"] for m in group["members"]),
+                "alternatives": [{k: c[k] for k in ("string", "fret", "midi")} for c in alternatives],
+                "visual_evidence": segment["visual"],
+                "reason": "Высота сохранена. "
+                + segment["visual"]["reason"]
+                + "; путь предлагает другую аппликатуру, требуется ручной выбор",
+            }
+        )
+    comparison["proposals"].sort(key=lambda p: p["time_us"])
+    return {
+        "algorithm": ALGORITHM,
+        "tracking_id": tracking["id"],
+        "context_fingerprint": context_fingerprint(state, tracking["id"]),
+        "segments": segments,
+        "paths": paths,
+        "beam_width": 24,
+        "visual_segments": sum(s["visual"]["weight"] > 0 for s in segments),
+        "confidence_policy": "Heuristic costs, not probabilities; broad hand range is not string contact",
+        "experimental_auto_promoted": False,
+    }
+
+
+def foreground_range(background, current, min_fret, max_fret):
+    """Experimental motion on already rectified gray neck images, not skin/contact.
+
+    Kept outside the accepted proposal path until paired manual comparison.
+    Static hands and a hand present in the background are known failure cases.
+    """
+    difference = cv2.absdiff(background, current)
+    # Remove a uniform exposure change without treating it as a moving hand.
+    difference = np.maximum(difference.astype(np.float32) - np.median(difference), 0)
+    mask = (difference > 25).astype(np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    coverage = float(mask.mean())
+    columns = np.flatnonzero(mask.mean(axis=0) > 0.18)
+    if not 0.02 <= coverage <= 0.6 or len(columns) < current.shape[1] * 0.03:
+        return {"status": "unknown", "coverage": coverage, "weight": 0.0}
+    x0, x1 = 1 - 2 ** (-min_fret / 12), 1 - 2 ** (-max_fret / 12)
+
+    def fret(column):
+        return -12 * np.log2(1 - (x0 + column / (current.shape[1] - 1) * (x1 - x0)))
+
+    return {
+        "status": "experimental_motion",
+        "min_fret": max(min_fret, int(np.floor(fret(columns[0])))),
+        "max_fret": min(max_fret, int(np.ceil(fret(columns[-1])))),
+        "coverage": coverage,
+        "weight": 0.0,
+    }
+
+
+def rectify_neck(image, matrix, min_fret, max_fret, taper=0.0, exclusions=()):
+    """Sample the tracked physical plane; never compare unregistered camera frames."""
+    x = np.linspace(1 - 2 ** (-min_fret / 12), 1 - 2 ** (-max_fret / 12), 512)
+    xx, yy = np.meshgrid(x, np.linspace(0, 1, 96))
+    plane = np.column_stack((xx.ravel(), (yy * (1 + taper * xx)).ravel()))
+    points = project_points(matrix, plane).reshape(96, 512, 2)
+    remapped = cv2.remap(
+        image,
+        (points[:, :, 0] * image.shape[1]).astype(np.float32),
+        (points[:, :, 1] * image.shape[0]).astype(np.float32),
+        cv2.INTER_LINEAR,
+    )
+    for r in exclusions:
+        mask = (
+            (points[:, :, 0] >= r["left"])
+            & (points[:, :, 0] <= r["right"])
+            & (points[:, :, 1] >= r["top"])
+            & (points[:, :, 1] <= r["bottom"])
+        )
+        remapped[mask] = 0
+    return remapped
+
+
+def motion_experiment(directory, state, tracking_id, cancel):
+    """CLI research report only. It cannot generate or enable score corrections."""
+    tracking = load_tracking(directory, tracking_id, state)
+    if tracking["stale"]:
+        raise ValueError("Трекинг устарел")
+    asset = video_asset(state, tracking["asset_id"])
+    source = directory / "assets" / asset["id"] / asset["source_file"]
+    digest = hashlib.sha256()
+    with source.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            check_cancel(cancel)
+            digest.update(chunk)
+    if digest.hexdigest() != asset["source_sha256"]:
+        raise ValueError("Исходное видео изменилось")
+    keys = {c["source_pts_us"]: c for c in tracking["calibrations"]}
+    by_pts = {f["source_pts_us"]: f for f in tracking["frames"]}
+    selected = set(keys) | set(by_pts)
+    if max(selected) - min(selected) > 120000000:
+        raise ValueError("Эксперимент ограничен 120 секундами")
+    backgrounds, records = {}, []
+    for pts, image in iter_video(
+        source,
+        asset,
+        min(selected),
+        max(selected),
+        TrackingConfig.model_validate(tracking["config"]),
+        selected,
+        cancel,
+    ):
+        if pts in keys:
+            key = keys[pts]
+            geometry = fit_geometry(
+                Calibration.model_validate(key), asset["width"], asset["height"], state["fret_count"]
+            )
+            fs = [f["fret"] for f in key["frets"] if f["role"] == "fit"]
+            # Keyframe foreground may already contain the hand: explicitly unknown at rest.
+            backgrounds[key["id"]] = (
+                rectify_neck(image, geometry["matrix"], min(fs), max(fs), geometry["plane_taper"]),
+                min(fs),
+                max(fs),
+            )
+        frame = by_pts.get(pts)
+        if frame is None:
+            continue
+        estimate = {"status": "unknown", "weight": 0.0}
+        if frame["valid"] and frame["matrix"] is not None and frame["calibration_id"] in backgrounds:
+            background, lo, hi = backgrounds[frame["calibration_id"]]
+            rectified = rectify_neck(image, frame["matrix"], lo, hi, frame.get("plane_taper", 0))
+            estimate = foreground_range(background, rectified, lo, hi)
+        records.append(
+            {
+                "time_us": frame["time_us"],
+                "source_pts_us": pts,
+                **estimate,
+                "manual": range_evidence(state, tracking, frame["time_us"], frame["valid_until_us"]),
+            }
+        )
+    return {
+        "algorithm": "rectified-motion-experiment-4.1",
+        "tracking_id": tracking_id,
+        "source_sha256": asset["source_sha256"],
+        "frames": records,
+        "promoted": False,
+        "warnings": [
+            "Motion is not hand/contact. Static hands, foreground in the reference, lighting and occlusion can fail. All weights stay zero; not used for proposals."
+        ],
+    }

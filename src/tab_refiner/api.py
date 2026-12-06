@@ -19,8 +19,8 @@ from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
 from .analysis import AnalysisJobs, export_analysis_reports, load_analysis, review_proposal
-from .audio import AudioConfig
 from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
+from .fusion import AnalysisConfig, save_hand_range
 from .gp import ROOT, call_worker, import_gp
 from .media import Cancelled, prepare_media, source_frame
 from .project import Conflict, Projects, public_project, utc_now
@@ -53,7 +53,7 @@ class AnalysisRequest(StrictModel):
     asset_id: str
     expected_revision: int = Field(ge=0)
     idempotency_key: str = Field(min_length=8, max_length=128)
-    config: AudioConfig = Field(default_factory=AudioConfig)
+    config: AnalysisConfig = Field(default_factory=AnalysisConfig)
     start_us: int | None = Field(default=None, ge=0)
     end_us: int | None = Field(default=None, ge=0)
 
@@ -145,6 +145,8 @@ def apply_command(state: dict, command: Command) -> dict:
         asset.update(offset_us=offset, scale=float(scale))
     elif command.kind == "calibration":
         return save_calibration(state, payload)
+    elif command.kind == "hand_range":
+        return save_hand_range(state, payload)
     elif command.kind == "name":
         name = payload.get("name", "").strip()
         if not name or len(name) > 120:

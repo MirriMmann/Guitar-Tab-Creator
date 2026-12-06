@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "frozen_before_first_run": true,
+  "audio_suite": "Unchanged stage2 protocol seed 409103, 32 clips, 192 notes, clean/distorted/mix; exactly the same PCM and draft generation order",
+  "fingering_seed": 700413,
+  "manual_model": "Synthetic oracle broad fret ranges around a latent performed fingering, drawn independently of audio errors and draft. Not real visual annotation accuracy. Range covers the true event plus 100 ms on each side, narrow gaps filled halfway between events.",
+  "paired_modes": ["audio_draft", "manual_range", "missing_range", "wrong_manual_range"],
+  "metrics": ["rank1_fingering_accuracy_on_matched_events", "actionable_pitch_correct_total", "strong_pitch_errors", "strong_fingering_errors", "visual_coverage"],
+  "missing_policy": "No visual cost, including lost tracking or outside calibrated frets",
+  "motion_experiment": "Rectified difference against a keyframe, gray threshold 25, per-column occupancy .18, coverage .02-.6. Test moving patch, static hand, uniform light and occlusion. Never used for score proposals.",
+  "release_gate": "Default remains audio+draft. Manual fusion is opt-in. Automatic motion is not promoted without independent real improvement and no additional confident errors.",
+  "limitations": "Stage2 material is development/regression. Latent fingerings extend that suite; manual-range accuracy is an oracle ablation, not measured automatic hand/contact recognition. No human review-time claim. Wrong manual marks may reduce rank1 accuracy. Real GP references alone have no string-contact/onset ground truth."
+}

@@ -30,11 +30,15 @@ function makeGrid(h:number[][],c:Calibration,taper=0):Grid{const fs=c.frets.filt
 export function frameAt(result:Tracking|null,time:number){return result?.frames.findLast(f=>f.time_us<=time*1e6&&time*1e6<f.valid_until_us);}
 function GridLines({grid,width,height}:{grid:Grid;width:number;height:number}){return <g>{grid.frets.map(f=><g key={f.fret}><line x1={f.points[0][0]*width} y1={f.points[0][1]*height} x2={f.points[1][0]*width} y2={f.points[1][1]*height}/><text x={f.points[0][0]*width} y={f.points[0][1]*height-7}>{f.fret}</text></g>)}{grid.strings.map(s=><line className="stringLine" key={s.string} x1={s.points[0][0]*width} y1={s.points[0][1]*height} x2={s.points[1][0]*width} y2={s.points[1][1]*height}/>)}</g>;}
 
-export function GeometryOverlay({result,time,asset,style,visible}:{result:Tracking|null;time:number;asset:Asset;style:CSSProperties;visible:boolean}){
+export function GeometryOverlay({result,time,asset,style,visible,handRanges=[]}:{result:Tracking|null;time:number;asset:Asset;style:CSSProperties;visible:boolean;handRanges?:import('./HandRanges').HandRange[]}){
   if(!visible||!result||result.stale||result.asset_id!==asset.id)return null;
   const frame=frameAt(result,time),calibration=result.calibrations.find(c=>c.id===frame?.calibration_id);
   if(!frame?.valid||!frame.matrix||!calibration)return <span className="gridState lost" role="status">Сетка отключена · {frame?.reason||'Вне проверенного участка'}</span>;
-  return <><svg className="neckOverlay" viewBox={`0 0 ${asset.width} ${asset.height}`} style={style} aria-label="Сетка грифа"><GridLines grid={makeGrid(frame.matrix,calibration,frame.plane_taper||0)} width={asset.width} height={asset.height}/></svg><span className="gridState">{frame.status==='keyframe'?'Ручной ключевой кадр':'Гриф отслеживается'}</span></>;
+  const mark=handRanges.find(m=>m.asset_id===asset.id&&m.track===calibration.track&&m.start_pts_us<=(time*1e6-asset.offset_us)/asset.scale&&(time*1e6-asset.offset_us)/asset.scale<m.end_pts_us),fit=calibration.frets.filter(f=>f.role==='fit').map(f=>f.fret);
+  const covered=mark&&mark.min_fret>=Math.min(...fit)&&mark.max_fret<=Math.max(...fit);
+  const edge=(f:number)=>{const x=1-2**(-f/12);return [transform(frame.matrix!,x,0),transform(frame.matrix!,x,1+(frame.plane_taper||0)*x)];};
+  const band=covered&&mark?[...edge(mark.min_fret),...edge(mark.max_fret).reverse()]:null;
+  return <><svg className="neckOverlay" viewBox={`0 0 ${asset.width} ${asset.height}`} style={style} aria-label="Сетка грифа">{band&&<polygon aria-label="Ручная область руки" points={band.map(p=>`${p[0]*asset.width},${p[1]*asset.height}`).join(' ')} style={{fill:'#e6b56a35',stroke:'#e6b56a',strokeWidth:2}}/>}<GridLines grid={makeGrid(frame.matrix,calibration,frame.plane_taper||0)} width={asset.width} height={asset.height}/></svg><span className="gridState">{frame.status==='keyframe'?'Ручной ключевой кадр':'Гриф отслеживается'}{mark&&` · рука ${mark.min_fret}–${mark.max_fret}${covered?'':' вне сетки'}`}</span></>;
 }
 
 export function NeckPanel({project,asset,time,busy,job,tracking,onJob,onCommand,onError,onSeek,showGrid,onShowGrid}:{project:VisionProject;asset:Asset|undefined;time:number;busy:boolean;job:Job|null;tracking:ReturnType<typeof useNeckTracking>;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onError:(s:string)=>void;onSeek:(time:number)=>void;showGrid:boolean;onShowGrid:(v:boolean)=>void}){

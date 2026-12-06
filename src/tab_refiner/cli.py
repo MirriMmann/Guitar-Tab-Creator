@@ -11,8 +11,8 @@ from uuid import uuid4
 
 from .analysis import export_analysis_reports, load_analysis, review_proposal, run_analysis
 from .api import Command, apply_command
-from .audio import AudioConfig
 from .domain import events_with_time
+from .fusion import AnalysisConfig, motion_experiment
 from .gp import call_worker, import_gp
 from .media import prepare_media
 from .project import Projects, public_project
@@ -34,6 +34,13 @@ def main(argv=None):
     calibrate = sub.add_parser("calibrate")
     calibrate.add_argument("project", type=Path)
     calibrate.add_argument("--input", type=Path, required=True, help="JSON ключевого кадра с asset_id и PTS")
+    hand = sub.add_parser("hand-range")
+    hand.add_argument("project", type=Path)
+    hand.add_argument("--input", type=Path, required=True, help="JSON ручной области ладов в исходных PTS")
+    motion = sub.add_parser("hand-motion", help="Эксперимент движения, не влияет на предложения")
+    motion.add_argument("project", type=Path)
+    motion.add_argument("--tracking", required=True)
+    motion.add_argument("--output", type=Path, required=True)
     track = sub.add_parser("track")
     track.add_argument("project", type=Path)
     track.add_argument("--asset", required=True)
@@ -47,6 +54,8 @@ def main(argv=None):
     analyze.add_argument("--channel", choices=("auto", "left", "right", "sum"), default="auto")
     analyze.add_argument("--range", help="Начало:конец в секундах")
     analyze.add_argument("--speed-pitch", choices=("preserved", "changed", "unknown"), default="preserved")
+    analyze.add_argument("--fusion", choices=("off", "manual"), default="off")
+    analyze.add_argument("--tracking", help="UUID сохранённого трекинга для объединения")
     review = sub.add_parser("review")
     review.add_argument("project", type=Path)
     review.add_argument("--analysis", required=True)
@@ -100,12 +109,17 @@ def main(argv=None):
         path = args.project.resolve()
         store = Projects(path.parent)
         state = store.get(path.name)
-        if args.command == "calibrate":
+        if args.command == "hand-motion":
+            result = motion_experiment(path, state, args.tracking, Event())
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False), encoding="utf8")
+            print(args.output)
+        elif args.command in ("calibrate", "hand-range"):
             payload = json.loads(args.input.read_text(encoding="utf8"))
             command = Command(
                 expected_revision=state["revision"],
                 idempotency_key=str(uuid4()),
-                kind="calibration",
+                kind="calibration" if args.command == "calibrate" else "hand_range",
                 payload=payload,
             )
             state = store.change(
@@ -158,11 +172,13 @@ def main(argv=None):
                 if args.range
                 else (state["range"]["start_us"], state["range"]["end_us"])
             )
-            config = AudioConfig(
+            config = AnalysisConfig(
                 profile=args.profile,
                 alignment=args.alignment,
                 channel=args.channel,
                 speed_pitch=args.speed_pitch,
+                fusion=args.fusion,
+                tracking_id=args.tracking,
             )
             result = run_analysis(
                 store,

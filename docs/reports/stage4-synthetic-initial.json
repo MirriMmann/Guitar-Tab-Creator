@@ -1,0 +1,186 @@
+{
+  "algorithm": "fingering-beam-4.1",
+  "protocol": {
+    "version": 1,
+    "frozen_before_first_run": true,
+    "audio_suite": "Unchanged stage2 protocol seed 409103, 32 clips, 192 notes, clean/distorted/mix; exactly the same PCM and draft generation order",
+    "fingering_seed": 700413,
+    "manual_model": "Synthetic oracle broad fret ranges around a latent performed fingering, drawn independently of audio errors and draft. Not real visual annotation accuracy. Range covers the true event plus 100 ms on each side, narrow gaps filled halfway between events.",
+    "paired_modes": [
+      "audio_draft",
+      "manual_range",
+      "missing_range",
+      "wrong_manual_range"
+    ],
+    "metrics": [
+      "rank1_fingering_accuracy_on_matched_events",
+      "actionable_pitch_correct_total",
+      "strong_pitch_errors",
+      "strong_fingering_errors",
+      "visual_coverage"
+    ],
+    "missing_policy": "No visual cost, including lost tracking or outside calibrated frets",
+    "motion_experiment": "Rectified difference against a keyframe, gray threshold 25, per-column occupancy .18, coverage .02-.6. Test moving patch, static hand, uniform light and occlusion. Never used for score proposals.",
+    "release_gate": "Default remains audio+draft. Manual fusion is opt-in. Automatic motion is not promoted without independent real improvement and no additional confident errors.",
+    "limitations": "Stage2 material is development/regression. Latent fingerings extend that suite; manual-range accuracy is an oracle ablation, not measured automatic hand/contact recognition. No human review-time claim. Wrong manual marks may reduce rank1 accuracy. Real GP references alone have no string-contact/onset ground truth."
+  },
+  "evaluation_status": "Development/regression; synthetic oracle ranges, not real hand accuracy or independent acceptance",
+  "conditions": [
+    {
+      "condition": "clean",
+      "modes": {
+        "audio_draft": {
+          "matched": 71,
+          "fingering_correct": 21,
+          "pitch_correct": 35,
+          "pitch_proposals": 35,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 0,
+          "rank1_accuracy": 0.29577464788732394
+        },
+        "manual_range": {
+          "matched": 71,
+          "fingering_correct": 26,
+          "pitch_correct": 35,
+          "pitch_proposals": 35,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 12,
+          "rank1_accuracy": 0.36619718309859156
+        },
+        "missing_range": {
+          "matched": 71,
+          "fingering_correct": 19,
+          "pitch_correct": 35,
+          "pitch_proposals": 35,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 0,
+          "rank1_accuracy": 0.2676056338028169
+        },
+        "wrong_manual_range": {
+          "matched": 71,
+          "fingering_correct": 18,
+          "pitch_correct": 35,
+          "pitch_proposals": 35,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 12,
+          "rank1_accuracy": 0.2535211267605634
+        }
+      }
+    },
+    {
+      "condition": "distorted",
+      "modes": {
+        "audio_draft": {
+          "matched": 48,
+          "fingering_correct": 14,
+          "pitch_correct": 24,
+          "pitch_proposals": 24,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 0,
+          "rank1_accuracy": 0.2916666666666667
+        },
+        "manual_range": {
+          "matched": 48,
+          "fingering_correct": 43,
+          "pitch_correct": 24,
+          "pitch_proposals": 24,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 40,
+          "rank1_accuracy": 0.8958333333333334
+        },
+        "missing_range": {
+          "matched": 48,
+          "fingering_correct": 15,
+          "pitch_correct": 24,
+          "pitch_proposals": 24,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 0,
+          "rank1_accuracy": 0.3125
+        },
+        "wrong_manual_range": {
+          "matched": 48,
+          "fingering_correct": 6,
+          "pitch_correct": 24,
+          "pitch_proposals": 24,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 40,
+          "rank1_accuracy": 0.125
+        }
+      }
+    },
+    {
+      "condition": "mix",
+      "modes": {
+        "audio_draft": {
+          "matched": 52,
+          "fingering_correct": 12,
+          "pitch_correct": 15,
+          "pitch_proposals": 30,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 0,
+          "rank1_accuracy": 0.23076923076923078
+        },
+        "manual_range": {
+          "matched": 52,
+          "fingering_correct": 26,
+          "pitch_correct": 15,
+          "pitch_proposals": 30,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 35,
+          "rank1_accuracy": 0.5
+        },
+        "missing_range": {
+          "matched": 52,
+          "fingering_correct": 11,
+          "pitch_correct": 15,
+          "pitch_proposals": 30,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 0,
+          "rank1_accuracy": 0.21153846153846154
+        },
+        "wrong_manual_range": {
+          "matched": 52,
+          "fingering_correct": 4,
+          "pitch_correct": 15,
+          "pitch_proposals": 30,
+          "strong_pitch_errors": 0,
+          "strong_fingering_errors": 0,
+          "visual_segments": 35,
+          "rank1_accuracy": 0.07692307692307693
+        }
+      }
+    }
+  ],
+  "motion_experiment": {
+    "moving_patch": {
+      "status": "experimental_motion",
+      "min_fret": 6,
+      "max_fret": 11,
+      "coverage": 0.1220703125,
+      "weight": 0.0
+    },
+    "static_hand": {
+      "status": "unknown",
+      "coverage": 0.0,
+      "weight": 0.0
+    },
+    "uniform_exposure": {
+      "status": "unknown",
+      "coverage": 0.0,
+      "weight": 0.0
+    }
+  },
+  "automatic_promoted": false,
+  "default_mode": "audio_draft"
+}

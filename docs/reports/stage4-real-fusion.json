@@ -1,0 +1,207 @@
+{
+  "scope": "Five user clips, paired development regression. New initial manual calibration spans the hand area; provisional labels, not independent accuracy truth.",
+  "manual_annotations": "Provisional broad whole-clip bands from three viewed frames, not independently verified hand/contact trajectories; no real accuracy or time-saving claim.",
+  "release_decision": "No independent real accuracy/time-saving acceptance. Default stays audio+draft; manual fusion opt-in, automatic motion never used for proposals.",
+  "cases": [
+    {
+      "name": "first-easy-two-notes",
+      "project_id": "6766479d-8452-4690-a937-0ac39cb83884",
+      "tracking_id": "abf0e915-23e4-47e7-91cf-64707ee28285",
+      "baseline_id": "8d307b39-4664-4b30-b3d0-ffd74833a3c2",
+      "fusion_id": "e181b2b5-3b4d-4e36-a022-743a9c6f2d2c",
+      "fusion_algorithm": "fingering-beam-4.2",
+      "source_sha256": "14fb48633805bc2aa1e5390bd5a5d007c6136cfb5bbb06e0f4e1f318e2cc71da",
+      "geometry_sha256": "57bd509cd864b38f175ec5ee310fbda25d24e1e6412b3540ce9f47b99e265b10",
+      "audio_cache_key": "c99b1a1afb2ed40be74fb6ec3bb7a5171e90375725161aa865a2f00cab31faf0",
+      "tracking_summary": {
+        "frames": 78,
+        "valid_frames": 78,
+        "coverage": 1.0,
+        "lost_frames": 0
+      },
+      "hand_ranges": [
+        {
+          "start_pts_us": 0,
+          "end_pts_us": 6436600,
+          "min_fret": 10,
+          "max_fret": 12
+        }
+      ],
+      "matched": 2,
+      "visual_segments": 2,
+      "pitch_proposals": 1,
+      "actionable_pitch": 1,
+      "strong_audio_pitch": 0,
+      "same_pitch_outputs": true,
+      "same_audio_features": true,
+      "scores_unchanged": true,
+      "visual_disabled_reasons": [
+        "Рука отмечена на физических ладах 10–12; контакт не установлен"
+      ],
+      "motion_frames": 78,
+      "motion_detected": 3,
+      "motion_promoted": false,
+      "elapsed_seconds": 25.25
+    },
+    {
+      "name": "second-medium-temp-test",
+      "project_id": "7f9e99fd-2421-44c6-b865-c809bc34ea02",
+      "tracking_id": "36fc5458-eb82-4a66-b4d1-7f2a85552813",
+      "baseline_id": "d791c5c6-8dfd-4123-9b69-d9f8d861dec6",
+      "fusion_id": "5fc8ad53-42bc-4845-ab1c-95f518bf9d48",
+      "fusion_algorithm": "fingering-beam-4.2",
+      "source_sha256": "76f972d04c6ccbf8ecacd80d06d00a81a1caf0a91af94b6c0fa26012854b0b32",
+      "geometry_sha256": "91cbef4266254139593025e22fff25470ecf99b21c64ddd3970a07e1567ee4d6",
+      "audio_cache_key": "12000e2a614e077912379441c28fba271e8e002c32897358bab4d9dca421437f",
+      "tracking_summary": {
+        "frames": 101,
+        "valid_frames": 101,
+        "coverage": 1.0,
+        "lost_frames": 0
+      },
+      "hand_ranges": [
+        {
+          "start_pts_us": 0,
+          "end_pts_us": 8452063,
+          "min_fret": 8,
+          "max_fret": 15
+        }
+      ],
+      "matched": 11,
+      "visual_segments": 11,
+      "pitch_proposals": 2,
+      "actionable_pitch": 1,
+      "strong_audio_pitch": 0,
+      "same_pitch_outputs": true,
+      "same_audio_features": true,
+      "scores_unchanged": true,
+      "visual_disabled_reasons": [
+        "Рука отмечена на физических ладах 8–15; контакт не установлен"
+      ],
+      "motion_frames": 101,
+      "motion_detected": 48,
+      "motion_promoted": false,
+      "elapsed_seconds": 14.34
+    },
+    {
+      "name": "third-hard-full-melody",
+      "project_id": "5b4c0c42-5143-4ca0-adc4-50e9044d9813",
+      "tracking_id": "f5cf201a-994e-4aee-9c28-f17a2a98e2f0",
+      "baseline_id": "ac3438cb-7e08-4081-a398-c31a7cd7a64a",
+      "fusion_id": "d90318b9-698d-4bfb-99d0-578427c76a0f",
+      "fusion_algorithm": "fingering-beam-4.2",
+      "source_sha256": "cdc50ab46c709b650ad56c4c9841c39149c0ea6cb9f0eabba34f457e7a5f0976",
+      "geometry_sha256": "3ea31058f3994767b34de28f601f23d642d12b22a9b78767403ec0f3885be298",
+      "audio_cache_key": "c8df648e53e007e200a643a86510e98296763cd4dd0943a5908867fb08358b49",
+      "tracking_summary": {
+        "frames": 193,
+        "valid_frames": 193,
+        "coverage": 1.0,
+        "lost_frames": 0
+      },
+      "hand_ranges": [
+        {
+          "start_pts_us": 0,
+          "end_pts_us": 16049944,
+          "min_fret": 6,
+          "max_fret": 15
+        }
+      ],
+      "matched": 16,
+      "visual_segments": 16,
+      "pitch_proposals": 2,
+      "actionable_pitch": 2,
+      "strong_audio_pitch": 0,
+      "same_pitch_outputs": true,
+      "same_audio_features": true,
+      "scores_unchanged": true,
+      "visual_disabled_reasons": [
+        "Рука отмечена на физических ладах 6–15; контакт не установлен"
+      ],
+      "motion_frames": 193,
+      "motion_detected": 192,
+      "motion_promoted": false,
+      "elapsed_seconds": 20.99
+    },
+    {
+      "name": "bass-finger-full-melody",
+      "project_id": "c3ef656b-0ba2-4b0d-9c2a-168d75a54bbb",
+      "tracking_id": "ef823a7f-b891-4c0a-b0d5-78042e18f2eb",
+      "baseline_id": "c650756e-da91-4b7e-8a69-bf5221768177",
+      "fusion_id": "dced32a0-da06-47da-851d-878c21c14b31",
+      "fusion_algorithm": "fingering-beam-4.2",
+      "source_sha256": "6502a0baba67abc43d720579c96e09bab9371d211acf6d2e46c7ec851ec8c944",
+      "geometry_sha256": "252ddffc209290f5c6996b4a9c9d06586c5f772bcc9a3eefcdd31d576853368c",
+      "audio_cache_key": "352a2ad48a03fbd0f059bf524865ce2779406d84f78318e112b5c584a5b3f9f3",
+      "tracking_summary": {
+        "frames": 118,
+        "valid_frames": 118,
+        "coverage": 1.0,
+        "lost_frames": 0
+      },
+      "hand_ranges": [
+        {
+          "start_pts_us": 0,
+          "end_pts_us": 9848267,
+          "min_fret": 3,
+          "max_fret": 11
+        }
+      ],
+      "matched": 12,
+      "visual_segments": 12,
+      "pitch_proposals": 12,
+      "actionable_pitch": 0,
+      "strong_audio_pitch": 0,
+      "same_pitch_outputs": true,
+      "same_audio_features": true,
+      "scores_unchanged": true,
+      "visual_disabled_reasons": [
+        "Рука отмечена на физических ладах 3–11; контакт не установлен"
+      ],
+      "motion_frames": 118,
+      "motion_detected": 108,
+      "motion_promoted": false,
+      "elapsed_seconds": 10.2
+    },
+    {
+      "name": "bass-pick-full-melody",
+      "project_id": "d9318583-1249-494b-8c0a-e57ea38e915c",
+      "tracking_id": "568f3539-ae71-4bac-9038-016019e5d230",
+      "baseline_id": "ff554192-3939-4716-8808-abd2e93f5944",
+      "fusion_id": "86bc6e2b-f82e-4b5f-966a-44bf8e85c925",
+      "fusion_algorithm": "fingering-beam-4.2",
+      "source_sha256": "7c539ea8cd3ccee2aab1ca0d3c712b117c593f6ba1281c69ae108eefe4555a05",
+      "geometry_sha256": "0f335a9f8dd7e687b4ed15f52706b4f5339d72a391b078efb2f828dda0a434f4",
+      "audio_cache_key": "62d802dabe543c2798e66cf8a6f9a1d69962e3e02edef286e084e71df481483e",
+      "tracking_summary": {
+        "frames": 104,
+        "valid_frames": 104,
+        "coverage": 1.0,
+        "lost_frames": 0
+      },
+      "hand_ranges": [
+        {
+          "start_pts_us": 0,
+          "end_pts_us": 8707347,
+          "min_fret": 5,
+          "max_fret": 12
+        }
+      ],
+      "matched": 15,
+      "visual_segments": 15,
+      "pitch_proposals": 3,
+      "actionable_pitch": 2,
+      "strong_audio_pitch": 0,
+      "same_pitch_outputs": true,
+      "same_audio_features": true,
+      "scores_unchanged": true,
+      "visual_disabled_reasons": [
+        "Рука отмечена на физических ладах 5–12; контакт не установлен"
+      ],
+      "motion_frames": 104,
+      "motion_detected": 97,
+      "motion_promoted": false,
+      "elapsed_seconds": 10.83
+    }
+  ]
+}
