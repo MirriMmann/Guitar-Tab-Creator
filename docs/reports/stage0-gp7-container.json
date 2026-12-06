@@ -1,0 +1,21 @@
+{
+  "file": "tests\\fixtures\\stage0\\gp7-7.5.2.1609\\reference-resaved.gp",
+  "entries": [
+    "Content/",
+    "Content/BinaryStylesheet",
+    "Content/LayoutConfiguration",
+    "Content/PartConfiguration",
+    "Content/Preferences.json",
+    "Content/score.gpif",
+    "VERSION"
+  ],
+  "container_version": "7.0",
+  "gpif_version": "7",
+  "gpif_revision_required": "12021",
+  "encoding": "GP7",
+  "tracks": 2,
+  "master_bars": 7,
+  "notes": 33,
+  "reference_expectations": "not requested",
+  "scope": "ZIP CRC + XML structure/references; application compatibility remains unverified"
+}

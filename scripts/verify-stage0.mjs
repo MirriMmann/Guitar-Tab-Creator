@@ -10,6 +10,7 @@ import {
 } from '../packages/gp-adapter/src/adapter.mjs';
 import { createBendScore, createComplexBendScore, createReferenceScore } from '../packages/gp-adapter/test/reference-score.mjs';
 import { fixturePath, manifest, root, verifyFixture } from './fetch-fixtures.mjs';
+import { verifyGp7Resaves } from './verify-gp7-resave.mjs';
 
 const output = new URL('artifacts/stage0/', root);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -28,7 +29,10 @@ async function main() {
     environment: { node: process.version, platform: platform(), osRelease: release(), cpu: cpus()[0]?.model, alphaTab: packageInfo.version },
     dependencyIntegrity: lock.packages['node_modules/@coderline/alphatab'].integrity,
     comparison: 'Declared fields in semanticSnapshot; not full lossless GP support. Empty voices ignored; empty text normalized; duplicate/collinear bend points normalized; coordinates rounded to 1e-9.',
-    independentApplications: { desktopGuitarPro: 'pending', mobileGuitarPro: 'pending', songsterrPrivateImport: 'not tested' },
+    independentApplications: {
+      desktopGuitarPro: await verifyGp7Resaves(),
+      mobileGuitarPro: 'pending', songsterrPrivateImport: 'not tested',
+    },
     localCases: [],
     upstream: { repository: manifest.repository, ref: manifest.ref, cases: [] },
   };
@@ -111,11 +115,11 @@ async function main() {
     preservedUpstreamCases: report.upstream.cases.filter((c) => c.status === 'preserved').length,
     knownDifferenceCases: knownLosses.size,
     automatedProbe: 'passed with explicitly reproduced limitations',
-    stage0Acceptance: 'pending independent desktop and mobile Guitar Pro verification',
+    stage0Acceptance: 'desktop GP7 opening/native re-save checked; listening and mobile verification pending',
   };
   await writeFile(new URL('report.json', output), `${JSON.stringify(report, null, 2)}\n`);
   console.log(`Report: ${fileURLToPath(new URL('report.json', output))}`);
-  console.log('Independent Guitar Pro desktop/mobile acceptance is pending.');
+  console.log('Recorded GP7 opening/native re-save checked; listening and mobile acceptance are pending.');
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
