@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-08",
+  "scope": "Tool installation/configuration and planning only; no application code or user project changes.",
+  "chrome_devtools": {
+    "version": "1.15.0",
+    "distribution_integrity": "sha512-aTzn91oqq4e/uHE8NJvXF21yGS4svisILdBisKJ1jx1BZEuxRbuZTokCAYe2cD7KimB3MY/PTJH4gkIPMu67Pw==",
+    "entry_sha256": "e8b0290a8fe9a1edc31d595ccc870df926bfaaafe19fb14cd4d8d47bf6194979",
+    "package_lock_sha256": "39b4ee14071f3c1d45b8b246fbd327a0b881011922fc9afefa79c3ba2ea2f29f",
+    "codex_registered": true,
+    "transport": "stdio",
+    "headless": true,
+    "isolated": true,
+    "usage_statistics": false,
+    "performance_crux": false,
+    "initialize_list_tools": "passed",
+    "browser_smoke": {
+      "list_pages": "passed",
+      "take_snapshot": "passed",
+      "list_console_messages": "passed",
+      "list_network_requests": "passed"
+    },
+    "smoke_page": "about:blank",
+    "smoke_client": "installed MCP SDK"
+  },
+  "playwright": {
+    "version": "0.0.84",
+    "installation": "existing installation retained; no duplicate or upgrade",
+    "entry_sha256": "70dab09ab9a5bc1943fb78e2655f00af7349f9931073833919f19c5d7d786ad6",
+    "codex_registered": true,
+    "transport": "stdio",
+    "headless": true,
+    "isolated": true,
+    "browser_smoke": {
+      "browser_navigate": "passed",
+      "browser_snapshot": "passed",
+      "browser_close": "passed"
+    },
+    "smoke_page": "synthetic data:text/html page",
+    "smoke_client": "native Playwright MCP tools",
+    "package_lock_sha256": "8bfd118b22af335fd0d2007ea2f9f5045fd4036e11c75a4499cb85fde7ec2df1"
+  },
+  "planning": {
+    "document": "docs/stabilization-plan.md",
+    "substeps": [
+      "6.1",
+      "6.2",
+      "6.3",
+      "6.4",
+      "6.5",
+      "6.6"
+    ],
+    "implementation_started": false
+  }
+}
