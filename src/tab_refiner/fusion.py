@@ -29,6 +29,7 @@ ALGORITHM = "fingering-beam-4.2"
 class AnalysisConfig(AudioConfig):
     fusion: Literal["off", "manual"] = "off"
     tracking_id: str | None = None
+    techniques: bool = False
 
     @model_validator(mode="after")
     def require_tracking(self):

@@ -1,0 +1,146 @@
+{
+  "scope": "Five private clips, development/regression only. No true technique labels or real F1 claim. No pitch fixes or rhythm plans accepted in the saved projects.",
+  "cases": [
+    {
+      "name": "first-easy-two-notes",
+      "project_id": "b6184252-30a4-45c7-9f58-b55c5a4896e2",
+      "analysis_id": "129fad73-4306-4d67-ab83-bde2b8296d64",
+      "source_sha256": "14fb48633805bc2aa1e5390bd5a5d007c6136cfb5bbb06e0f4e1f318e2cc71da",
+      "audio_algorithm": "audio-baseline-2.3",
+      "technique_algorithm": "pitch-techniques-5.1",
+      "audio_cache_key": "c99b1a1afb2ed40be74fb6ec3bb7a5171e90375725161aa865a2f00cab31faf0",
+      "matches": 2,
+      "technique_candidates": {},
+      "rhythm_preview": {
+        "available": true,
+        "plan_id": "a6d408cc-ec17-4535-bdb5-1942b4b1c7ad",
+        "variants": [
+          {
+            "subdivision": 16,
+            "sustain": "next",
+            "bars": 2,
+            "max_onset_error_ms": 52.721,
+            "actionable": true,
+            "blocked_reason": null
+          },
+          {
+            "subdivision": 16,
+            "sustain": "acoustic",
+            "bars": 2,
+            "max_onset_error_ms": 52.721,
+            "actionable": true,
+            "blocked_reason": null
+          },
+          {
+            "subdivision": 8,
+            "sustain": "next",
+            "bars": 2,
+            "max_onset_error_ms": 52.721,
+            "actionable": true,
+            "blocked_reason": null
+          }
+        ],
+        "roundtrip_diagnostics": [],
+        "applied_only_to_memory_copy": true
+      },
+      "scores_unchanged": true,
+      "real_technique_accuracy": "Unknown: no independently verified curve/contact/onset labels"
+    },
+    {
+      "name": "second-medium-temp-test",
+      "project_id": "b8c43c03-7243-4097-b5e6-94a3f982c644",
+      "analysis_id": "68788745-3f2f-433e-b10c-225d6bd8330a",
+      "source_sha256": "76f972d04c6ccbf8ecacd80d06d00a81a1caf0a91af94b6c0fa26012854b0b32",
+      "audio_algorithm": "audio-baseline-2.3",
+      "technique_algorithm": "pitch-techniques-5.1",
+      "audio_cache_key": "12000e2a614e077912379441c28fba271e8e002c32897358bab4d9dca421437f",
+      "matches": 11,
+      "technique_candidates": {},
+      "rhythm_preview": {
+        "available": true,
+        "plan_id": "2c74564d-ac38-4f02-ade6-12291061dfd9",
+        "variants": [
+          {
+            "subdivision": 16,
+            "sustain": "next",
+            "bars": 3,
+            "max_onset_error_ms": 62.132,
+            "actionable": true,
+            "blocked_reason": null
+          },
+          {
+            "subdivision": 16,
+            "sustain": "acoustic",
+            "bars": 3,
+            "max_onset_error_ms": 62.132,
+            "actionable": true,
+            "blocked_reason": null
+          },
+          {
+            "subdivision": 8,
+            "sustain": "next",
+            "bars": 3,
+            "max_onset_error_ms": 121.429,
+            "actionable": true,
+            "blocked_reason": null
+          }
+        ],
+        "roundtrip_diagnostics": [],
+        "applied_only_to_memory_copy": true
+      },
+      "scores_unchanged": true,
+      "real_technique_accuracy": "Unknown: no independently verified curve/contact/onset labels"
+    },
+    {
+      "name": "third-hard-full-melody",
+      "project_id": "e386c375-1b6f-4652-81f5-2692b67ef2d7",
+      "analysis_id": "7a33afb3-980b-4130-81a4-33f6fa5c7615",
+      "source_sha256": "cdc50ab46c709b650ad56c4c9841c39149c0ea6cb9f0eabba34f457e7a5f0976",
+      "audio_algorithm": "audio-baseline-2.3",
+      "technique_algorithm": "pitch-techniques-5.1",
+      "audio_cache_key": "c8df648e53e007e200a643a86510e98296763cd4dd0943a5908867fb08358b49",
+      "matches": 16,
+      "technique_candidates": {},
+      "rhythm_preview": {
+        "available": false,
+        "blocked_reason": "Сопоставление неоднозначно или есть глобальное расхождение высоты. Уточните якоря либо используйте ручные времена"
+      },
+      "scores_unchanged": true,
+      "real_technique_accuracy": "Unknown: no independently verified curve/contact/onset labels"
+    },
+    {
+      "name": "bass-finger-full-melody",
+      "project_id": "06c08aea-3268-41b4-828d-bf15547e4067",
+      "analysis_id": "d32f8d9a-a2d4-4cd6-835d-6f9436a20ac7",
+      "source_sha256": "6502a0baba67abc43d720579c96e09bab9371d211acf6d2e46c7ec851ec8c944",
+      "audio_algorithm": "audio-baseline-2.3",
+      "technique_algorithm": "pitch-techniques-5.1",
+      "audio_cache_key": "352a2ad48a03fbd0f059bf524865ce2779406d84f78318e112b5c584a5b3f9f3",
+      "matches": 12,
+      "technique_candidates": {},
+      "rhythm_preview": {
+        "available": false,
+        "blocked_reason": "Сопоставление неоднозначно или есть глобальное расхождение высоты. Уточните якоря либо используйте ручные времена"
+      },
+      "scores_unchanged": true,
+      "real_technique_accuracy": "Unknown: no independently verified curve/contact/onset labels"
+    },
+    {
+      "name": "bass-pick-full-melody",
+      "project_id": "c11b99a2-3e7e-4c05-8a0a-b54de7be46e7",
+      "analysis_id": "405cdb97-fd03-4221-bdee-848682dfe3ea",
+      "source_sha256": "7c539ea8cd3ccee2aab1ca0d3c712b117c593f6ba1281c69ae108eefe4555a05",
+      "audio_algorithm": "audio-baseline-2.3",
+      "technique_algorithm": "pitch-techniques-5.1",
+      "audio_cache_key": "62d802dabe543c2798e66cf8a6f9a1d69962e3e02edef286e084e71df481483e",
+      "matches": 15,
+      "technique_candidates": {},
+      "rhythm_preview": {
+        "available": false,
+        "blocked_reason": "Не все ноты сопоставлены. Задайте времена пропущенных нот вручную и повторите анализ"
+      },
+      "scores_unchanged": true,
+      "real_technique_accuracy": "Unknown: no independently verified curve/contact/onset labels"
+    }
+  ]
+}

@@ -20,7 +20,8 @@
     "test:python": "node scripts/python.mjs -m pytest",
     "benchmark:audio": "node scripts/python.mjs benchmarks/audio_baseline.py",
     "benchmark:vision": "node scripts/python.mjs -m benchmarks.vision_baseline",
-    "benchmark:fusion": "node scripts/python.mjs -m benchmarks.fusion_baseline"
+    "benchmark:fusion": "node scripts/python.mjs -m benchmarks.fusion_baseline",
+    "benchmark:expression": "node scripts/python.mjs -m benchmarks.expression_baseline"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

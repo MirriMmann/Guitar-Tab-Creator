@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "seed": 502517,
+  "frozen_before_first_run": true,
+  "technique_clips": {"bend":8,"bend_release":6,"vibrato":8,"slide":8,"plain":8,"noise":6},
+  "signal": "Original generated 44.1 kHz mono harmonic tones, low additive noise. Every fourth tonal control is bass MIDI40, others MIDI60-71. Bend 100/175/200/300 cents with initial base and hold; release returns. Vibrato 4-8Hz, 30-65c. Slides continuous 200-400c without hold.",
+  "technique_metrics": "Per-kind precision/recall/F1 on the full known event window; depth/Hz errors on true positives. Oracle event windows test DSP+measurement, not alignment/onset detection or video contact. No heuristic score is a probability.",
+  "rhythm": "16 fixed-tempo cases BPM60/90/120/150 with 12 known events and bounded +/-20ms onset jitter on a sixteenth grid; compare quantized onsets to true ticks, retain source times and expose duration alternatives.",
+  "release": "All techniques remain manual hypotheses, automatic contact and technique confidence acceptance unverified. Full exact curve retained; notation approximation and rounding shown separately.",
+  "limitations": "Synthetic development/regression after first run, not independent real-performance acceptance. No real bend/slide/vibrato annotations in the five user clips; no per-technique real F1 claim. GP roundtrip is adapter validation, not independent GP7 playback."
+}

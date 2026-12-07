@@ -16,6 +16,7 @@ from .fusion import AnalysisConfig, motion_experiment
 from .gp import call_worker, import_gp
 from .media import prepare_media
 from .project import Projects, public_project
+from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan
 from .vision import TrackingConfig, export_vision_reports, load_tracking, run_tracking
 
 
@@ -31,6 +32,18 @@ def main(argv=None):
     inspect.add_argument("project", type=Path)
     inspect.add_argument("--analysis")
     inspect.add_argument("--tracking")
+    inspect.add_argument("--rhythm-plan")
+    grid = sub.add_parser("rhythm-grid")
+    grid.add_argument("project", type=Path)
+    grid.add_argument("--input", type=Path, required=True)
+    preview = sub.add_parser("rhythm-preview")
+    preview.add_argument("project", type=Path)
+    preview.add_argument("--analysis")
+    preview.add_argument("--manual", action="store_true")
+    apply_rhythm = sub.add_parser("rhythm-apply")
+    apply_rhythm.add_argument("project", type=Path)
+    apply_rhythm.add_argument("--plan", required=True)
+    apply_rhythm.add_argument("--variant", type=int, default=0)
     calibrate = sub.add_parser("calibrate")
     calibrate.add_argument("project", type=Path)
     calibrate.add_argument("--input", type=Path, required=True, help="JSON ключевого кадра с asset_id и PTS")
@@ -56,11 +69,12 @@ def main(argv=None):
     analyze.add_argument("--speed-pitch", choices=("preserved", "changed", "unknown"), default="preserved")
     analyze.add_argument("--fusion", choices=("off", "manual"), default="off")
     analyze.add_argument("--tracking", help="UUID сохранённого трекинга для объединения")
+    analyze.add_argument("--techniques", action="store_true")
     review = sub.add_parser("review")
     review.add_argument("project", type=Path)
     review.add_argument("--analysis", required=True)
     review.add_argument("--proposal", required=True)
-    review.add_argument("--choice", help='JSON с подтверждённой аппликатурой: {"string":1,"fret":12}')
+    review.add_argument("--choice", help='JSON: {"string":1,"fret":12} либо ID техники как JSON-строка "notation"')
     review.add_argument("--reject", action="store_true")
     edit = sub.add_parser("edit")
     edit.add_argument("project", type=Path)
@@ -109,17 +123,39 @@ def main(argv=None):
         path = args.project.resolve()
         store = Projects(path.parent)
         state = store.get(path.name)
-        if args.command == "hand-motion":
+        if args.command == "rhythm-preview":
+            plan = make_plan(
+                state,
+                path,
+                RhythmRequest(analysis_id=args.analysis, source="manual" if args.manual else "analysis"),
+            )
+            print(json.dumps({"plan_id": plan["id"], "variants": len(plan["variants"])}))
+        elif args.command == "rhythm-apply":
+            payload = {"plan_id": args.plan, "variant": args.variant}
+            state = store.change(
+                state["id"],
+                state["revision"],
+                str(uuid4()),
+                {"kind": "rhythm_apply", "payload": payload},
+                lambda s: apply_plan(s, path, payload),
+                "Восстановление ритма",
+            )
+            print(json.dumps({"revision": state["revision"]}))
+        elif args.command == "inspect" and args.rhythm_plan:
+            print(json.dumps(load_plan(path, args.rhythm_plan, state), ensure_ascii=False, indent=2))
+        elif args.command == "hand-motion":
             result = motion_experiment(path, state, args.tracking, Event())
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False), encoding="utf8")
             print(args.output)
-        elif args.command in ("calibrate", "hand-range"):
+        elif args.command in ("calibrate", "hand-range", "rhythm-grid"):
             payload = json.loads(args.input.read_text(encoding="utf8"))
             command = Command(
                 expected_revision=state["revision"],
                 idempotency_key=str(uuid4()),
-                kind="calibration" if args.command == "calibrate" else "hand_range",
+                kind={"calibrate": "calibration", "hand-range": "hand_range", "rhythm-grid": "rhythm_grid"}[
+                    args.command
+                ],
                 payload=payload,
             )
             state = store.change(
@@ -179,6 +215,7 @@ def main(argv=None):
                 speed_pitch=args.speed_pitch,
                 fusion=args.fusion,
                 tracking_id=args.tracking,
+                techniques=args.techniques,
             )
             result = run_analysis(
                 store,
@@ -250,6 +287,10 @@ def main(argv=None):
                         "original_events": state["original_events"],
                         "events": events_with_time(state),
                         "reviews": state.get("reviews", {}),
+                        "technique_measurements": state.get("technique_measurements", {}),
+                        "rhythm_grids": state.get("rhythm_grids", {}),
+                        "rhythm_edits": state.get("rhythm_edits", []),
+                        "rhythm_plans": export_rhythm_plans(path, state),
                         "analyses": export_analysis_reports(path, state),
                         "vision": state.get("vision", {"calibrations": []}),
                         "tracking_reports": export_vision_reports(path, state),

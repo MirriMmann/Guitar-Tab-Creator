@@ -1,5 +1,6 @@
 export type Rational = { num: number; den: number };
 export type Event = {
+  source_address?: string;
   id: string; address: string; track: number; bar: number; voice: number; beat_index: number;
   beat_position: Rational; duration_beats: Rational; duration: number; dots: number;
   string: number; fret: number; base_midi: number; sounding_midi: number;
@@ -15,6 +16,7 @@ export type Asset = {
   peaks: number[][]; peak_step_us: number;
 };
 export type Project = {
+  rhythm_grids?:Record<string,{bpm:number;origin_us:number;beat_times:{beat:Rational;time_us:number}[]}>;
   id: string; name: string; revision: number; can_undo: boolean; can_redo: boolean;
   selected_track: number; fret_count: number; events: Event[]; original_events: Event[];
   score: { title: string; score_json: string; tracks: Track[]; tempo: {beat: number; bpm: number}[];

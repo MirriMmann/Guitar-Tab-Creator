@@ -24,6 +24,7 @@ from .fusion import AnalysisConfig, save_hand_range
 from .gp import ROOT, call_worker, import_gp
 from .media import Cancelled, prepare_media, source_frame
 from .project import Conflict, Projects, public_project, utc_now
+from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .vision import (
     Calibration,
     TrackingConfig,
@@ -147,6 +148,8 @@ def apply_command(state: dict, command: Command) -> dict:
         return save_calibration(state, payload)
     elif command.kind == "hand_range":
         return save_hand_range(state, payload)
+    elif command.kind == "rhythm_grid":
+        return save_grid(state, payload)
     elif command.kind == "name":
         name = payload.get("name", "").strip()
         if not name or len(name) > 120:
@@ -335,6 +338,8 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             lambda state: (
                 review_proposal(state, projects.directory(project_id), body.payload)
                 if body.kind == "review"
+                else apply_plan(state, projects.directory(project_id), body.payload)
+                if body.kind == "rhythm_apply"
                 else apply_command(state, body)
             ),
             body.kind,
@@ -365,6 +370,26 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}")
     def get_analysis(project_id: str, analysis_id: str):
         return load_analysis(projects.directory(project_id), analysis_id, projects.get(project_id))
+
+    @app.post("/api/v1/projects/{project_id}/rhythm/preview")
+    async def rhythm_preview(project_id: str, body: RhythmRequest):
+        state = projects.get(project_id)
+        result = await run_in_threadpool(make_plan, state, projects.directory(project_id), body)
+        return load_plan(projects.directory(project_id), result["id"], projects.get(project_id))
+
+    @app.get("/api/v1/projects/{project_id}/rhythm/plans")
+    def rhythm_plans(project_id: str):
+        return [
+            {"id": p.stem}
+            for p in sorted(
+                (projects.directory(project_id) / "rhythm-plans").glob("*.json"),
+                key=lambda p: p.stat().st_mtime_ns,
+            )
+        ]
+
+    @app.get("/api/v1/projects/{project_id}/rhythm/plans/{plan_id}")
+    def rhythm_plan(project_id: str, plan_id: str):
+        return load_plan(projects.directory(project_id), plan_id, projects.get(project_id))
 
     @app.post("/api/v1/projects/{project_id}/vision/preview")
     def preview_geometry(project_id: str, body: Calibration):
@@ -565,6 +590,10 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     "events": events_with_time(state),
                     "diagnostics": state["score"]["diagnostics"],
                     "reviews": state.get("reviews", {}),
+                    "technique_measurements": state.get("technique_measurements", {}),
+                    "rhythm_grids": state.get("rhythm_grids", {}),
+                    "rhythm_edits": state.get("rhythm_edits", []),
+                    "rhythm_plans": export_rhythm_plans(projects.directory(project_id), state),
                     "analysis_sessions": state.get("analysis_sessions", {}),
                     "vision": state.get("vision", {"calibrations": []}),
                     "tracking_reports": export_vision_reports(projects.directory(project_id), state),

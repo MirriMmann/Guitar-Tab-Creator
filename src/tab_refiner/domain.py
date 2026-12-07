@@ -109,6 +109,7 @@ def events_with_time(state: dict) -> list[dict]:
         override = state["timing"].get(event_id, {})
         event.update(
             id=event_id,
+            source_address=state.get("event_origins", {}).get(event_id, event["address"]),
             onset_us=override.get(
                 "onset_us", beat_to_time_us(beat, state["anchors"], state["score"]["tempo"])
             ),

@@ -14,6 +14,7 @@ from .fusion import combine, fusion_stale
 from .gp import call_worker
 from .media import Cancelled
 from .project import Conflict, Projects, utc_now
+from .techniques import analyze_techniques
 from .vision import load_tracking
 
 
@@ -108,6 +109,14 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         progress("fusion", "Поиск вариантов аппликатуры с ручной областью руки", 0, None)
         baseline = deepcopy(comparison)
         fusion = combine(state, features, comparison, config, tracking, cancel, start_us, end_us)
+    technique_report = None
+    if getattr(config, "techniques", False):
+        progress("techniques", "Измерение кривых высоты и кандидатов техник", 0, None)
+        technique_report = analyze_techniques(
+            state, features, comparison, audio_config, start_us, end_us, cancel
+        )
+        comparison["proposals"] += technique_report.pop("proposals")
+        comparison["warnings"] += technique_report["warnings"]
     result = {
         "schema_version": 1,
         "id": analysis_id,
@@ -123,6 +132,8 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
     }
     if fusion is not None:
         result.update(fusion=fusion, audio_draft_baseline=baseline)
+    if technique_report is not None:
+        result["technique_report"] = technique_report
     result["warnings"] += features["warnings"]
     check_cancel(cancel)
     path = analysis_path(directory, analysis_id)
@@ -174,6 +185,23 @@ def review_proposal(state, directory, payload):
         state["score"] = call_worker(
             "patch", score_json=state["score"]["score_json"], address=note["address"], patch=patch
         )
+    elif proposal["kind"] == "technique":
+        if any("technique" in e["locked_fields"] for e in members):
+            raise Conflict("Техника закреплена вручную")
+        choice = next((c for c in proposal["technique_choices"] if c["id"] == payload.get("choice")), None)
+        if choice is None:
+            raise ValueError("Выберите измерение или представление техники вручную")
+        patch = choice["patch"]
+        if patch:
+            state["score"] = call_worker(
+                "patch", score_json=state["score"]["score_json"], address=note["address"], patch=patch
+            )
+        state.setdefault("technique_measurements", {})[note["id"]] = {
+            "analysis_id": result["id"],
+            "proposal_id": proposal["id"],
+            "measurement": proposal["measurement"],
+            "notation_choice": choice,
+        }
     elif proposal["kind"] == "timing":
         if any("time" in e["locked_fields"] for e in members):
             raise Conflict("Время ноты закреплено вручную")

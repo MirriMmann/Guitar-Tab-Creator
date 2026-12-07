@@ -1,0 +1,1381 @@
+{
+  "technique_algorithm": "pitch-techniques-5.1",
+  "rhythm_algorithm": "rhythm-grid-5.1",
+  "protocol": {
+    "version": 1,
+    "seed": 502517,
+    "frozen_before_first_run": true,
+    "technique_clips": {
+      "bend": 8,
+      "bend_release": 6,
+      "vibrato": 8,
+      "slide": 8,
+      "plain": 8,
+      "noise": 6
+    },
+    "signal": "Original generated 44.1 kHz mono harmonic tones, low additive noise. Every fourth tonal control is bass MIDI40, others MIDI60-71. Bend 100/175/200/300 cents with initial base and hold; release returns. Vibrato 4-8Hz, 30-65c. Slides continuous 200-400c without hold.",
+    "technique_metrics": "Per-kind precision/recall/F1 on the full known event window; depth/Hz errors on true positives. Oracle event windows test DSP+measurement, not alignment/onset detection or video contact. No heuristic score is a probability.",
+    "rhythm": "16 fixed-tempo cases BPM60/90/120/150 with 12 known events and bounded +/-20ms onset jitter on a sixteenth grid; compare quantized onsets to true ticks, retain source times and expose duration alternatives.",
+    "release": "All techniques remain manual hypotheses, automatic contact and technique confidence acceptance unverified. Full exact curve retained; notation approximation and rounding shown separately.",
+    "limitations": "Synthetic development/regression after first run, not independent real-performance acceptance. No real bend/slide/vibrato annotations in the five user clips; no per-technique real F1 claim. GP roundtrip is adapter validation, not independent GP7 playback."
+  },
+  "status": "Development/regression PCM controls, oracle windows, no independent real technique acceptance",
+  "metrics": {
+    "bend": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "depth_mae_cents": 0.12718977123010689,
+      "frequency_mae_hz": null
+    },
+    "bend_release": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "depth_mae_cents": 0.10349938363094206,
+      "frequency_mae_hz": null
+    },
+    "vibrato": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "depth_mae_cents": 20.179534029544975,
+      "frequency_mae_hz": 0.24817328390561544
+    },
+    "slide": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "depth_mae_cents": 53.02942519393694,
+      "frequency_mae_hz": null
+    }
+  },
+  "technique_cases": [
+    {
+      "kind": "bend",
+      "index": 0,
+      "midi": 40,
+      "predicted": "bend",
+      "depth_cents": 100.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 100.00907629635378,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend",
+      "index": 1,
+      "midi": 64,
+      "predicted": "bend",
+      "depth_cents": 175.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 175.0905236704375,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend",
+      "index": 2,
+      "midi": 60,
+      "predicted": "bend",
+      "depth_cents": 200.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 200.15560349583387,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend",
+      "index": 3,
+      "midi": 68,
+      "predicted": "bend",
+      "depth_cents": 300.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 300.2492576362418,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend",
+      "index": 4,
+      "midi": 40,
+      "predicted": "bend",
+      "depth_cents": 100.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 100.0063289906565,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend",
+      "index": 5,
+      "midi": 60,
+      "predicted": "bend",
+      "depth_cents": 175.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 175.14178090289127,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend",
+      "index": 6,
+      "midi": 64,
+      "predicted": "bend",
+      "depth_cents": 200.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 200.11730511897383,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend",
+      "index": 7,
+      "midi": 68,
+      "predicted": "bend",
+      "depth_cents": 300.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 300.2476420584523,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend_release",
+      "index": 0,
+      "midi": 40,
+      "predicted": "bend_release",
+      "depth_cents": 100.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 99.89465244256962,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend_release",
+      "index": 1,
+      "midi": 68,
+      "predicted": "bend_release",
+      "depth_cents": 175.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 175.22969546916542,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend_release",
+      "index": 2,
+      "midi": 62,
+      "predicted": "bend_release",
+      "depth_cents": 200.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 199.9880703661877,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend_release",
+      "index": 3,
+      "midi": 65,
+      "predicted": "bend_release",
+      "depth_cents": 100.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 100.02172537478884,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend_release",
+      "index": 4,
+      "midi": 40,
+      "predicted": "bend_release",
+      "depth_cents": 175.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 174.86947683609714,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "bend_release",
+      "index": 5,
+      "midi": 68,
+      "predicted": "bend_release",
+      "depth_cents": 200.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 200.12177510268586,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "vibrato",
+      "index": 0,
+      "midi": 40,
+      "predicted": "vibrato",
+      "depth_cents": 38.478038252892844,
+      "frequency_hz": 4.99000085493099,
+      "measured_depth_cents": 24.980027004093728,
+      "measured_frequency_hz": 5.096467638279908
+    },
+    {
+      "kind": "vibrato",
+      "index": 1,
+      "midi": 66,
+      "predicted": "vibrato",
+      "depth_cents": 45.52075094382491,
+      "frequency_hz": 4.036144829097498,
+      "measured_depth_cents": 33.96587253339682,
+      "measured_frequency_hz": 4.247056365233257
+    },
+    {
+      "kind": "vibrato",
+      "index": 2,
+      "midi": 60,
+      "predicted": "vibrato",
+      "depth_cents": 62.1868695406082,
+      "frequency_hz": 4.344409867338687,
+      "measured_depth_cents": 45.27394515217857,
+      "measured_frequency_hz": 4.247056365233257
+    },
+    {
+      "kind": "vibrato",
+      "index": 3,
+      "midi": 62,
+      "predicted": "vibrato",
+      "depth_cents": 56.76383917815487,
+      "frequency_hz": 5.548620427165821,
+      "measured_depth_cents": 33.271432305883835,
+      "measured_frequency_hz": 5.096467638279908
+    },
+    {
+      "kind": "vibrato",
+      "index": 4,
+      "midi": 40,
+      "predicted": "vibrato",
+      "depth_cents": 42.0325855144452,
+      "frequency_hz": 5.341240204168929,
+      "measured_depth_cents": 25.651445335823162,
+      "measured_frequency_hz": 5.096467638279908
+    },
+    {
+      "kind": "vibrato",
+      "index": 5,
+      "midi": 69,
+      "predicted": "vibrato",
+      "depth_cents": 61.494016484045176,
+      "frequency_hz": 6.356049552296215,
+      "measured_depth_cents": 29.80682705241513,
+      "measured_frequency_hz": 5.9458789113265595
+    },
+    {
+      "kind": "vibrato",
+      "index": 6,
+      "midi": 71,
+      "predicted": "vibrato",
+      "depth_cents": 42.41434615189983,
+      "frequency_hz": 6.1854254827464725,
+      "measured_depth_cents": 21.611799128477358,
+      "measured_frequency_hz": 5.9458789113265595
+    },
+    {
+      "kind": "vibrato",
+      "index": 7,
+      "midi": 61,
+      "predicted": "vibrato",
+      "depth_cents": 61.67730865446366,
+      "frequency_hz": 5.721867028836244,
+      "measured_depth_cents": 34.57013397170627,
+      "measured_frequency_hz": 5.9458789113265595
+    },
+    {
+      "kind": "slide",
+      "index": 0,
+      "midi": 40,
+      "predicted": "slide",
+      "depth_cents": 200.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 160.9902218174298,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "slide",
+      "index": 1,
+      "midi": 66,
+      "predicted": "slide",
+      "depth_cents": 300.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 245.43038305993718,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "slide",
+      "index": 2,
+      "midi": 71,
+      "predicted": "slide",
+      "depth_cents": 400.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 326.8883772200937,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "slide",
+      "index": 3,
+      "midi": 61,
+      "predicted": "slide",
+      "depth_cents": 200.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 163.67502425114182,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "slide",
+      "index": 4,
+      "midi": 40,
+      "predicted": "slide",
+      "depth_cents": 300.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 242.07902232370984,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "slide",
+      "index": 5,
+      "midi": 61,
+      "predicted": "slide",
+      "depth_cents": 400.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 327.3276099025985,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "slide",
+      "index": 6,
+      "midi": 63,
+      "predicted": "slide",
+      "depth_cents": 200.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 163.72228354897658,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "slide",
+      "index": 7,
+      "midi": 68,
+      "predicted": "slide",
+      "depth_cents": 300.0,
+      "frequency_hz": null,
+      "measured_depth_cents": 245.65167632461709,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 0,
+      "midi": 40,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 1,
+      "midi": 65,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 2,
+      "midi": 67,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 3,
+      "midi": 71,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 4,
+      "midi": 40,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 5,
+      "midi": 66,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 6,
+      "midi": 70,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "plain",
+      "index": 7,
+      "midi": 68,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "noise",
+      "index": 0,
+      "midi": 40,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "noise",
+      "index": 1,
+      "midi": 61,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "noise",
+      "index": 2,
+      "midi": 63,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "noise",
+      "index": 3,
+      "midi": 65,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "noise",
+      "index": 4,
+      "midi": 40,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    },
+    {
+      "kind": "noise",
+      "index": 5,
+      "midi": 66,
+      "predicted": "none",
+      "depth_cents": 0.0,
+      "frequency_hz": null,
+      "measured_depth_cents": null,
+      "measured_frequency_hz": null
+    }
+  ],
+  "rhythm_cases": [
+    {
+      "bpm": 60,
+      "index": 0,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 10.853583333333333,
+      "tempo_candidates": [
+        {
+          "bpm": 240,
+          "origin_us": 342570,
+          "cost": 0.05160233333333377,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 240,
+          "origin_us": 217570,
+          "cost": 0.05160233333333377,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 342570,
+          "cost": 0.05160233333333377,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 92570,
+          "cost": 0.05160233333333377,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 60.0,
+          "origin_us": 342570,
+          "cost": 0.08149833333333346,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 60,
+      "index": 1,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 9.355083333333331,
+      "tempo_candidates": [
+        {
+          "bpm": 240,
+          "origin_us": 361592,
+          "cost": 0.05586275757575717,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 240,
+          "origin_us": 236592,
+          "cost": 0.05586275757575717,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 361592,
+          "cost": 0.05586275757575717,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 111592,
+          "cost": 0.05586275757575717,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 82,
+          "origin_us": 361592,
+          "cost": 0.12815422949494953,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 41.0,
+          "origin_us": 361592,
+          "cost": 0.12815422949494953,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 164,
+          "origin_us": 361592,
+          "cost": 0.12815422949494953,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 164,
+          "origin_us": 178665,
+          "cost": 0.12815422949494953,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 60,
+      "index": 2,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 7.791,
+      "tempo_candidates": [
+        {
+          "bpm": 239,
+          "origin_us": 330022,
+          "cost": 0.06685360888888901,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 239,
+          "origin_us": 204498,
+          "cost": 0.06685360888888901,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 330022,
+          "cost": 0.06685360888888901,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 78975,
+          "cost": 0.06685360888888901,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120,
+          "origin_us": 80022,
+          "cost": 0.1061806151515153,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 60.0,
+          "origin_us": 330022,
+          "cost": 0.1061806151515153,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 240,
+          "origin_us": 330022,
+          "cost": 0.1061806151515153,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 240,
+          "origin_us": 205022,
+          "cost": 0.1061806151515153,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 60,
+      "index": 3,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 9.481250000000001,
+      "tempo_candidates": [
+        {
+          "bpm": 239,
+          "origin_us": 331301,
+          "cost": 0.04944417053030381,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 239,
+          "origin_us": 205777,
+          "cost": 0.04944417053030381,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 331301,
+          "cost": 0.04944417053030381,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 80254,
+          "cost": 0.04944417053030381,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 124,
+          "origin_us": 331301,
+          "cost": 0.13752317383838364,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 124,
+          "origin_us": 89365,
+          "cost": 0.13752317383838364,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 62.0,
+          "origin_us": 331301,
+          "cost": 0.13752317383838364,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 248,
+          "origin_us": 331301,
+          "cost": 0.13752317383838364,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 90,
+      "index": 0,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 7.440166666666666,
+      "tempo_candidates": [
+        {
+          "bpm": 177,
+          "origin_us": 344362,
+          "cost": 0.12340736643939362,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 177,
+          "origin_us": 174870,
+          "cost": 0.12340736643939362,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 88.5,
+          "origin_us": 344362,
+          "cost": 0.12340736643939362,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 88.5,
+          "origin_us": 5378,
+          "cost": 0.12340736643939362,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 183,
+          "origin_us": 344362,
+          "cost": 0.1258727979545453,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 183,
+          "origin_us": 180427,
+          "cost": 0.1258727979545453,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 91.5,
+          "origin_us": 344362,
+          "cost": 0.1258727979545453,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 91.5,
+          "origin_us": 16493,
+          "cost": 0.1258727979545453,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 90,
+      "index": 1,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 8.69058333333333,
+      "tempo_candidates": [
+        {
+          "bpm": 180,
+          "origin_us": 334524,
+          "cost": 0.0922905257575759,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 180,
+          "origin_us": 167857,
+          "cost": 0.0922905257575759,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 90.0,
+          "origin_us": 334524,
+          "cost": 0.0922905257575759,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 90.0,
+          "origin_us": 1190,
+          "cost": 0.0922905257575759,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 60,
+          "origin_us": 334524,
+          "cost": 0.13110340757575753,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 30.0,
+          "origin_us": 334524,
+          "cost": 0.13110340757575753,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120,
+          "origin_us": 334524,
+          "cost": 0.13110340757575753,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120,
+          "origin_us": 84524,
+          "cost": 0.13110340757575753,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 90,
+      "index": 2,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 11.658083333333332,
+      "tempo_candidates": [
+        {
+          "bpm": 181,
+          "origin_us": 364030,
+          "cost": 0.13499453343434348,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 181,
+          "origin_us": 198284,
+          "cost": 0.13499453343434348,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 90.5,
+          "origin_us": 364030,
+          "cost": 0.13499453343434348,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 90.5,
+          "origin_us": 32538,
+          "cost": 0.13499453343434348,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 47,
+          "origin_us": 364030,
+          "cost": 0.16575270952020205,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 94,
+          "origin_us": 364030,
+          "cost": 0.16575270952020205,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 94,
+          "origin_us": 44881,
+          "cost": 0.16575270952020205,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 90,
+      "index": 3,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 8.988666666666667,
+      "tempo_candidates": [
+        {
+          "bpm": 179,
+          "origin_us": 338959,
+          "cost": 0.13430977020202015,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 179,
+          "origin_us": 171361,
+          "cost": 0.13430977020202015,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 89.5,
+          "origin_us": 338959,
+          "cost": 0.13430977020202015,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 89.5,
+          "origin_us": 3763,
+          "cost": 0.13430977020202015,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 59,
+          "origin_us": 338959,
+          "cost": 0.16579226752525256,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 118,
+          "origin_us": 338959,
+          "cost": 0.16579226752525256,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 118,
+          "origin_us": 84721,
+          "cost": 0.16579226752525256,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 120,
+      "index": 0,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 10.4415,
+      "tempo_candidates": [
+        {
+          "bpm": 239,
+          "origin_us": 337863,
+          "cost": 0.06656969805555538,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 239,
+          "origin_us": 212339,
+          "cost": 0.06656969805555538,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 337863,
+          "cost": 0.06656969805555538,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 86816,
+          "cost": 0.06656969805555538,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119,
+          "origin_us": 85762,
+          "cost": 0.10399133595959614,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 59.5,
+          "origin_us": 337863,
+          "cost": 0.10399133595959614,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 238,
+          "origin_us": 337863,
+          "cost": 0.10399133595959614,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 238,
+          "origin_us": 211812,
+          "cost": 0.10399133595959614,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 120,
+      "index": 1,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 8.216499999999998,
+      "tempo_candidates": [
+        {
+          "bpm": 240,
+          "origin_us": 346056,
+          "cost": 0.13839255757575758,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 240,
+          "origin_us": 221056,
+          "cost": 0.13839255757575758,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 346056,
+          "cost": 0.13839255757575758,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 96056,
+          "cost": 0.13839255757575758,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 176,
+          "origin_us": 346056,
+          "cost": 0.15986064808080802,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 176,
+          "origin_us": 175601,
+          "cost": 0.15986064808080802,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 88.0,
+          "origin_us": 346056,
+          "cost": 0.15986064808080802,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 88.0,
+          "origin_us": 5146,
+          "cost": 0.15986064808080802,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 120,
+      "index": 2,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 12.85,
+      "tempo_candidates": [
+        {
+          "bpm": 240,
+          "origin_us": 369654,
+          "cost": 0.13596984848484853,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 240,
+          "origin_us": 244654,
+          "cost": 0.13596984848484853,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 369654,
+          "cost": 0.13596984848484853,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 120.0,
+          "origin_us": 119654,
+          "cost": 0.13596984848484853,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 85,
+          "origin_us": 369654,
+          "cost": 0.14331247398989896,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 85,
+          "origin_us": 16712,
+          "cost": 0.14331247398989896,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 42.5,
+          "origin_us": 369654,
+          "cost": 0.14331247398989896,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 170,
+          "origin_us": 369654,
+          "cost": 0.14331247398989896,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 120,
+      "index": 3,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 8.011833333333334,
+      "tempo_candidates": [
+        {
+          "bpm": 239,
+          "origin_us": 337963,
+          "cost": 0.11086110929292926,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 239,
+          "origin_us": 212439,
+          "cost": 0.11086110929292926,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 337963,
+          "cost": 0.11086110929292926,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 119.5,
+          "origin_us": 86916,
+          "cost": 0.11086110929292926,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 65,
+          "origin_us": 337963,
+          "cost": 0.1676710727272728,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 32.5,
+          "origin_us": 337963,
+          "cost": 0.1676710727272728,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 130,
+          "origin_us": 337963,
+          "cost": 0.1676710727272728,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 130,
+          "origin_us": 107193,
+          "cost": 0.1676710727272728,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 150,
+      "index": 0,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 10.03275,
+      "tempo_candidates": [
+        {
+          "bpm": 154,
+          "origin_us": 340295,
+          "cost": 0.13705935477777767,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 154,
+          "origin_us": 145489,
+          "cost": 0.13705935477777767,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 77.0,
+          "origin_us": 340295,
+          "cost": 0.13705935477777767,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 222,
+          "origin_us": 340295,
+          "cost": 0.16185323999999995,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 222,
+          "origin_us": 205159,
+          "cost": 0.16185323999999995,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 111.0,
+          "origin_us": 340295,
+          "cost": 0.16185323999999995,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 111.0,
+          "origin_us": 70024,
+          "cost": 0.16185323999999995,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 150,
+      "index": 1,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 6.667833333333333,
+      "tempo_candidates": [
+        {
+          "bpm": 75,
+          "origin_us": 359251,
+          "cost": 0.17129982386363643,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 37.5,
+          "origin_us": 359251,
+          "cost": 0.17129982386363643,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 150,
+          "origin_us": 359251,
+          "cost": 0.17129982386363643,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 150,
+          "origin_us": 159251,
+          "cost": 0.17129982386363643,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 161,
+          "origin_us": 359251,
+          "cost": 0.18024369904040397,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 161,
+          "origin_us": 172915,
+          "cost": 0.18024369904040397,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 80.5,
+          "origin_us": 359251,
+          "cost": 0.18024369904040397,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 150,
+      "index": 2,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 10.616666666666667,
+      "tempo_candidates": [
+        {
+          "bpm": 73,
+          "origin_us": 354911,
+          "cost": 0.1397761228030303,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 36.5,
+          "origin_us": 354911,
+          "cost": 0.1397761228030303,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 146,
+          "origin_us": 354911,
+          "cost": 0.1397761228030303,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 146,
+          "origin_us": 149431,
+          "cost": 0.1397761228030303,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 145,
+          "origin_us": 354911,
+          "cost": 0.14503311906565658,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 145,
+          "origin_us": 148014,
+          "cost": 0.14503311906565658,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 290,
+          "origin_us": 354911,
+          "cost": 0.14503311906565658,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 290,
+          "origin_us": 251462,
+          "cost": 0.14503311906565658,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    },
+    {
+      "bpm": 150,
+      "index": 3,
+      "notes": 12,
+      "exact_onsets": 12,
+      "onset_mae_ms": 7.274,
+      "tempo_candidates": [
+        {
+          "bpm": 193,
+          "origin_us": 347311,
+          "cost": 0.14274434656565663,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 193,
+          "origin_us": 191870,
+          "cost": 0.14274434656565663,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 96.5,
+          "origin_us": 347311,
+          "cost": 0.14274434656565663,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 96.5,
+          "origin_us": 36430,
+          "cost": 0.14274434656565663,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 95,
+          "origin_us": 347311,
+          "cost": 0.1610058679292929,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 95,
+          "origin_us": 31521,
+          "cost": 0.1610058679292929,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 47.5,
+          "origin_us": 347311,
+          "cost": 0.1610058679292929,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        },
+        {
+          "bpm": 190,
+          "origin_us": 347311,
+          "cost": 0.1610058679292929,
+          "label": "Темп/половинный/двойной и две фазы; проверьте вручную"
+        }
+      ]
+    }
+  ],
+  "confident_technique_predictions": 0,
+  "confidence_acceptance": "Not calibrated; every technique hypothesis needs manual confirmation"
+}
