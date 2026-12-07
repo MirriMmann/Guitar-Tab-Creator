@@ -3,8 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12" },
-  "workspaces": ["packages/*", "apps/*"],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "node --test packages/gp-adapter/test/*.test.mjs",
     "stage0": "node scripts/verify-stage0.mjs",
@@ -21,7 +26,11 @@
     "benchmark:audio": "node scripts/python.mjs benchmarks/audio_baseline.py",
     "benchmark:vision": "node scripts/python.mjs -m benchmarks.vision_baseline",
     "benchmark:fusion": "node scripts/python.mjs -m benchmarks.fusion_baseline",
-    "benchmark:expression": "node scripts/python.mjs -m benchmarks.expression_baseline"
+    "benchmark:expression": "node scripts/python.mjs -m benchmarks.expression_baseline",
+    "package:windows": "node scripts/python.mjs scripts/build_windows.py --fetch",
+    "test:package": "node scripts/python.mjs scripts/smoke_windows.py --install --uninstall",
+    "stage6:gp7": "node scripts/verify-stage6-gp7.mjs",
+    "benchmark:runtime": "node scripts/python.mjs -m benchmarks.runtime_baseline"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

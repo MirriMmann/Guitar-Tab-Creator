@@ -203,6 +203,7 @@ def test_api_analysis_job_retries_and_stale_result_preserve_manual_work(audio_pr
         return real_run(*args)
 
     monkeypatch.setattr(module, "run_analysis", delayed)
+    monkeypatch.setattr(module, "execute", lambda fn, args, cancel, progress: fn(*args, cancel, progress))
     app = create_app(store.root)
     with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         client.headers.update(

@@ -1,0 +1,18 @@
+{
+  "application": "Guitar Pro",
+  "version": "7.5.2.1609",
+  "platform": "Windows 10 x64 build 19045",
+  "date": "2026-12-07",
+  "provenance": "Opened via installed GP7 UI; visually observed full bend, two bars, rests, cross-bar tie and preserved second track; Save As to a separate new file. Not adapter re-export.",
+  "warning": "Document saved in a newer Guitar Pro version; informational update notice visible",
+  "listening": "pending",
+  "mobile": "pending",
+  "cases": [
+    {
+      "source": "bend-rhythm.gp",
+      "source_sha256": "38ee86e00305cb856f53d78a454fb8874ae1dc1f306b69d2a3a344247c74b085",
+      "native": "bend-rhythm-resaved.gp",
+      "native_sha256": "38eb25726a282636aa9571a972a988512ab2bbc2c80786f1fc8e886dbc95e256"
+    }
+  ]
+}

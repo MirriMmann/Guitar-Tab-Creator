@@ -105,3 +105,22 @@ node scripts/python.mjs -m tab_refiner.cli export ".local/projects/<UUID>" --for
 - [Сторонние компоненты](docs/third-party.md)
 
 В конце каждого этапа выполняются проверки, commit и push.
+
+## Локальная поставка Windows · этап 6
+
+Сборка для Windows x64 содержит Python, Node.js, FFmpeg/FFprobe, DSP и браузерный интерфейс. Консоль и интернет после установки не нужны. Персональные проекты хранятся отдельно от программы. Это локальная preview: публичное распространение бинарной сборки ожидает полного аудита лицензий и соответствующих исходников.
+
+Инструкция: [установка и первая обработка](docs/user-guide.md). Во вкладке «Файлы» доступны полный архив `.gtrproject`, восстановление отдельной копией и диагностика без музыкального содержимого. Миграция старой базы автоматически сохраняет предмиграционную SQLite-копию; это не заменяет архив медиа.
+
+На Windows после `npm run setup` и `npm run build`:
+
+```powershell
+npm run package:windows
+npm run test:package
+npm run stage6:gp7
+npm run benchmark:runtime
+```
+
+Первая команда получает только проверяемые по SHA-256 runtime из [runtime-lock.json](packaging/windows/runtime-lock.json). Результат и контрольная сумма — `artifacts/stage6/latest.json`; бинарники в Git не входят. `test:package` устанавливает сборку в собственную тестовую папку, проверяет реальный установленный runtime и удаляет программу с сохранением тестовых данных. `stage6:gp7` сравнивает ранее сохранённый native re-save, не запускает GP7 заново.
+
+[Отчёт этапа 6](docs/stage-6-report.md) · [решения о поставке и восстановлении](docs/adr/0007-local-delivery-and-recovery.md).

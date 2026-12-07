@@ -1,0 +1,15 @@
+{
+  "platform": "Windows-10-10.0.19045-SP0",
+  "processor": "Intel64 Family 6 Model 78 Stepping 3, GenuineIntel",
+  "logical_cpus": 4,
+  "python": "3.12.16",
+  "duration_seconds": 60,
+  "rate": 44100,
+  "pcm_sha256": "dae7d2e11d16513bd901d3f9ab340503caada47f53cc9b9053cfbc53b6fb87bb",
+  "algorithm": "audio-baseline-2.3",
+  "seconds": 14.500841600005515,
+  "process_peak_working_set_bytes": 161828864,
+  "frames": 6014,
+  "observations": 120,
+  "scope": "Generated monophonic PCM, CPU DSP only. Excludes installation, decoder, alignment, video, browser and user review. Not a held-out accuracy test or proof of full 60s 1080p target. Memory is this process only."
+}

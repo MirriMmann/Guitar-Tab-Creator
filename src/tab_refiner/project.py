@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from .domain import events_with_time
+from .migrations import migrate
 
 
 class Conflict(ValueError):
@@ -42,6 +43,7 @@ class Projects:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
         try:
+            migrate(connection, self.directory(project_id))
             yield connection
         finally:
             connection.close()
@@ -54,7 +56,8 @@ class Projects:
         (directory / "exports").mkdir()
         (directory / "original.gp").write_bytes(gp_data)
         state = {
-            "schema_version": 1,
+            "schema_version": 2,
+            "recovery": {},
             "id": project_id,
             "name": name.strip() or score["title"] or "Новый проект",
             "created_at": utc_now(),
@@ -73,11 +76,13 @@ class Projects:
         }
         with closing(sqlite3.connect(directory / "project.sqlite")) as db, db:
             db.executescript("""
-                PRAGMA user_version=1;
+                PRAGMA user_version=2;
                 CREATE TABLE project (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER, cursor INTEGER, state TEXT);
                 CREATE TABLE history (ordinal INTEGER PRIMARY KEY, state TEXT NOT NULL, label TEXT NOT NULL);
                 CREATE TABLE requests (key TEXT PRIMARY KEY, digest TEXT NOT NULL);
                 CREATE TABLE jobs (id TEXT PRIMARY KEY, body TEXT NOT NULL);
+                CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+                INSERT INTO schema_migrations VALUES(2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
             """)
             encoded = json.dumps(state, ensure_ascii=False)
             db.execute("INSERT INTO project VALUES(1,0,0,?)", (encoded,))
@@ -99,9 +104,22 @@ class Projects:
         for directory in self.root.iterdir():
             if not (directory / "project.sqlite").is_file():
                 continue
-            state = self.get(directory.name)
+            try:
+                state = self.get(directory.name)
+            except (ValueError, sqlite3.DatabaseError, OSError, KeyError, TypeError):
+                continue
             result.append({k: state[k] for k in ("id", "name", "created_at", "revision")})
         return sorted(result, key=lambda p: p["created_at"], reverse=True)
+
+    def issues(self):
+        issues = []
+        for directory in self.root.iterdir():
+            if (directory / "project.sqlite").is_file():
+                try:
+                    self.get(directory.name)
+                except (ValueError, sqlite3.DatabaseError, OSError, KeyError, TypeError):
+                    issues.append({"directory": directory.name, "message": "Проект недоступен: повреждение или неподдерживаемая версия. Исходные файлы сохранены; восстановите резервную копию"})
+        return issues
 
     def change(
         self, project_id: str, expected: int | None, key: str, command: dict, transform, label: str

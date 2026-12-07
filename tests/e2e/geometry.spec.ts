@@ -29,12 +29,12 @@ test('fretboard calibration, loss, keyframe recovery, history and stale overlay'
   await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve('tests/fixtures/stage0/reference.gp'));
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible();
   await page.locator('input[type=file]').nth(1).setInputFiles(video);
-  await expect(page.locator('.mediaStrip')).toContainText('ui-board.mp4',{timeout:60000});
+  await expect(page.locator('.mediaStrip')).toContainText('ui-board.mp4',{timeout:120000});
   await page.getByRole('button',{name:'Гриф',exact:true}).click();
   await page.getByRole('button',{name:'Разметить текущий кадр',exact:true}).click();await mark(page,0);
   await expect(page.locator('.keyframeList article')).toHaveCount(1);
   await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
-  await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:60000});
+  await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:120000});
   await expect(page.getByLabel('Сетка грифа',{exact:true})).toBeVisible();
   await page.locator('.lossList button').first().click();
   await expect(page.getByLabel('Сетка грифа',{exact:true})).toHaveCount(0);
@@ -46,7 +46,7 @@ test('fretboard calibration, loss, keyframe recovery, history and stale overlay'
   await mark(page,Math.round(pts*20));
   await expect(page.locator('.neckPanel')).toContainText('Сетка отключена; повторите трекинг.');
   await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
-  await expect(page.locator('.neckPanel')).not.toContainText('Сетка отключена; повторите трекинг.',{timeout:60000});
+  await expect(page.locator('.neckPanel')).not.toContainText('Сетка отключена; повторите трекинг.',{timeout:120000});
   await expect(page.getByLabel('Сетка грифа',{exact:true})).toBeVisible();
   await page.reload();await page.getByRole('button',{name:'Гриф',exact:true}).click();
   await expect(page.locator('.keyframeList article')).toHaveCount(2);

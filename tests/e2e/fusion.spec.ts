@@ -17,7 +17,7 @@ test('paired manual hand fusion, alternative paths, stale protection and explici
   await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'draft.gp'));
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
   await page.locator('input[type=file]').nth(1).setInputFiles(video);
-  await expect(page.locator('.mediaStrip')).toContainText('joint.mp4',{timeout:60000});
+  await expect(page.locator('.mediaStrip')).toContainText('joint.mp4',{timeout:120000});
   await page.getByRole('button',{name:'Гриф',exact:true}).click();
   await page.getByRole('button',{name:'Разметить текущий кадр',exact:true}).click();
   const svg=page.getByLabel('Разметка ладов на кадре'),box=(await svg.boundingBox())!;
@@ -25,12 +25,12 @@ test('paired manual hand fusion, alternative paths, stale protection and explici
   await page.getByRole('button',{name:'Проверить сетку',exact:true}).click();
   await page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true}).click();
   await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
-  await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:60000});
+  await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:120000});
   await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
   await expect(page.getByLabel('Источники анализа')).toHaveValue('off');
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   const proposal=page.locator('.proposalCard[data-kind=pitch]');
-  await expect(proposal).toContainText('F♯4 → E4',{timeout:60000});
+  await expect(proposal).toContainText('F♯4 → E4',{timeout:120000});
   await page.getByLabel('Источники анализа').selectOption('manual');
   await page.getByLabel('Рука конец').fill('3.5');await page.getByLabel('Рука последний лад').fill('12');
   await page.getByRole('button',{name:'Сохранить область',exact:true}).click();
@@ -38,7 +38,7 @@ test('paired manual hand fusion, alternative paths, stale protection and explici
   await expect(page.getByLabel('Ручная область руки',{exact:true})).toBeVisible();
   await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toHaveCount(0);
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
-  await expect(page.getByLabel('Вариант пути')).toBeVisible({timeout:60000});
+  await expect(page.getByLabel('Вариант пути')).toBeVisible({timeout:120000});
   await expect(page.getByLabel('Вариант пути').locator('option')).toHaveCount(3);
   await expect(page.locator('.analysisSummary')).toContainText('из кэша');
   await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();

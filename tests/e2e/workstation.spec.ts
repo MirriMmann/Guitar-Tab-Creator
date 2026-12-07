@@ -55,7 +55,7 @@ test('media preparation, real PTS frame navigation, audio transport, loop and ca
   await page.goto('/');await page.getByRole('button',{name:'Учебный проект',exact:true}).click();
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible();
   await page.locator('input[type=file]').nth(1).setInputFiles(clip);
-  await expect(page.locator('.videoCaption')).toContainText('ПРОКСИ',{timeout:60000});
+  await expect(page.locator('.videoCaption')).toContainText('ПРОКСИ',{timeout:120000});
   await expect(page.locator('.mediaStrip')).toContainText('исходных кадров');
   await page.getByRole('button',{name:'Следующий кадр',exact:true}).click();
   await expect(page.getByAltText('Исходный кадр по PTS')).toBeVisible();

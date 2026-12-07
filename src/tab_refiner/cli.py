@@ -11,12 +11,14 @@ from uuid import uuid4
 
 from .analysis import export_analysis_reports, load_analysis, review_proposal, run_analysis
 from .api import Command, apply_command
+from .backup import export_backup, restore_backup
 from .domain import events_with_time
 from .fusion import AnalysisConfig, motion_experiment
 from .gp import call_worker, import_gp
 from .media import prepare_media
 from .project import Projects, public_project
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan
+from .runtime import diagnostics
 from .vision import TrackingConfig, export_vision_reports, load_tracking, run_tracking
 
 
@@ -33,6 +35,14 @@ def main(argv=None):
     inspect.add_argument("--analysis")
     inspect.add_argument("--tracking")
     inspect.add_argument("--rhythm-plan")
+    backup = sub.add_parser("backup")
+    backup.add_argument("project", type=Path)
+    backup.add_argument("--output", required=True, type=Path)
+    restore = sub.add_parser("restore")
+    restore.add_argument("--input", required=True, type=Path)
+    restore.add_argument("--output", required=True, type=Path)
+    doctor = sub.add_parser("diagnostics")
+    doctor.add_argument("--data", required=True, type=Path)
     grid = sub.add_parser("rhythm-grid")
     grid.add_argument("project", type=Path)
     grid.add_argument("--input", type=Path, required=True)
@@ -88,6 +98,14 @@ def main(argv=None):
     export.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "restore":
+            store = Projects(args.output)
+            restored = restore_backup(store, args.input)
+            print(store.directory(restored["id"]))
+            return 0
+        if args.command == "diagnostics":
+            print(json.dumps(diagnostics(Projects(args.data)), ensure_ascii=False, indent=2))
+            return 0
         if args.command == "create":
             data = args.tab.read_bytes()
             store = Projects(args.output)
@@ -123,7 +141,11 @@ def main(argv=None):
         path = args.project.resolve()
         store = Projects(path.parent)
         state = store.get(path.name)
-        if args.command == "rhythm-preview":
+        if args.command == "backup":
+            if args.output.exists():
+                raise ValueError("Файл уже существует; выберите новое имя резервной копии")
+            print(export_backup(store, state["id"], args.output))
+        elif args.command == "rhythm-preview":
             plan = make_plan(
                 state,
                 path,

@@ -16,6 +16,7 @@ from .media import Cancelled
 from .project import Conflict, Projects, utc_now
 from .techniques import analyze_techniques
 from .vision import load_tracking
+from .worker import execute
 
 
 def fingerprint(state):
@@ -287,8 +288,12 @@ class AnalysisJobs:
             self.store.put_job(state["id"], job)
 
         try:
-            result = run_analysis(
-                self.store, state, job["asset_id"], config, start_us, end_us, job["id"], cancel, progress
+            progress("starting", "Запуск отдельного процесса анализа", 0, None)
+            result = execute(
+                run_analysis,
+                (self.store, state, job["asset_id"], config, start_us, end_us, job["id"]),
+                cancel,
+                progress,
             )
             stale = load_analysis(
                 self.store.directory(state["id"]), result["id"], self.store.get(state["id"])

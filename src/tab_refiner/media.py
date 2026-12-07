@@ -16,6 +16,7 @@ from pathlib import Path
 
 import av
 
+from .errors import Cancelled
 from .gp import NODE, ROOT
 
 
@@ -40,10 +41,6 @@ def binaries() -> tuple[str, str]:
             if path.is_relative_to(ROOT / "node_modules") and not os.access(path, os.X_OK):
                 path.chmod(path.stat().st_mode | stat.S_IXUSR)
     return ffmpeg, ffprobe
-
-
-class Cancelled(Exception):
-    pass
 
 
 def run_process(args: list[str], cancel, timeout: int = 300) -> bytes:

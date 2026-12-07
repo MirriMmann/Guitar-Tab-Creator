@@ -533,8 +533,10 @@ def run_tracking(store, state, asset_id, config, start_us, end_us, result_id, ca
         json.dumps([ALGORITHM, fingerprint, config.model_dump(), start_us, end_us], sort_keys=True).encode()
     ).hexdigest()
     cache = source.parent / "vision-cache" / f"{key}.json"
-    if cache.exists():
-        evidence = json.loads(cache.read_text(encoding="utf8"))
+    from .cache import read_cache
+
+    evidence = read_cache(cache, {"frames"})
+    if evidence is not None:
         evidence["cache_hit"] = True
     else:
         tracker = BoardTracker(config)
@@ -663,6 +665,7 @@ class VisionJobs:
 
     def run(self, job, state, config, start, end, cancel):
         from .media import Cancelled
+        from .worker import execute
 
         def progress(stage, message, completed, total):
             job.update(
@@ -671,8 +674,12 @@ class VisionJobs:
             self.store.put_job(state["id"], job)
 
         try:
-            result = run_tracking(
-                self.store, state, job["asset_id"], config, start, end, job["id"], cancel, progress
+            progress("starting", "Запуск отдельного процесса трекинга", 0, None)
+            result = execute(
+                run_tracking,
+                (self.store, state, job["asset_id"], config, start, end, job["id"]),
+                cancel,
+                progress,
             )
             job.update(
                 status="completed",

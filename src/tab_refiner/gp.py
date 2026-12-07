@@ -9,7 +9,7 @@ import subprocess
 import zipfile
 from pathlib import Path, PurePosixPath
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get("TAB_REFINER_APP_ROOT", Path(__file__).resolve().parents[2])).resolve()
 NODE = os.environ.get("TAB_REFINER_NODE") or shutil.which("node") or "node"
 WORKER = ROOT / "packages/gp-adapter/src/worker.mjs"
 

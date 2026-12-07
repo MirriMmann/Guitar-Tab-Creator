@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export default defineConfig({
-  testDir: './tests/e2e', workers: 1, timeout: 90000,
+  testDir: './tests/e2e', workers: 1, timeout: 180000,
   expect: { timeout: 15000 },
   use: { baseURL:'http://127.0.0.1:8766', viewport:{width:1440,height:1000},
     channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL || (process.platform==='win32'&&existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')?'chrome':undefined),

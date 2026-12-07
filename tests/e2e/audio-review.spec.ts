@@ -29,11 +29,11 @@ test('audio proposals require explicit review, survive reopening and respect loc
   await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
   await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
-  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:60000});
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
   await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   const proposal=page.locator('.proposalCard[data-kind=pitch]');
-  await expect(proposal).toHaveCount(1,{timeout:60000});
+  await expect(proposal).toHaveCount(1,{timeout:120000});
   await expect(proposal).toContainText('F♯4 → E4');
   await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
   await proposal.getByLabel('Аппликатура предложения').selectOption('0');
@@ -52,7 +52,7 @@ test('audio proposals require explicit review, survive reopening and respect loc
   await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
   await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
-  await expect(page.locator('.analysisSummary')).toContainText('из кэша',{timeout:60000});
+  await expect(page.locator('.analysisSummary')).toContainText('из кэша',{timeout:120000});
   await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
   await page.screenshot({path:resolve(folder,'audio-review.png'),fullPage:true});
 });

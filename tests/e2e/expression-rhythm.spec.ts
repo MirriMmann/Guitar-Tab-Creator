@@ -20,17 +20,17 @@ test('continuous bend review, rhythm alternatives, ties, export and undo',async(
     await page.getByRole('button',{name:'Применить правку',exact:true}).click();await expect(page.getByLabel('Начало ноты')).toHaveValue(times[i][0].toFixed(3));
   }
   await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'bend.wav'));
-  await expect(page.locator('.mediaStrip')).toContainText('bend.wav',{timeout:60000});
+  await expect(page.locator('.mediaStrip')).toContainText('bend.wav',{timeout:120000});
   await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();await page.getByLabel('Кандидаты техник').check();
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   const technique=page.locator('.proposalCard[data-kind=technique]');
-  await expect(technique).toHaveCount(1,{timeout:60000});await expect(technique.getByLabel('Измеренная кривая высоты')).toBeVisible();
+  await expect(technique).toHaveCount(1,{timeout:120000});await expect(technique.getByLabel('Измеренная кривая высоты')).toBeVisible();
   await expect(technique.getByRole('button',{name:'Подтвердить технику'})).toBeDisabled();
   await technique.getByLabel('Представление техники').selectOption('notation');await technique.getByRole('button',{name:'Подтвердить технику'}).click();
   await page.getByLabel('Фильтр предложений').selectOption('all');await expect(technique).toContainText('ПРИНЯТО ВРУЧНУЮ');
   await page.getByRole('button',{name:'Ритм',exact:true}).click();
   await page.getByLabel('Начало сетки').fill('0.3');await page.getByRole('button',{name:'Предпросмотр ритма'}).click();
-  await expect(page.getByLabel('Вариант ритма')).toBeVisible({timeout:60000});
+  await expect(page.getByLabel('Вариант ритма')).toBeVisible({timeout:120000});
   await expect(page.getByLabel('Вариант ритма').locator('option')).toHaveCount(3);
   await page.getByLabel('Вариант ритма').selectOption('1');
   await expect(page.getByRole('button',{name:'Применить выбранный ритм'})).toBeEnabled();

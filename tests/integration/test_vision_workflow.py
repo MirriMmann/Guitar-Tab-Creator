@@ -221,6 +221,7 @@ def test_cancel_running_tracking_and_recover_interrupted_job(video_project, monk
         module.check_cancel(cancel)
 
     monkeypatch.setattr(module, "run_tracking", wait_for_cancel)
+    monkeypatch.setattr("tab_refiner.worker.execute", lambda fn, args, cancel, progress: fn(*args, cancel, progress))
     app = create_app(store.root)
     with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         client.headers.update(

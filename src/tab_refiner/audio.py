@@ -436,8 +436,9 @@ def analyze_asset(
     folder.mkdir(exist_ok=True)
     cache = folder / f"{key}.json"
     check_cancel(cancel)
-    if cache.exists():
-        result = json.loads(cache.read_text(encoding="utf8"))
+    from .cache import read_cache
+    result = read_cache(cache, {"frames", "algorithm", "cache_key"})
+    if result is not None and result["cache_key"] == key and result["algorithm"] == ALGORITHM:
         result["cache_hit"] = True
         return result
     progress("decode", "Подготовка float32 PCM 44.1 кГц", 0, None)

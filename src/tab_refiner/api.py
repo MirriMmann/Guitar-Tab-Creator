@@ -2,9 +2,12 @@
 
 import asyncio
 import base64
+import errno
 import json
+import logging
 import os
 import secrets
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -19,12 +22,14 @@ from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
 from .analysis import AnalysisJobs, export_analysis_reports, load_analysis, review_proposal
+from .backup import export_backup, restore_backup
 from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
 from .fusion import AnalysisConfig, save_hand_range
 from .gp import ROOT, call_worker, import_gp
 from .media import Cancelled, prepare_media, source_frame
 from .project import Conflict, Projects, public_project, utc_now
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
+from .runtime import VERSION, data_key, diagnostics
 from .vision import (
     Calibration,
     TrackingConfig,
@@ -167,7 +172,7 @@ def apply_command(state: dict, command: Command) -> dict:
 class MediaJobs:
     def __init__(self, projects: Projects):
         self.projects = projects
-        self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="media")
+        self.executor = ThreadPoolExecutor(max_workers=max(1, min(2, int(os.environ.get("TAB_REFINER_WORKERS", "1")))), thread_name_prefix="media")
         self.cancels: dict[str, threading.Event] = {}
         self.projects.recover_jobs()
 
@@ -237,7 +242,7 @@ class MediaJobs:
 def create_app(data_root: Path | None = None, origin: str | None = None) -> FastAPI:
     origin = origin or os.environ.get("TAB_REFINER_ORIGIN", "http://127.0.0.1:8765")
     projects = Projects(data_root or Path(os.environ.get("TAB_REFINER_DATA", ROOT / ".local/projects")))
-    token = secrets.token_urlsafe(32)
+    token = os.environ.get("TAB_REFINER_SESSION") or secrets.token_urlsafe(32)
     jobs = MediaJobs(projects)
     analysis_jobs = AnalysisJobs(projects, jobs.executor, jobs.cancels)
     vision_jobs = VisionJobs(projects, jobs.executor, jobs.cancels, analysis_jobs.start_lock)
@@ -255,6 +260,56 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     app.state.projects, app.state.jobs, app.state.token = projects, jobs, token
     app.state.analysis_jobs = analysis_jobs
     app.state.vision_jobs = vision_jobs
+
+    @app.get("/health")
+    def health():
+        return {"application": "Guitar Tab Refiner", "version": VERSION, "data_key": data_key(projects.root)}
+
+    @app.get("/api/v1/diagnostics")
+    def diagnostic_report():
+        return diagnostics(projects)
+
+    @app.get("/api/v1/storage/issues")
+    def storage_issues():
+        return projects.issues()
+
+    @app.post("/api/v1/shutdown")
+    def shutdown():
+        for event in list(jobs.cancels.values()):
+            event.set()
+        stop = getattr(app.state, "shutdown", None)
+        if stop is None:
+            raise ValueError("Завершите этот экземпляр его командой запуска")
+        stop()
+        return {"stopping": True}
+
+    @app.post("/api/v1/projects/restore")
+    async def restore_project(file: Annotated[UploadFile, File()]):
+        temporary = projects.root / f".upload-{uuid4()}.gtrproject"
+        try:
+            with temporary.open("xb") as output:
+                size = 0
+                while chunk := await file.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > 16 * 1024**3:
+                        raise ValueError("Резервная копия больше 16 ГБ")
+                    output.write(chunk)
+            return public_project(await run_in_threadpool(restore_backup, projects, temporary))
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    @app.post("/api/v1/projects/{project_id}/backup")
+    async def backup_project(project_id: str, revision: int | None = None):
+        destination = projects.directory(project_id) / "exports" / f"backup-{uuid4()}.gtrproject"
+        await run_in_threadpool(export_backup, projects, project_id, destination, revision)
+        return {"backup_id": destination.stem.removeprefix("backup-")}
+
+    @app.get("/api/v1/projects/{project_id}/backup/{backup_id}")
+    def download_backup(project_id: str, backup_id: str):
+        from uuid import UUID
+        canonical = str(UUID(backup_id))
+        destination = projects.directory(project_id) / "exports" / f"backup-{canonical}.gtrproject"
+        return FileResponse(destination, filename="project.gtrproject")
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
@@ -296,6 +351,17 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.exception_handler(FileNotFoundError)
     async def missing_handler(request, error):
         return JSONResponse({"detail": "Файл или проект не найден"}, 404)
+
+    @app.exception_handler(OSError)
+    async def storage_error(request, error):
+        logging.getLogger(__name__).exception("Local filesystem operation failed")
+        detail = "Недостаточно места на диске. Освободите место и повторите" if error.errno == errno.ENOSPC else "Ошибка доступа к файлу. Проверьте папку проекта и журнал приложения"
+        return JSONResponse({"detail": detail}, 507 if error.errno == errno.ENOSPC else 500)
+
+    @app.exception_handler(sqlite3.DatabaseError)
+    async def database_error(request, error):
+        logging.getLogger(__name__).exception("Local project database could not be read")
+        return JSONResponse({"detail": "База проекта недоступна. Исходные файлы сохранены. Восстановите резервную копию отдельным проектом"}, 503)
 
     @app.get("/api/v1/projects")
     def list_projects():
@@ -538,6 +604,10 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         event = jobs.cancels.get(job_id)
         if event:
             event.set()
+        job = next(j for j in projects.jobs(project_id) if j["id"] == job_id)
+        if job["status"] == "queued":
+            job.update(status="cancelled", message="Задача отменена до запуска")
+            projects.put_job(project_id, job)
         return {"requested": True}
 
     def asset_info(project_id: str, asset_id: str):
