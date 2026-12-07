@@ -1,0 +1,84 @@
+{
+  "audit_source_commit": "3591f23177d64c468e6f81509a4bab78a2d61375",
+  "context7": {
+    "version": "4.9.7",
+    "distribution_integrity": "sha512-g8Ubo5L4OjSzn8WuWBaVYn+Psrw0WvT4pOXKB/JjXjYpkjIyfT68i8SyO1lpVQsa2kkvaEWhqwyhFMLc3gXxTw==",
+    "installed_entry_sha256": "dab8e2f6cec58eb1293fde6e38f9c69ea3142bbaf74784b4c71d8d94ac7f2613",
+    "package_lock_sha256": "0e056fc29219752dd217cc29f910b7ee6edcc7b4f0412034b33d73d4c0068558",
+    "transport": "stdio",
+    "initialize_and_list_tools": "passed",
+    "query_docs": "passed",
+    "account_login_required_for_checked_calls": false
+  },
+  "serena": {
+    "version": "2.1.0",
+    "source_commit": "5e4f5cd173c7ff3eed37ee3f1de6c266b937c5dc",
+    "git_archive_tar_sha256": "eba91e6320a85318fabb30a00d7f5f96e67cf0d68f51bd1cf30bc135d8ecb367",
+    "read_only": true,
+    "python_and_typescript": "passed",
+    "get_symbols_overview": "passed",
+    "find_symbol": "passed",
+    "find_referencing_symbols": "passed"
+  },
+  "ruff": {
+    "cli_version": "0.17.6",
+    "vscode_extension_version": "2026.98.0",
+    "uv_lock_sha256": "149621007a2ba0b6e0d92cefcd01988258f9fab0fca90f451c5cf95222cb1af7",
+    "default_checks": {
+      "diagnostics": 1,
+      "rule": "I001",
+      "file": "scripts/inspect-gp-container.py"
+    },
+    "format_check": {
+      "needs_formatting": 6,
+      "already_formatted": 54
+    },
+    "expanded_checks": {
+      "scope": [
+        "src/tab_refiner",
+        "packaging/windows"
+      ],
+      "rules_added": [
+        "B",
+        "SIM",
+        "ASYNC",
+        "S"
+      ],
+      "diagnostics": 22,
+      "not_a_vulnerability_count": true
+    }
+  },
+  "probes": {
+    "event_loop_baseline": {
+      "timer_ran_after_seconds": 0.118,
+      "health_status": 200
+    },
+    "event_loop_during_store_lock": {
+      "timer_ran_after_seconds": 1.318,
+      "health_status": 200
+    },
+    "failed_import": {
+      "registered_assets": 0,
+      "jobs": 0,
+      "orphan_source_files_after_cache_cleanup": 1,
+      "orphan_bytes": 65536
+    },
+    "invalid_name_payload": {
+      "status": 500,
+      "revision_after": 0
+    },
+    "batch_delete_failure": {
+      "raised_error": true,
+      "first_project_exists": false,
+      "second_project_exists": true,
+      "deleted_ids_returned": false
+    }
+  },
+  "browser_probe": {
+    "scope": "API completely mocked; existing server served only static frontend assets",
+    "last_project_clicked": "Audit B",
+    "before_delayed_response": "Audit B",
+    "after_delayed_response": "Audit A",
+    "stale_response_replaced_selection": true
+  }
+}
