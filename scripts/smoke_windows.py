@@ -37,6 +37,7 @@ def main():
     parser.add_argument("--installed", type=Path)
     parser.add_argument("--install", action="store_true")
     parser.add_argument("--uninstall", action="store_true")
+    parser.add_argument("--report", type=Path, default=ROOT / "docs/reports/stage6-package-smoke.json")
     args = parser.parse_args()
     latest = json.loads((ROOT / "artifacts/stage6/latest.json").read_text(encoding="utf8"))
     installed = (args.installed or ROOT / ".local/stage6-smoke-install").resolve()
@@ -206,6 +207,16 @@ def main():
         archive.write_bytes(request(f"/api/v1/projects/{pid}/backup/{backup_id}"))
         restored = upload("/api/v1/projects/restore", archive)
         assert restored["id"] != pid and restored["score"] == state["score"]
+        usage = request("/api/v1/storage/usage")
+        assert len(usage["projects"]) == 2
+        request("/api/v1/storage/cleanup", {"action": "cache"})
+        assert request(f"/api/v1/projects/{pid}")["score"] == state["score"]
+        removed = request(
+            "/api/v1/storage/cleanup",
+            {"action": "projects", "projects": [{"id": restored["id"], "revision": restored["revision"]}]},
+        )
+        assert removed["deleted_project_ids"] == [restored["id"]]
+        assert [p["id"] for p in request("/api/v1/projects")] == [pid]
         # Real abrupt exit while a fresh child analysis is queued/running.
         job = request(
             f"/api/v1/projects/{pid}/analyze",
@@ -236,6 +247,8 @@ def main():
             "manual_review_and_undo": "passed",
             "export_gp_midi_json": "passed",
             "backup_restore": "passed",
+            "cache_cleanup_preserves_project": "passed",
+            "selected_project_deletion_preserves_other_projects": "passed",
             "hard_crash_recovery": "passed",
             "network_scope": "no installer download at runtime; browser outbound blocking tested separately; OS NIC not disabled",
         }
@@ -248,7 +261,7 @@ def main():
             assert not (installed / "current.txt").exists()
             assert sentinel.exists() and (data / "projects" / pid / "project.sqlite").exists()
             report["uninstall_preserves_data"] = "passed"
-        target = ROOT / "docs/reports/stage6-package-smoke.json"
+        target = args.report
         target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
         print(json.dumps(report), flush=True)
     finally:

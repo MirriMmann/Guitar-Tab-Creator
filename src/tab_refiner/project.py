@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import threading
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,6 +27,14 @@ class Projects:
     def __init__(self, root: Path):
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+
+    def __getstate__(self):
+        return {"root": self.root}
+
+    def __setstate__(self, state):
+        self.root = state["root"]
+        self.lock = threading.RLock()
 
     def directory(self, project_id: str) -> Path:
         try:
@@ -39,14 +48,15 @@ class Projects:
 
     @contextmanager
     def connect(self, project_id: str):
-        connection = sqlite3.connect(self.directory(project_id) / "project.sqlite", timeout=15)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys=ON")
-        try:
-            migrate(connection, self.directory(project_id))
-            yield connection
-        finally:
-            connection.close()
+        with self.lock:
+            connection = sqlite3.connect(self.directory(project_id) / "project.sqlite", timeout=15)
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys=ON")
+            try:
+                migrate(connection, self.directory(project_id))
+                yield connection
+            finally:
+                connection.close()
 
     def create(self, score: dict, gp_data: bytes, name: str, filename: str) -> dict:
         project_id = str(uuid4())
@@ -118,7 +128,12 @@ class Projects:
                 try:
                     self.get(directory.name)
                 except (ValueError, sqlite3.DatabaseError, OSError, KeyError, TypeError):
-                    issues.append({"directory": directory.name, "message": "Проект недоступен: повреждение или неподдерживаемая версия. Исходные файлы сохранены; восстановите резервную копию"})
+                    issues.append(
+                        {
+                            "directory": directory.name,
+                            "message": "Проект недоступен: повреждение или неподдерживаемая версия. Исходные файлы сохранены; восстановите резервную копию",
+                        }
+                    )
         return issues
 
     def change(

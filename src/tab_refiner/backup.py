@@ -29,55 +29,56 @@ def available_space(path, required):
 
 
 def export_backup(store, project_id, destination, expected_revision=None):
-    state = store.get(project_id)
-    if expected_revision is not None and state["revision"] != expected_revision:
-        raise Conflict("Перед резервным копированием обновите ревизию проекта")
-    if any(j["status"] in ("running", "queued") for j in store.jobs(project_id)):
-        raise Conflict("Дождитесь завершения задачи перед созданием резервной копии")
-    folder = store.directory(project_id)
-    files = []
-    for path in folder.rglob("*"):
-        relative = path.relative_to(folder)
-        if any(
-            p in ("exports", "backups", "analysis-cache", "vision-cache", "__pycache__")
-            for p in relative.parts
-        ):
-            continue
-        if (
-            path.is_file()
-            and path.name != "project.sqlite"
-            and path.suffix not in (".tmp", ".sqlite-journal", ".sqlite-wal", ".sqlite-shm")
-        ):
-            if path.is_symlink() or not path.resolve().is_relative_to(folder):
-                raise ValueError("Ссылка за пределы проекта не включается в резервную копию")
-            files.append((relative.as_posix(), path))
-    available_space(destination.parent, sum(p.stat().st_size for _, p in files))
-    temporary = destination.with_suffix(f".{uuid4()}.tmp")
-    snapshot = destination.with_suffix(f".{uuid4()}.sqlite")
-    try:
-        with store.connect(project_id) as source, closing(sqlite3.connect(snapshot)) as target:
-            source.backup(target)
-        files.append(("project.sqlite", snapshot))
-        manifest = {
-            "format": "guitar-tab-refiner-project",
-            "version": 1,
-            "project_id": project_id,
-            "revision": state["revision"],
-            "files": {name: {"sha256": digest(p), "size": p.stat().st_size} for name, p in files},
-        }
-        with zipfile.ZipFile(
-            temporary, "w", zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True
-        ) as archive:
-            for name, path in files:
-                archive.write(path, name)
-            archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
-        if store.get(project_id)["revision"] != state["revision"]:
-            raise Conflict("Проект изменился во время архивации. Повторите резервное копирование")
-        temporary.replace(destination)
-        return destination
-    finally:
-        temporary.unlink(missing_ok=True)
-        snapshot.unlink(missing_ok=True)
+    with store.lock:
+        state = store.get(project_id)
+        if expected_revision is not None and state["revision"] != expected_revision:
+            raise Conflict("Перед резервным копированием обновите ревизию проекта")
+        if any(j["status"] in ("running", "queued") for j in store.jobs(project_id)):
+            raise Conflict("Дождитесь завершения задачи перед созданием резервной копии")
+        folder = store.directory(project_id)
+        files = []
+        for path in folder.rglob("*"):
+            relative = path.relative_to(folder)
+            if any(
+                p in ("exports", "backups", "analysis-cache", "vision-cache", "__pycache__")
+                for p in relative.parts
+            ):
+                continue
+            if (
+                path.is_file()
+                and path.name != "project.sqlite"
+                and path.suffix not in (".tmp", ".sqlite-journal", ".sqlite-wal", ".sqlite-shm")
+            ):
+                if path.is_symlink() or not path.resolve().is_relative_to(folder):
+                    raise ValueError("Ссылка за пределы проекта не включается в резервную копию")
+                files.append((relative.as_posix(), path))
+        available_space(destination.parent, sum(p.stat().st_size for _, p in files))
+        temporary = destination.with_suffix(f".{uuid4()}.tmp")
+        snapshot = destination.with_suffix(f".{uuid4()}.sqlite")
+        try:
+            with store.connect(project_id) as source, closing(sqlite3.connect(snapshot)) as target:
+                source.backup(target)
+            files.append(("project.sqlite", snapshot))
+            manifest = {
+                "format": "guitar-tab-refiner-project",
+                "version": 1,
+                "project_id": project_id,
+                "revision": state["revision"],
+                "files": {name: {"sha256": digest(p), "size": p.stat().st_size} for name, p in files},
+            }
+            with zipfile.ZipFile(
+                temporary, "w", zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True
+            ) as archive:
+                for name, path in files:
+                    archive.write(path, name)
+                archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
+            if store.get(project_id)["revision"] != state["revision"]:
+                raise Conflict("Проект изменился во время архивации. Повторите резервное копирование")
+            temporary.replace(destination)
+            return destination
+        finally:
+            temporary.unlink(missing_ok=True)
+            snapshot.unlink(missing_ok=True)
 
 
 def safe_entries(archive):

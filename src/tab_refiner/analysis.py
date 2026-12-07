@@ -234,7 +234,7 @@ def review_proposal(state, directory, payload):
 class AnalysisJobs:
     def __init__(self, store, executor, cancels):
         self.store, self.executor, self.cancels = store, executor, cancels
-        self.start_lock = threading.Lock()
+        self.start_lock = store.lock
 
     def start(self, project_id, asset_id, config, expected_revision, key, start_us=None, end_us=None):
         with self.start_lock:

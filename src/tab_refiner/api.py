@@ -26,6 +26,7 @@ from .backup import export_backup, restore_backup
 from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
 from .fusion import AnalysisConfig, save_hand_range
 from .gp import ROOT, call_worker, import_gp
+from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
 from .project import Conflict, Projects, public_project, utc_now
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
@@ -172,7 +173,10 @@ def apply_command(state: dict, command: Command) -> dict:
 class MediaJobs:
     def __init__(self, projects: Projects):
         self.projects = projects
-        self.executor = ThreadPoolExecutor(max_workers=max(1, min(2, int(os.environ.get("TAB_REFINER_WORKERS", "1")))), thread_name_prefix="media")
+        self.executor = ThreadPoolExecutor(
+            max_workers=max(1, min(2, int(os.environ.get("TAB_REFINER_WORKERS", "1")))),
+            thread_name_prefix="media",
+        )
         self.cancels: dict[str, threading.Event] = {}
         self.projects.recover_jobs()
 
@@ -273,6 +277,14 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     def storage_issues():
         return projects.issues()
 
+    @app.get("/api/v1/storage/usage")
+    def storage_overview():
+        return storage_usage(projects)
+
+    @app.post("/api/v1/storage/cleanup")
+    def cleanup_storage(body: CleanupRequest):
+        return clean_storage(projects, body)
+
     @app.post("/api/v1/shutdown")
     def shutdown():
         for event in list(jobs.cancels.values()):
@@ -307,6 +319,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.get("/api/v1/projects/{project_id}/backup/{backup_id}")
     def download_backup(project_id: str, backup_id: str):
         from uuid import UUID
+
         canonical = str(UUID(backup_id))
         destination = projects.directory(project_id) / "exports" / f"backup-{canonical}.gtrproject"
         return FileResponse(destination, filename="project.gtrproject")
@@ -355,13 +368,22 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.exception_handler(OSError)
     async def storage_error(request, error):
         logging.getLogger(__name__).exception("Local filesystem operation failed")
-        detail = "Недостаточно места на диске. Освободите место и повторите" if error.errno == errno.ENOSPC else "Ошибка доступа к файлу. Проверьте папку проекта и журнал приложения"
+        detail = (
+            "Недостаточно места на диске. Освободите место и повторите"
+            if error.errno == errno.ENOSPC
+            else "Ошибка доступа к файлу. Проверьте папку проекта и журнал приложения"
+        )
         return JSONResponse({"detail": detail}, 507 if error.errno == errno.ENOSPC else 500)
 
     @app.exception_handler(sqlite3.DatabaseError)
     async def database_error(request, error):
         logging.getLogger(__name__).exception("Local project database could not be read")
-        return JSONResponse({"detail": "База проекта недоступна. Исходные файлы сохранены. Восстановите резервную копию отдельным проектом"}, 503)
+        return JSONResponse(
+            {
+                "detail": "База проекта недоступна. Исходные файлы сохранены. Восстановите резервную копию отдельным проектом"
+            },
+            503,
+        )
 
     @app.get("/api/v1/projects")
     def list_projects():
@@ -524,34 +546,35 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         return await new_project(path.read_bytes(), path.name, path.stem)
 
     def start_asset(project_id: str, source_name: str, copy_source) -> dict:
-        projects.directory(project_id)
-        if any(j["status"] in ("queued", "running") for j in projects.jobs(project_id)):
-            raise Conflict("Дождитесь подготовки предыдущего файла или отмените её")
-        suffix = Path(source_name).suffix.lower()
-        if suffix not in MEDIA_SUFFIXES:
-            raise ValueError("Поддерживаются MP4/MOV/MKV/WebM, WAV/FLAC/MP3/M4A")
-        asset_id = str(uuid4())
-        directory = projects.directory(project_id) / "assets" / asset_id
-        directory.mkdir()
-        destination = directory / ("source" + suffix)
-        copy_source(destination)
-        asset = {
-            "id": asset_id,
-            "name": Path(source_name).name,
-            "source_file": destination.name,
-            "status": "preparing",
-            "offset_us": 0,
-            "scale": 1.0,
-        }
-        projects.change(
-            project_id,
-            None,
-            str(uuid4()),
-            {"kind": "media_import", "id": asset_id},
-            lambda state: {**state, "assets": [*state["assets"], asset]},
-            "Импорт медиа",
-        )
-        return jobs.start(project_id, asset_id, destination)
+        with projects.lock:
+            projects.directory(project_id)
+            if any(j["status"] in ("queued", "running") for j in projects.jobs(project_id)):
+                raise Conflict("Дождитесь подготовки предыдущего файла или отмените её")
+            suffix = Path(source_name).suffix.lower()
+            if suffix not in MEDIA_SUFFIXES:
+                raise ValueError("Поддерживаются MP4/MOV/MKV/WebM, WAV/FLAC/MP3/M4A")
+            asset_id = str(uuid4())
+            directory = projects.directory(project_id) / "assets" / asset_id
+            directory.mkdir()
+            destination = directory / ("source" + suffix)
+            copy_source(destination)
+            asset = {
+                "id": asset_id,
+                "name": Path(source_name).name,
+                "source_file": destination.name,
+                "status": "preparing",
+                "offset_us": 0,
+                "scale": 1.0,
+            }
+            projects.change(
+                project_id,
+                None,
+                str(uuid4()),
+                {"kind": "media_import", "id": asset_id},
+                lambda state: {**state, "assets": [*state["assets"], asset]},
+                "Импорт медиа",
+            )
+            return jobs.start(project_id, asset_id, destination)
 
     @app.post("/api/v1/projects/{project_id}/media/local")
     async def add_local_media(project_id: str, body: LocalMedia):
