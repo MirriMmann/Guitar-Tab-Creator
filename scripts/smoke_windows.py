@@ -45,6 +45,7 @@ def main():
     bundle = installed / (installed / "current.txt").read_text().strip()
     if not bundle.resolve().is_relative_to(installed):
         raise ValueError("Неверная папка установленной версии")
+    (ROOT / ".local").mkdir(exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix="stage6-package-", dir=ROOT / ".local"))
     env = {
         **os.environ,
