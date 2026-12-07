@@ -1,0 +1,32 @@
+{
+  "release_id": "0.6.0-preview.1-20261207194657",
+  "directory": "artifacts\\stage6\\0.6.0-preview.1-20261207194657",
+  "installer": "artifacts\\stage6\\0.6.0-preview.1-20261207194657-Setup.exe",
+  "installer_sha256": "d9925fb59f93b9e021a8b67a4caadc0049440b892616fd56f8dbcfc0c41ce9a7",
+  "installer_bytes": 261345437,
+  "unpacked_bytes": 737490709,
+  "files": 4678,
+  "manifest_sha256": "9e6be1f88624285e8f16aee12091b9313212b0c38e0e8a528bc834366a8c07fa",
+  "source_commit": "c6c69f3a9db51d65e7b6bbab8a401f83773e4f2e",
+  "source_dirty": false,
+  "scope": "Local preview; installer retained in the workspace, not published. Hashes identify the exact checked installer.",
+  "local_checks": {
+    "python_tests": 113,
+    "node_tests": 13,
+    "browser_e2e_cleanup_and_recovery": 2,
+    "ruff": "passed",
+    "typescript_vite": "passed",
+    "bundled_guide_links": "passed",
+    "installed_runtime_smoke": "passed",
+    "cache_cleanup_preserves_project": "passed",
+    "selected_project_deletion_preserves_other_projects": "passed",
+    "uninstall_preserves_data": "passed"
+  },
+  "workspace_deployment": {
+    "port": 8765,
+    "projects_checked_at_deployment": 28,
+    "original_gp_and_saved_state_hashes": "unchanged",
+    "user_projects_deleted_by_agent": 0
+  },
+  "external_acceptance": "Existing stage-6 external checks and binary distribution audit remain open; see docs/stage-6-report.md."
+}
