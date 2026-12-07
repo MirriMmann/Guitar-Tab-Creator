@@ -1,0 +1,23 @@
+{
+  "release_id": "0.6.0-preview.1-20261207190737",
+  "directory": "artifacts\\stage6\\0.6.0-preview.1-20261207190737",
+  "installer": "artifacts\\stage6\\0.6.0-preview.1-20261207190737-Setup.exe",
+  "installer_sha256": "f262de5878ed97fbc129fc1721318c1a86d770baeb4faac48f8549178015fa7c",
+  "installer_bytes": 261332857,
+  "unpacked_bytes": 737452129,
+  "files": 4675,
+  "manifest_sha256": "1143b64a1f6b350083b9eaf64ba39652fb5a6bd44b908213d3569d5fc58a89a0",
+  "source_commit": "7ce3cb434bbc7b325d2232cb75affdf422cab518",
+  "source_dirty": false,
+  "scope": "Local preview; installer retained only in the workspace, not published. All hashes identify this exact file.",
+  "local_checks": {
+    "python_tests": 105,
+    "node_tests": 13,
+    "browser_e2e": 8,
+    "ruff": "passed",
+    "typescript_vite": "passed",
+    "recorded_gp7_semantics": "passed",
+    "installed_runtime_smoke": "passed",
+    "uninstall_preserves_data": "passed"
+  }
+}

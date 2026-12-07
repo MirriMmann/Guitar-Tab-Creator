@@ -1,5 +1,5 @@
 {
-  "release_id": "0.6.0-preview.1-20261207150241",
+  "release_id": "0.6.0-preview.1-20261207190737",
   "runtime_path": "installed runtime, not workspace .venv",
   "path_contains_dev_tools": false,
   "proxy": "unreachable; loopback explicitly bypassed",
@@ -10,5 +10,6 @@
   "export_gp_midi_json": "passed",
   "backup_restore": "passed",
   "hard_crash_recovery": "passed",
-  "network_scope": "no installer download at runtime; browser outbound blocking tested separately; OS NIC not disabled"
+  "network_scope": "no installer download at runtime; browser outbound blocking tested separately; OS NIC not disabled",
+  "uninstall_preserves_data": "passed"
 }

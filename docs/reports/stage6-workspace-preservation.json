@@ -1,0 +1,10 @@
+{
+  "projects_checked": 28,
+  "original_gp_unchanged": 28,
+  "project_content_unchanged_except_schema_recovery_metadata": 28,
+  "schema_version": 2,
+  "application_version": "0.6.0-preview.1",
+  "working_port": 8765,
+  "unavailable_projects": 0,
+  "scope": "Compared local pre-start hashes after automatic migration; private IDs, paths, names and hashes are not included."
+}
