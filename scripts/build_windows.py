@@ -197,6 +197,8 @@ def main():
     )
     shutil.copyfile(ROOT / "packaging/THIRD_PARTY_NOTICES.md", bundle / "THIRD_PARTY_NOTICES.md")
     shutil.copyfile(ROOT / "docs/user-guide.md", bundle / "README.md")
+    for guide in ("user-guide.md", "quick-start.md"):
+        shutil.copyfile(ROOT / "docs" / guide, bundle / guide)
     binaries = {name: run([media / name, "-version"]) for name in ("ffmpeg.exe", "ffprobe.exe")}
     (licenses / "media-builds.txt").write_text(
         json.dumps(binaries, ensure_ascii=False, indent=2), encoding="utf8"
