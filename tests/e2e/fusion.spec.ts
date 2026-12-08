@@ -21,7 +21,11 @@ test('paired manual hand fusion, alternative paths, stale protection and explici
   await page.getByRole('button',{name:'Гриф',exact:true}).click();
   await page.getByRole('button',{name:'Разметить текущий кадр',exact:true}).click();
   const svg=page.getByLabel('Разметка ладов на кадре'),box=(await svg.boundingBox())!;
-  for(const [f,y] of [[0,0],[0,1],[12,0],[12,1]]){const x=1-2**(-f/12),d=matrix[2][0]*x+matrix[2][1]*y+matrix[2][2];await svg.click({position:{x:(matrix[0][0]*x+matrix[0][1]*y+matrix[0][2])/d*box.width,y:(matrix[1][0]*x+matrix[1][1]*y+matrix[1][2])/d*box.height}});}
+  for(const f of [0,12]){
+    await page.getByLabel('Номер размечаемого лада',{exact:true}).fill(String(f));
+    for(const y of [0,1]){const x=1-2**(-f/12),d=matrix[2][0]*x+matrix[2][1]*y+matrix[2][2];await svg.click({position:{x:(matrix[0][0]*x+matrix[0][1]*y+matrix[0][2])/d*box.width,y:(matrix[1][0]*x+matrix[1][1]*y+matrix[1][2])/d*box.height}});}
+  }
+  await expect(page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true})).toBeEnabled();
   await page.getByRole('button',{name:'Проверить сетку',exact:true}).click();
   await page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true}).click();
   await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();

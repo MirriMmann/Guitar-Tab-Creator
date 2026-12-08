@@ -67,7 +67,7 @@ def run(store, state, asset, cancel=None, start=0, end=3500000):
     )
 
 
-def test_tracking_cache_loss_recovery_time_and_non_mutating_result(video_project):
+def test_tracking_cache_loss_recovery_time_and_non_mutating_result(video_project, monkeypatch):
     store, state, asset, _truth = video_project
     result = run(store, state, asset)
     assert store.get(state["id"])["revision"] == state["revision"]
@@ -84,6 +84,11 @@ def test_tracking_cache_loss_recovery_time_and_non_mutating_result(video_project
     transformed = run(store, state, asset, end=1850000)
     assert all(f["time_us"] == round(f["source_pts_us"] * 0.5 + 100000) for f in transformed["frames"])
     assert not transformed["cache_hit"]
+    directory = store.directory(state["id"])
+    assert not load_tracking(directory, transformed["id"], state)["stale"]
+    monkeypatch.setattr("tab_refiner.vision.ALGORITHM", "future-geometry-validation")
+    assert load_tracking(directory, transformed["id"], state)["stale"]
+    assert not run(store, state, asset, end=1850000)["cache_hit"]
 
 
 def test_calibration_history_invalid_pts_and_stale_export(video_project):
@@ -221,7 +226,9 @@ def test_cancel_running_tracking_and_recover_interrupted_job(video_project, monk
         module.check_cancel(cancel)
 
     monkeypatch.setattr(module, "run_tracking", wait_for_cancel)
-    monkeypatch.setattr("tab_refiner.worker.execute", lambda fn, args, cancel, progress: fn(*args, cancel, progress))
+    monkeypatch.setattr(
+        "tab_refiner.worker.execute", lambda fn, args, cancel, progress: fn(*args, cancel, progress)
+    )
     app = create_app(store.root)
     with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         client.headers.update(

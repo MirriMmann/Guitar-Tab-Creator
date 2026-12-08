@@ -22,4 +22,9 @@
 .calibrationFooter{display:flex;align-items:end;justify-content:space-between;gap:25px;margin-top:16px}.calibrationFooter>div:first-child{flex:1}.calibrationFooter input{width:100%;max-width:420px}
 .calibrationFooter small{display:block;margin:8px 0;font-size:10px;color:#8fa7b4;line-height:1.6}.calibrationChips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}.calibrationChips button{font-size:10px;padding:6px 9px}
 .calibrationFooter .inline{flex-wrap:wrap;justify-content:end}.calibrationDialog .analysisWarning p{margin:8px 0}
+.calibrationHelp{font-size:12px;line-height:1.6;color:#b7cbd6}
+.calibrationLines{display:grid;gap:8px;margin-bottom:16px}
+.calibrationLineRow{display:grid;grid-template-columns:55px minmax(140px,180px) minmax(180px,1fr) 32px;align-items:center;gap:10px;padding:8px;background:#192c38;border-radius:5px;font-size:11px}
+.calibrationLineRow select{min-width:0;width:100%;font-size:11px}.calibrationLineRow button{padding:6px}.lineMismatch{color:#ffca91;font-weight:600}
+@media(max-width:800px){.calibrationLineRow{grid-template-columns:55px minmax(120px,1fr) 32px}.calibrationLineRow span{grid-column:1 / 3;grid-row:2}.calibrationLineRow button{grid-column:3;grid-row:1 / 3}}
 @media(max-width:800px){.calibrationDialog{padding:12px}.calibrationFooter{flex-direction:column;align-items:stretch}.calibrationFooter .inline{justify-content:stretch}.calibrationToolbar{gap:8px}.calibrationImage{max-height:none}.gridState{font-size:9px;max-width:80%}}

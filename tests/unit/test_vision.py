@@ -1,3 +1,4 @@
+import json
 from threading import Event
 
 import cv2
@@ -97,6 +98,64 @@ def test_third_fret_recovers_taper_without_using_independent_check():
     fitted = fit_geometry(Calibration.model_validate(payload), 720, 400, 24)
     assert fitted["valid"] and max(fitted["check_errors_px"]) < 0.01
     assert fitted["plane_taper"] == pytest.approx(taper, abs=0.001)
+
+
+@pytest.mark.parametrize("strings,mirrored", [(6, False), (4, True)])
+def test_sequential_frets_refine_one_continuous_perspective_grid(strings, mirrored):
+    matrix = np.array([[0.95, 0.02, 0.05], [0.08, -0.15, 0.6], [0.35, 0.02, 1.0]])
+    if mirrored:
+        matrix = np.array([[-1, 0, 1], [0, 1, 0], [0, 0, 1]]) @ matrix
+    taper = 1.2
+    payload = calibration(matrix, strings=strings)
+    payload["mirrored"] = mirrored
+
+    def line(fret, role="fit"):
+        ends = project_points(matrix, [plane_point(fret, p, taper) for p in (0, 1)])
+        return {
+            "fret": fret,
+            "role": role,
+            "first": dict(zip(("x", "y"), ends[0])),
+            "last": dict(zip(("x", "y"), ends[1])),
+        }
+
+    payload["frets"] = [line(0), line(12), line(6, "check")]
+    initial = fit_geometry(Calibration.model_validate(payload), 1920, 1080, 24)
+    assert max(initial["check_errors_px"]) > 1
+    # The user's physical sixth fret is unchanged; it now constrains the model.
+    payload["frets"] = [line(fret) for fret in (0, 6, 12, 21)] + [line(9, "check")]
+    fitted = fit_geometry(Calibration.model_validate(payload), 1920, 1080, 24)
+    assert fitted["valid"]
+    assert max(fitted["check_errors_px"]) < 0.01
+    assert [f["fret"] for f in fitted["grid"]["frets"]] == list(range(22))
+    for fret in fitted["grid"]["frets"]:
+        expected = project_points(matrix, [plane_point(fret["fret"], p, taper) for p in (0, 1)])
+        assert np.max(np.abs(np.array(fret["points"]) - expected) * [1920, 1080]) < 0.01
+    payload["frets"].reverse()
+    reordered = fit_geometry(Calibration.model_validate(payload), 1920, 1080, 24)
+    assert np.allclose(reordered["matrix"], fitted["matrix"])
+    # Independent checks must never pull the fitted grid towards their points.
+    payload["frets"][0]["last"]["y"] += 0.03
+    rejected = fit_geometry(Calibration.model_validate(payload), 1920, 1080, 24)
+    assert not rejected["valid"]
+    assert np.allclose(rejected["matrix"], fitted["matrix"])
+
+
+def test_many_good_frets_cannot_hide_one_conflicting_endpoint():
+    matrix = np.array([[0.95, 0.02, 0.05], [0.08, -0.15, 0.6], [0.35, 0.02, 1.0]])
+    payload = calibration(matrix)
+    payload["frets"] = []
+    for fret in range(20):
+        a, b = project_points(matrix, [plane_point(fret, p, 0.8) for p in (0, 1)])
+        payload["frets"].append(
+            {"fret": fret, "first": dict(zip(("x", "y"), a)), "last": dict(zip(("x", "y"), b))}
+        )
+    payload["frets"][9]["first"]["x"] += 0.025
+    fitted = fit_geometry(Calibration.model_validate(payload), 1920, 1080, 24)
+    assert fitted["fit_rms_px"] < 7.68
+    assert not fitted["valid"]
+    error = next(line for line in fitted["line_errors"] if line["fret"] == 9)
+    assert error["errors_px"][0] > fitted["endpoint_limit_px"]
+    assert json.loads(json.dumps(fitted))["valid"] is False
 
 
 def test_tracking_accuracy_loss_is_latched_and_keyframe_recovers():

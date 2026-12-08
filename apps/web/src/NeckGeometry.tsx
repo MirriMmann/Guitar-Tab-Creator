@@ -8,7 +8,7 @@ type Point={x:number;y:number};
 type FretLine={fret:number;first:Point;last:Point;role:'fit'|'check'};
 export type Calibration={id:string;asset_id:string;track:number;source_pts_us:number;string_count:number;mirrored:boolean;handedness:'right'|'left';frets:FretLine[];string_positions:number[];exclusions:{left:number;top:number;right:number;bottom:number}[]};
 type Grid={frets:{fret:number;points:number[][]}[];strings:{string:number;points:number[][]}[]};
-type Geometry={matrix:number[][];grid:Grid;fit_rms_px:number;check_errors_px:number[];warnings:string[];valid:boolean;control_checked:boolean};
+type Geometry={matrix:number[][];grid:Grid;fit_rms_px:number;check_errors_px:number[];line_errors?:{fret:number;role:'fit'|'check';errors_px:number[]}[];endpoint_limit_px?:number;warnings:string[];valid:boolean;control_checked:boolean};
 export type TrackingFrame={time_us:number;source_pts_us:number;valid_until_us:number;valid:boolean;status:string;reason:string;matrix:number[][]|null;calibration_id?:string;visual_weight:number;plane_taper?:number};
 export type Tracking={id:string;asset_id:string;stale:boolean;frames:TrackingFrame[];calibrations:Calibration[];summary:{frames:number;valid_frames:number;lost_frames:number;coverage:number};cache_hit:boolean;warnings:string[]};
 type History={id:string;asset_id:string;created_at:string};
@@ -53,7 +53,7 @@ export function NeckPanel({project,asset,time,busy,job,tracking,onJob,onCommand,
   useEffect(()=>()=>{if(editing)URL.revokeObjectURL(editing.image);},[editing]);
   const start=async()=>{if(!asset)return;setLoading(true);try{onJob(await api<Job>(`/projects/${project.id}/vision/track`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID()})));}catch(e){onError(String(e));}finally{setLoading(false);}};
   const r=tracking.result,frame=frameAt(r,time);
-  return <section className="neckPanel settingsPanel"><span className="eyebrow accent">ГЕОМЕТРИЯ ПО ВИДЕО</span><h3>Гриф и опорные кадры</h3><p>Отметьте концы двух известных ладов: сначала у тонкой струны, затем у толстой. Проверьте сетку дополнительной линией. После потери движения нужен новый опорный кадр.</p>
+  return <section className="neckPanel settingsPanel"><span className="eyebrow accent">ГЕОМЕТРИЯ ПО ВИДЕО</span><h3>Гриф и опорные кадры</h3><p>Последовательно отметьте видимые лады, например 0 → 6 → 12 → 21: у каждого сначала конец на тонкой струне, затем на толстой. Все опоры уточняют единую сетку. После потери движения нужен новый опорный кадр.</p>
     <button className="primary full" disabled={!asset||busy||loading||active} onClick={()=>void open()}>Разметить текущий кадр</button>
     {!asset&&<p>Добавьте видео и дождитесь его подготовки.</p>}
     <label className="check"><input type="checkbox" checked={showGrid} onChange={e=>onShowGrid(e.target.checked)}/>Показывать сетку на видео</label>
@@ -69,31 +69,61 @@ export function NeckPanel({project,asset,time,busy,job,tracking,onJob,onCommand,
 
 function CalibrationEditor({initial,image,asset,project,busy,onError,onClose,onSave}:{initial:Calibration;image:string;asset:Asset;project:Project;busy:boolean;onError:(s:string)=>void;onClose:()=>void;onSave:(c:Calibration)=>Promise<void>}){
   const dialog=useRef<HTMLDialogElement>(null),svg=useRef<SVGSVGElement>(null);
-  const [c,setC]=useState(initial),[first,setFirst]=useState('0'),[last,setLast]=useState('12'),[number,setNumber]=useState('6'),[stringText,setStringText]=useState(initial.string_positions.join(' '));
-  const [mode,setMode]=useState<'base'|'fit'|'check'|'mask'>(initial.frets.length?'check':'base'),[pending,setPending]=useState<Point[]>([]),[geometry,setGeometry]=useState<Geometry|null>(null),[checking,setChecking]=useState(false),[localError,setLocalError]=useState(''),[drag,setDrag]=useState<{line:number;end:'first'|'last'}|null>(null);
+  const suggest=(frets:FretLine[])=>[0,6,12,21,project.fret_count,...Array.from({length:project.fret_count+1},(_,i)=>i)].find(f=>f<=project.fret_count&&!frets.some(v=>v.fret===f))??0;
+  const [c,setC]=useState(initial),[number,setNumber]=useState(String(suggest(initial.frets))),[stringText,setStringText]=useState(initial.string_positions.join(' '));
+  const [mode,setMode]=useState<'fit'|'check'|'mask'>('fit'),[pending,setPending]=useState<Point[]>([]),[geometry,setGeometry]=useState<Geometry|null>(null),[checking,setChecking]=useState(false),[localError,setLocalError]=useState(''),[drag,setDrag]=useState<{line:number;end:'first'|'last'}|null>(null),[previewNonce,setPreviewNonce]=useState(0);
+  const generation=useRef(0);
   useEffect(()=>{dialog.current?.showModal();},[]);
-  const clearPreview=()=>setGeometry(null);
-  const edit=(next:Calibration)=>{setC(next);clearPreview();};
+  const clearPreview=()=>{generation.current++;setGeometry(null);};
+  const edit=(next:Calibration)=>{setC(next);clearPreview();setLocalError('');};
+  useEffect(()=>{
+    const current=++generation.current,controller=new AbortController();
+    setGeometry(null);setChecking(false);
+    if(c.frets.filter(f=>f.role==='fit').length<2||drag)return;
+    setChecking(true);
+    const timer=window.setTimeout(()=>{
+      const next={...c,string_positions:stringText.trim().split(/\s+/).map(Number)};
+      void api<Geometry>(`/projects/${project.id}/vision/preview`,{...jsonPost(next),signal:controller.signal})
+        .then(g=>{if(generation.current===current){setGeometry(g);setLocalError('');}})
+        .catch(e=>{if(!controller.signal.aborted&&generation.current===current)setLocalError(String(e));})
+        .finally(()=>{if(generation.current===current)setChecking(false);});
+    },250);
+    return()=>{window.clearTimeout(timer);controller.abort();generation.current++;};
+  },[c,stringText,drag,previewNonce,project.id]);
   const point=(e:PointerEvent<SVGSVGElement>)=>{const p=svg.current!.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const v=p.matrixTransform(svg.current!.getScreenCTM()!.inverse());return {x:Math.max(0,Math.min(1,v.x/asset.width)),y:Math.max(0,Math.min(1,v.y/asset.height))};};
   const click=(e:PointerEvent<SVGSVGElement>)=>{if(e.button!==0)return;const p=point(e);const hit=c.frets.flatMap((f,line)=>(['first','last'] as const).map(end=>({line,end,point:f[end]}))).find(v=>Math.hypot((v.point.x-p.x)*asset.width,(v.point.y-p.y)*asset.height)<asset.width*.012);
     if(hit){setDrag({line:hit.line,end:hit.end});e.currentTarget.setPointerCapture(e.pointerId);return;}
     const values=[...pending,p];if(mode==='mask'){if(values.length===2){edit({...c,exclusions:[...c.exclusions,{left:Math.min(values[0].x,p.x),top:Math.min(values[0].y,p.y),right:Math.max(values[0].x,p.x),bottom:Math.max(values[0].y,p.y)}]});setPending([]);}else setPending(values);return;}
-    if(mode==='base'&&c.frets.length===0){if(values.length===4){edit({...c,frets:[{fret:Number(first),first:values[0],last:values[1],role:'fit'},{fret:Number(last),first:values[2],last:values[3],role:'fit'}]});setPending([]);setMode('check');}else setPending(values);return;}
-    if(values.length===2){edit({...c,frets:[...c.frets,{fret:Number(number),first:values[0],last:values[1],role:mode==='check'?'check':'fit'}]});setPending([]);}else setPending(values);
+    const fret=Number(number);
+    if(number.trim()===''||!Number.isInteger(fret)||fret<0||fret>project.fret_count){setLocalError(`Укажите целый номер лада от 0 до ${project.fret_count}`);return;}
+    if(c.frets.some(f=>f.fret===fret)){setLocalError(`Лад ${fret} уже отмечен. Перетащите его точки или выберите другой номер`);return;}
+    if(c.frets.length>=20){setLocalError('Можно отметить не более 20 ладовых линий');return;}
+    if(values.length===2){const frets=[...c.frets,{fret,first:values[0],last:values[1],role:mode}];edit({...c,frets});setPending([]);setNumber(String(suggest(frets)));}else{setLocalError('');setPending(values);}
   };
-  const preview=async()=>{setLocalError('');setChecking(true);try{const next={...c,string_positions:stringText.trim().split(/\s+/).map(Number)};const g=await api<Geometry>(`/projects/${project.id}/vision/preview`,jsonPost(next));setC(next);setGeometry(g);}catch(e){setLocalError(String(e));onError(String(e));}finally{setChecking(false);}};
-  const prompts=mode==='base'&&!c.frets.length?[`Лад ${first}: конец у тонкой струны`,`Лад ${first}: конец у толстой струны`,`Лад ${last}: конец у тонкой струны`,`Лад ${last}: конец у толстой струны`]:mode==='mask'?['Первый угол исключаемой области','Противоположный угол области']:[`Лад ${number}: конец у тонкой струны`,`Лад ${number}: конец у толстой струны`];
+  const prompts=mode==='mask'?['Первый угол исключаемой области','Противоположный угол области']:[`Лад ${number}: конец у тонкой струны`,`Лад ${number}: конец у толстой струны`];
   return <dialog ref={dialog} className="calibrationDialog" onCancel={e=>{e.preventDefault();onClose();}}><div className="calibrationHeading"><div><span className="eyebrow">ИСХОДНЫЙ КАДР · PTS {seconds(c.source_pts_us)} с</span><h2>Разметка грифа</h2></div><button className="secondary" onClick={onClose} aria-label="Закрыть разметку">✕</button></div>
-    <div className="calibrationToolbar">{!c.frets.length?<><label>Первый лад<input aria-label="Первый опорный лад" type="number" min={0} max={project.fret_count} value={first} onChange={e=>{setFirst(e.target.value);setPending([]);}}/></label><label>Второй лад<input aria-label="Второй опорный лад" type="number" min={0} max={project.fret_count} value={last} onChange={e=>{setLast(e.target.value);setPending([]);}}/></label></>:<><label>Добавить<select aria-label="Тип разметки" value={mode} onChange={e=>{setMode(e.target.value as typeof mode);setPending([]);}}><option value="check">Контрольную линию</option><option value="fit">Опорную линию</option><option value="mask">Исключаемую область</option></select></label>{mode!=='mask'&&<label>Номер лада<input aria-label="Дополнительный лад" type="number" min={0} max={project.fret_count} value={number} onChange={e=>{setNumber(e.target.value);setPending([]);}}/></label>}</>}
-      <label className="check"><input type="checkbox" checked={c.mirrored} onChange={e=>edit({...c,mirrored:e.target.checked})}/>Видео зеркальное</label><label>Инструмент<select aria-label="Ориентация инструмента" value={c.handedness} onChange={e=>edit({...c,handedness:e.target.value as Calibration['handedness']})}><option value="right">Праворукий</option><option value="left">Леворукий</option></select></label><button className="secondary" onClick={()=>{edit({...c,frets:[],exclusions:[]});setPending([]);setMode('base');}}>Начать разметку заново</button></div>
+    <p className="calibrationHelp">Добавляйте видимые лады по очереди, например 0 → 6 → 12 → 21. Каждая опора уточняет общую сетку между крайними отмеченными ладами. Контрольная линия — необязательная независимая проверка.</p>
+    <div className="calibrationToolbar"><label>Добавить<select aria-label="Тип разметки" value={mode} onChange={e=>{setMode(e.target.value as typeof mode);setPending([]);}}><option value="fit">Лад для построения сетки</option><option value="check">Независимый контроль</option><option value="mask">Исключаемую область</option></select></label>{mode!=='mask'&&<label>Номер лада<input aria-label="Номер размечаемого лада" type="number" min={0} max={project.fret_count} value={number} onChange={e=>{setNumber(e.target.value);setPending([]);}}/></label>}
+      <label className="check"><input type="checkbox" checked={c.mirrored} onChange={e=>edit({...c,mirrored:e.target.checked})}/>Видео зеркальное</label><label>Инструмент<select aria-label="Ориентация инструмента" value={c.handedness} onChange={e=>edit({...c,handedness:e.target.value as Calibration['handedness']})}><option value="right">Праворукий</option><option value="left">Леворукий</option></select></label><button className="secondary" onClick={()=>{edit({...c,frets:[],exclusions:[]});setPending([]);setNumber('0');setMode('fit');}}>Начать разметку заново</button></div>
+    <p className="calibrationHelp" role="status">{c.frets.filter(f=>f.role==='fit').length<2?'Для предварительной сетки отметьте минимум два разных лада.':`Сетка строится по ${c.frets.filter(f=>f.role==='fit').length} ладам и автоматически уточняется после изменения точек.`}</p>
     <p className="calibrationPrompt" role="status">{prompts[pending.length]||prompts[0]} · точки можно перетаскивать. Тонкая струна всегда №1; зеркальность не переставляет отмеченные концы.</p>
+    {pending.length>0&&<button className="secondary" onClick={()=>setPending([])}>Отменить незавершённую линию</button>}
     <div className="calibrationImage" style={{aspectRatio:`${asset.width}/${asset.height}`}}><img alt="Кадр для разметки грифа" src={image}/><svg ref={svg} viewBox={`0 0 ${asset.width} ${asset.height}`} aria-label="Разметка ладов на кадре" onPointerDown={click} onPointerMove={e=>{if(!drag)return;const p=point(e);edit({...c,frets:c.frets.map((f,i)=>i===drag.line?{...f,[drag.end]:p}:f)});}} onPointerUp={()=>setDrag(null)} onPointerCancel={()=>setDrag(null)}>
       {geometry&&<g className="previewGrid"><GridLines grid={geometry.grid} width={asset.width} height={asset.height}/></g>}
       {c.exclusions.map((r,i)=><rect className="exclusionRect" key={i} x={r.left*asset.width} y={r.top*asset.height} width={(r.right-r.left)*asset.width} height={(r.bottom-r.top)*asset.height}/>)}
       {c.frets.map(f=><g className={f.role==='check'?'checkLine':'fitLine'} key={f.fret}><line x1={f.first.x*asset.width} y1={f.first.y*asset.height} x2={f.last.x*asset.width} y2={f.last.y*asset.height}/>{[f.first,f.last].map((p,i)=><circle key={i} cx={p.x*asset.width} cy={p.y*asset.height} r={asset.width*.006}/>)}<text x={f.first.x*asset.width+10} y={f.first.y*asset.height-10}>{f.fret}{f.role==='check'?' · контроль':''}</text></g>)}
       {pending.map((p,i)=><circle className="pendingPoint" key={i} cx={p.x*asset.width} cy={p.y*asset.height} r={asset.width*.006}/>)}
     </svg></div>
-    <div className="calibrationFooter"><div>{localError&&<p className="analysisWarning" role="alert">{localError}</p>}<div className="calibrationChips">{c.frets.map(f=><button className="secondary" key={f.fret} onClick={()=>edit({...c,frets:c.frets.filter(v=>v!==f)})}>{f.fret} · {f.role==='check'?'контроль':'опора'} ×</button>)}{c.exclusions.length>0&&<button className="secondary" onClick={()=>edit({...c,exclusions:[]})}>Убрать области исключения</button>}</div><label>Позиции {c.string_count} струн, от 0 до 1<input aria-label="Позиции струн" value={stringText} onChange={e=>{setStringText(e.target.value);clearPreview();}}/></label><small>Равномерные позиции — начальная модель. Уточните промежуточные струны при заметном отклонении.</small>
-      {geometry&&<div className={geometry.valid?'trackingGood':'analysisWarning'} role="status">Ошибка опор: {geometry.fit_rms_px.toFixed(2)} px{geometry.check_errors_px.length?` · контроль: ${geometry.check_errors_px.map(v=>v.toFixed(2)).join(', ')} px`:''}{geometry.warnings.map(w=><p key={w}>{w}</p>)}</div>}</div><div className="inline"><button className="secondary" disabled={c.frets.filter(f=>f.role==='fit').length<2||checking} onClick={()=>void preview()}>Проверить сетку</button><button className="primary" disabled={!geometry?.valid||busy||checking||pending.length>0} onClick={()=>{setLocalError('');void onSave(c).catch(e=>setLocalError(String(e)));}}>Сохранить ключевой кадр</button></div></div>
+    <div className="calibrationFooter"><div>{localError&&<p className="analysisWarning" role="alert">{localError}</p>}
+      <div className="calibrationLines" aria-label="Отмеченные лады">{[...c.frets].sort((a,b)=>a.fret-b.fret).map(f=>{const errors=geometry?.line_errors?.find(v=>v.fret===f.fret);return <div className="calibrationLineRow" key={f.fret} data-fret={f.fret}>
+        <strong>Лад {f.fret}</strong><select aria-label={`Назначение лада ${f.fret}`} value={f.role} onChange={e=>{edit({...c,frets:c.frets.map(v=>v.fret===f.fret?{...v,role:e.target.value as FretLine['role']}:v)});setPending([]);}}><option value="fit">Опора сетки</option><option value="check">Независимый контроль</option></select>
+        <span className={errors&&Math.max(...errors.errors_px)>(geometry?.endpoint_limit_px??Infinity)?'lineMismatch':''}>{errors?`Тонкая: ${errors.errors_px[0].toFixed(2)} · толстая: ${errors.errors_px[1].toFixed(2)} px`:'Отклонение ещё не рассчитано'}</span>
+        <button className="secondary" aria-label={`Удалить лад ${f.fret}`} onClick={()=>{edit({...c,frets:c.frets.filter(v=>v!==f)});setPending([]);}}>×</button>
+      </div>;})}</div>
+      {c.exclusions.length>0&&<button className="secondary" onClick={()=>edit({...c,exclusions:[]})}>Убрать области исключения</button>}
+      <label>Позиции {c.string_count} струн, от 0 до 1<input aria-label="Позиции струн" value={stringText} onChange={e=>{setStringText(e.target.value);clearPreview();}}/></label><small>Равномерные позиции — начальная модель. Уточните промежуточные струны при заметном отклонении.</small>
+      {checking&&<p role="status">Уточняем общую сетку…</p>}
+      {geometry&&<div className={geometry.valid?'trackingGood':'analysisWarning'} role="status"><strong>{geometry.valid?'Сетка согласована с разметкой':'Сетка расходится с разметкой'}</strong><p>Среднее отклонение опор: {geometry.fit_rms_px.toFixed(2)} px{geometry.endpoint_limit_px!==undefined&&` · предел для конца линии: ${geometry.endpoint_limit_px.toFixed(2)} px`}</p>{!geometry.line_errors&&<p>Для отклонений каждого конца перезапустите сервер после обновления приложения.</p>}{geometry.warnings.map(w=><p key={w}>{w}</p>)}<p>Сетка ограничена крайними опорными ладами. Чтобы продолжить её, добавьте следующий видимый лад.</p></div>}
+    </div><div className="inline"><button className="secondary" disabled={c.frets.filter(f=>f.role==='fit').length<2||checking||!!drag} onClick={()=>{clearPreview();setPreviewNonce(v=>v+1);}}>Проверить сетку</button><button className="primary" disabled={!geometry?.valid||busy||checking||pending.length>0||!!drag} onClick={()=>{setLocalError('');void onSave({...c,string_positions:stringText.trim().split(/\s+/).map(Number)}).catch(e=>setLocalError(String(e)));}}>Сохранить ключевой кадр</button></div></div>
   </dialog>;
 }

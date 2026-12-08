@@ -17,8 +17,21 @@ async function mark(page:Page,index:number){
   const svg=page.getByLabel('Разметка ладов на кадре'),box=(await svg.boundingBox())!;
   const h=truth.truth[index].matrix;
   const project=(f:number,y:number)=>{const x=1-2**(-f/12),d=h[2][0]*x+h[2][1]*y+h[2][2];return [(h[0][0]*x+h[0][1]*y+h[0][2])/d,(h[1][0]*x+h[1][1]*y+h[1][2])/d];};
-  for(const [f,y] of [[0,0],[0,1],[12,0],[12,1]]){const p=project(f,y);await svg.click({position:{x:p[0]*box.width,y:p[1]*box.height}});}
-  for(const y of [0,1]){const p=project(6,y);await svg.click({position:{x:p[0]*box.width,y:p[1]*box.height}});}
+  for(const f of [0,6,12]){
+    await expect(page.getByLabel('Номер размечаемого лада',{exact:true})).toHaveValue(String(f));
+    for(const y of [0,1]){const p=project(f,y);await svg.click({position:{x:p[0]*box.width,y:p[1]*box.height}});}
+    if(f===6){await expect(page.locator('.previewGrid text')).toHaveCount(7);await expect(page.getByLabel('Тип разметки')).toHaveValue('fit');}
+  }
+  await expect(page.locator('.previewGrid text')).toHaveCount(13);
+  // A held-out line checks the whole grid and can be explicitly promoted to a fit.
+  await page.getByLabel('Тип разметки').selectOption('check');
+  await page.getByLabel('Номер размечаемого лада',{exact:true}).fill('9');
+  for(const y of [0,1]){const p=project(9,y);await svg.click({position:{x:p[0]*box.width,y:p[1]*box.height}});}
+  await expect(page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true})).toBeEnabled();
+  await page.getByLabel('Назначение лада 9',{exact:true}).selectOption('fit');
+  await expect(page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true})).toBeEnabled();
+  await page.getByLabel('Назначение лада 9',{exact:true}).selectOption('check');
+  await expect(page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true})).toBeEnabled();
   await page.getByRole('button',{name:'Проверить сетку',exact:true}).click();
   await expect(page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true})).toBeEnabled();
   await page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true}).click();
@@ -50,6 +63,11 @@ test('fretboard calibration, loss, keyframe recovery, history and stale overlay'
   await expect(page.getByLabel('Сетка грифа',{exact:true})).toBeVisible();
   await page.reload();await page.getByRole('button',{name:'Гриф',exact:true}).click();
   await expect(page.locator('.keyframeList article')).toHaveCount(2);
+  await page.locator('.keyframeList article').first().getByRole('button',{name:'Изменить',exact:true}).click();
+  await expect(page.getByLabel('Назначение лада 6',{exact:true})).toHaveValue('fit');
+  await expect(page.getByLabel('Назначение лада 9',{exact:true})).toHaveValue('check');
+  await expect(page.locator('.previewGrid text')).toHaveCount(13);
+  await page.getByLabel('Закрыть разметку').click();
   await page.locator('.keyframeList article').last().getByRole('button',{name:'Удалить',exact:true}).click();
   await expect(page.locator('.neckPanel')).toContainText('Сетка отключена; повторите трекинг.');
   await page.getByRole('button',{name:'Отменить',exact:true}).click();

@@ -21,7 +21,7 @@ from .audio import check_cancel
 from .domain import StrictModel
 from .project import Conflict, utc_now
 
-ALGORITHM = "fretboard-lk-3.1"
+ALGORITHM = "fretboard-lk-3.2"
 cv2.setNumThreads(1)
 
 
@@ -147,7 +147,8 @@ def fit_geometry(calibration: Calibration, width, height, fret_count):
     if any(f.fret > fret_count for f in calibration.frets):
         raise ValueError("Ладовая линия выше числа ладов инструмента")
     src, dst, checks = [], [], []
-    for line in calibration.frets:
+    lines = sorted(calibration.frets, key=lambda line: line.fret)
+    for line in lines:
         for y, point in ((0, line.first), (1, line.last)):
             a, b = [float(fret_x(line.fret)), y], [point.x, point.y]
             if line.role == "fit":
@@ -186,6 +187,8 @@ def fit_geometry(calibration: Calibration, width, height, fret_count):
             f_scale=2,
             max_nfev=250,
         )
+        if not solution.success or not np.isfinite(solution.x).all():
+            raise ValueError("Не удалось согласовать ладовые линии; проверьте номера и оба конца линий")
         h = np.r_[solution.x[:8], 1.0].reshape(3, 3)
         taper = float(solution.x[8])
     corners = project_points(h, plane_corners(calibration, taper))
@@ -207,27 +210,47 @@ def fit_geometry(calibration: Calibration, width, height, fret_count):
     ]
     rms = float(np.sqrt(np.mean(errors**2)))
     threshold = max(3.0, width * 0.004)
-    valid = rms <= threshold and (not check_errors or max(check_errors) <= threshold * 2)
+    # A robust fit must not silently ignore one badly aligned endpoint among
+    # many good lines. Report both ends of every line, including held-out checks.
+    line_errors = []
+    for line in lines:
+        predicted = project_points(h, [plane_point(line.fret, 0, taper), plane_point(line.fret, 1, taper)])
+        measured = [[line.first.x, line.first.y], [line.last.x, line.last.y]]
+        endpoint_errors = np.linalg.norm((predicted - measured) * [width, height], axis=1)
+        line_errors.append({"fret": line.fret, "role": line.role, "errors_px": endpoint_errors.tolist()})
+    valid = (
+        rms <= threshold
+        and float(max(errors)) <= threshold * 2
+        and (not check_errors or max(check_errors) <= threshold * 2)
+    )
     return {
         "matrix": h.tolist(),
         "grid": grid(h, calibration, fret_count, taper),
         "plane_taper": taper,
         "fit_rms_px": rms,
         "check_errors_px": check_errors,
+        "line_errors": line_errors,
+        "endpoint_limit_px": threshold * 2,
         "valid": valid,
         "control_checked": bool(check_errors),
-        "warnings": ([] if valid else ["Большая ошибка разметки; сетка не используется для трекинга"])
+        "warnings": (
+            []
+            if valid
+            else ["Сетка расходится с отмеченными ладами; уточните модель или разметку. Трекинг недоступен"]
+        )
         + (
             []
             if len(src) >= 6
             else [
-                "Две опорные линии дают начальную модель. При ошибке промежуточных ладов добавьте третью опорную линию"
+                "Две линии дают предварительную сетку. Добавьте видимый промежуточный лад, чтобы уточнить наклон и перспективу"
             ]
         )
         + (
             []
             if checks
-            else ["Нет независимой контрольной линии: точность между опорными ладами не проверена"]
+            else [
+                "Совпадение с опорами не доказывает точность между ними. Независимый контроль необязателен, но рекомендуется"
+            ]
         ),
         "corners": corners.tolist(),
     }
@@ -281,6 +304,7 @@ def vision_fingerprint(state, asset_id):
     asset = video_asset(state, asset_id)
     track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
     data = {
+        "algorithm": ALGORITHM,
         "asset": {k: asset[k] for k in ("id", "source_sha256", "offset_us", "scale")},
         "track": track["index"],
         "strings": len(track["tuning"]),
