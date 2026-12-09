@@ -109,7 +109,7 @@ def test_analysis_is_non_mutating_and_review_roundtrip_preserves_other_track(aud
     assert reopened["reviews"] == restored["reviews"]
 
 
-def test_manual_changes_make_result_stale_and_reanalysis_reuses_features(audio_project):
+def test_manual_changes_make_result_stale_and_reanalysis_reuses_features(audio_project, monkeypatch):
     store, state, asset = audio_project
     result = analyze(store, state, asset)
     event_id = events_with_time(state)[0]["id"]
@@ -133,6 +133,46 @@ def test_manual_changes_make_result_stale_and_reanalysis_reuses_features(audio_p
     rerun = analyze(store, changed, asset)
     assert rerun["features"]["cache_hit"]
     assert store.get(state["id"])["score"]["events"][0]["fret"] == 4
+    monkeypatch.setattr("tab_refiner.analysis.ALIGNMENT_VERSION", "future-alignment")
+    assert load_analysis(store.directory(state["id"]), rerun["id"], changed)["stale"]
+
+
+def test_first_attack_anchor_is_explicit_preserves_gp_and_requires_new_alignment(audio_project):
+    store, state, asset = audio_project
+    last = events_with_time(state)[3]["id"]
+    state = store.change(
+        state["id"],
+        state["revision"],
+        str(uuid4()),
+        {"kind": "manual"},
+        lambda s: {
+            **s,
+            "timing": {last: {"onset_us": 1900000, "offset_us": 2200000}},
+            "locks": {last: ["time"]},
+        },
+        "Manual timing",
+    )
+    original_score, original_timing = state["score"], state["timing"]
+    result = analyze(store, state, asset)
+    sync = next(p for p in result["proposals"] if p["kind"] == "sync_anchor")
+    assert state["anchors"] == [] and sync["actionable"]
+    accepted = accept(store, state, result, sync)
+    assert accepted["anchors"] == [{"beat": {"num": 0, "den": 1}, "time_us": sync["target_onset_us"]}]
+    assert accepted["score"] == original_score and accepted["timing"] == original_timing
+    assert accepted["locks"] == state["locks"]
+    directory = store.directory(state["id"])
+    assert load_analysis(directory, result["id"], accepted)["stale"]
+    with pytest.raises(Conflict, match="изменились"):
+        accept(store, accepted, result, next(p for p in result["proposals"] if p["kind"] == "pitch"))
+    rerun = analyze(store, accepted, asset)
+    assert rerun["features"]["cache_hit"] and not load_analysis(directory, rerun["id"], accepted)["stale"]
+    assert not any(p["kind"] == "sync_anchor" for p in rerun["proposals"])
+    restored = store.change(
+        state["id"], accepted["revision"], str(uuid4()), {"kind": "undo"}, lambda s: s, "Undo anchor"
+    )
+    assert restored["anchors"] == [] and restored["timing"] == original_timing
+    assert not load_analysis(directory, result["id"], restored)["stale"]
+    assert Projects(store.root).get(state["id"])["anchors"] == []
 
 
 def test_pitch_locks_survive_reanalysis_and_prevent_proposals(audio_project):

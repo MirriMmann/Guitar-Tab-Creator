@@ -1,0 +1,265 @@
+{
+  "scope": "Development/regression on isolated copy of second; no verified real onset ground truth. No source media or full GP included.",
+  "algorithm": "draft-alignment-2.5",
+  "controlled_replay": {
+    "same_cached_audio_features_and_config": true,
+    "requested_mode": "rhythm",
+    "channel": "sum",
+    "old_matches": 4,
+    "new_matches": 11,
+    "effective_mode": "order",
+    "fallback_reason": "Ритм выбранной партии GP не соответствует размерам тактов; использован порядок нот"
+  },
+  "browser_runs": [
+    {
+      "analysis_id": "e98fbfe3-3165-45fa-9f93-4eda47ef67b6",
+      "requested_mode": "rhythm",
+      "effective_mode": "order",
+      "matches": 11,
+      "matched_observation_indexes": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          9
+        ],
+        [
+          10
+        ],
+        [
+          11
+        ]
+      ],
+      "cache_hit": false,
+      "first_attack_us": 1875737,
+      "quiet_intervals": [
+        {
+          "start_us": 0,
+          "end_us": 1865759
+        },
+        {
+          "start_us": 3970975,
+          "end_us": 4439909
+        },
+        {
+          "start_us": 6255782,
+          "end_us": 6365533
+        },
+        {
+          "start_us": 7034014,
+          "end_us": 8452063
+        }
+      ],
+      "quiet_duration_us": 3862493,
+      "tempo": {
+        "duration_ratio": 0.859000380952381,
+        "offset_us": 1867184,
+        "residual_p90_us": 22235,
+        "pairs": 10,
+        "usable": true,
+        "gp_bpm": 80,
+        "recording_bpm": 93.1,
+        "approximate": true
+      }
+    },
+    {
+      "analysis_id": "18a93dd6-ce99-43c9-8989-8607c26c143e",
+      "requested_mode": "rhythm",
+      "effective_mode": "order",
+      "matches": 11,
+      "matched_observation_indexes": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          9
+        ],
+        [
+          10
+        ],
+        [
+          11
+        ]
+      ],
+      "cache_hit": true,
+      "first_attack_us": 1875737,
+      "quiet_intervals": [
+        {
+          "start_us": 0,
+          "end_us": 1865759
+        },
+        {
+          "start_us": 3970975,
+          "end_us": 4439909
+        },
+        {
+          "start_us": 6255782,
+          "end_us": 6365533
+        },
+        {
+          "start_us": 7034014,
+          "end_us": 8452063
+        }
+      ],
+      "quiet_duration_us": 3862493,
+      "tempo": {
+        "duration_ratio": 0.859000380952381,
+        "offset_us": 1867184,
+        "residual_p90_us": 22235,
+        "pairs": 10,
+        "usable": true,
+        "gp_bpm": 80,
+        "recording_bpm": 93.1,
+        "approximate": true
+      }
+    },
+    {
+      "analysis_id": "b151399c-7696-41b6-8731-085d04f1b8fe",
+      "requested_mode": "order",
+      "effective_mode": "order",
+      "matches": 11,
+      "matched_observation_indexes": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          9
+        ],
+        [
+          10
+        ],
+        [
+          11
+        ]
+      ],
+      "cache_hit": true,
+      "first_attack_us": 1875737,
+      "quiet_intervals": [
+        {
+          "start_us": 0,
+          "end_us": 1865759
+        },
+        {
+          "start_us": 3970975,
+          "end_us": 4439909
+        },
+        {
+          "start_us": 6255782,
+          "end_us": 6365533
+        },
+        {
+          "start_us": 7034014,
+          "end_us": 8452063
+        }
+      ],
+      "quiet_duration_us": 3862493,
+      "tempo": {
+        "duration_ratio": 0.859000380952381,
+        "offset_us": 1867184,
+        "residual_p90_us": 22235,
+        "pairs": 10,
+        "usable": true,
+        "gp_bpm": 80,
+        "recording_bpm": 93.1,
+        "approximate": true
+      }
+    }
+  ],
+  "anchor_review": {
+    "revision_before": 25,
+    "revision_accepted": 26,
+    "revision_after_undo": 27,
+    "accepted_anchor": [
+      {
+        "beat": {
+          "num": 0,
+          "den": 1
+        },
+        "time_us": 1875737
+      }
+    ],
+    "old_analysis_stale_after_accept": true,
+    "rerun_stale_when_accepted": false,
+    "preserved": {
+      "score": true,
+      "timing": true,
+      "locks": true
+    },
+    "undo_restored_anchors": true,
+    "manual_timing_count": 3
+  },
+  "browser_tools": {
+    "playwright": "first attack seek currentTime=1.875737, quiet intervals, explicit anchor, stale, rerun cache, undo",
+    "chrome_devtools": "additional order-mode run; POST analyze, SSE, GET result all 200; no error/warn console entries",
+    "performance_claim": false
+  },
+  "limitations": [
+    "Last manually locked fret 24 preserved; octave ambiguity remains for 6.10.",
+    "Three pre-existing manual timing overrides are preserved even where previously accepted incorrectly.",
+    "Approximate BPM depends on GP durations and pauses; GP tempo remains 80.",
+    "Synthetic and user development material are not independent musical acceptance."
+  ]
+}

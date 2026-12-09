@@ -270,7 +270,7 @@ def test_tracking_api_retry_and_cli_reports(video_project, capsys, tmp_path):
             > 0
         )
         exported = client.post(f"/api/v1/projects/{state['id']}/export/json?revision={state['revision']}")
-        assert exported.json()["tracking_reports"][0]["id"] == job["id"]
+        assert {r["id"] for r in exported.json()["tracking_reports"]} == {job["id"], cached_job["id"]}
     directory = store.directory(state["id"])
     assert main(["track", str(directory), "--asset", asset["id"], "--range", "0:3.5"]) == 0
     tracked = json.loads(capsys.readouterr().out)

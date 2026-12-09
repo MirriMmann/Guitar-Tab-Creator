@@ -7,9 +7,9 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from .alignment import compare_draft
+from .alignment import ALIGNMENT_VERSION, compare_draft
 from .audio import AudioConfig, analyze_asset, check_cancel, midi_frequency
-from .domain import events_with_time
+from .domain import events_with_time, rational_value, validate_anchors
 from .fusion import combine, fusion_stale
 from .gp import call_worker
 from .media import Cancelled
@@ -21,6 +21,7 @@ from .worker import execute
 
 def fingerprint(state):
     data = {
+        "alignment_algorithm": ALIGNMENT_VERSION,
         "score": state["score"]["score_json"],
         "track": state["selected_track"],
         "frets": state["fret_count"],
@@ -203,6 +204,16 @@ def review_proposal(state, directory, payload):
             "measurement": proposal["measurement"],
             "notation_choice": choice,
         }
+    elif proposal["kind"] == "sync_anchor":
+        beat = proposal["target_beat"]
+        if rational_value(note["beat_position"]) != rational_value(beat):
+            raise Conflict("Положение ноты изменилось; повторите анализ")
+        if any("time" in e["locked_fields"] for e in members):
+            raise Conflict("Время ноты закреплено вручную")
+        if any(rational_value(a["beat"]) == rational_value(beat) for a in state["anchors"]):
+            raise Conflict("На этой доле уже есть ручной якорь; он не заменён")
+        patch = {"beat": beat, "time_us": proposal["target_onset_us"]}
+        state["anchors"] = validate_anchors([*state["anchors"], patch])
     elif proposal["kind"] == "timing":
         if any("time" in e["locked_fields"] for e in members):
             raise Conflict("Время ноты закреплено вручную")
@@ -227,7 +238,11 @@ def review_proposal(state, directory, payload):
         "before": before,
         "reason": proposal["reason"],
     }
-    state.setdefault("analysis_sessions", {})[result["id"]] = fingerprint(state)
+    if proposal["kind"] == "sync_anchor":
+        # A changed clock requires new correspondence, unlike a pitch-only review.
+        state.setdefault("analysis_sessions", {}).pop(result["id"], None)
+    else:
+        state.setdefault("analysis_sessions", {})[result["id"]] = fingerprint(state)
     return state
 
 

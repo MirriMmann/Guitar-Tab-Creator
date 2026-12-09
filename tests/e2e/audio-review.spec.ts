@@ -56,3 +56,33 @@ test('audio proposals require explicit review, survive reopening and respect loc
   await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
   await page.screenshot({path:resolve(folder,'audio-review.png'),fullPage:true});
 });
+
+test('first attack anchor is reviewed explicitly, keeps GP rhythm and requires fresh alignment',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await page.getByLabel('Режим выравнивания').selectOption('rhythm');
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  await expect(page.getByLabel('Диагностика синхронизации')).toContainText('Использован ритм и порядок',{timeout:120000});
+  await expect(page.getByLabel('Диагностика синхронизации')).toContainText('предварительный сдвиг');
+  await page.getByRole('button',{name:/Первая распознанная атака:/}).click();
+  const anchor=page.locator('.proposalCard[data-kind=sync_anchor]');
+  await expect(anchor).toContainText('ритм GP и ручные метки сохраняются');
+  await anchor.getByRole('button',{name:'Сохранить якорь начала',exact:true}).click();
+  await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toBeVisible();
+  const after=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(after.anchors).toHaveLength(1);expect(after.score.score_json===before.score.score_json).toBe(true);
+  expect(after.anchors[0].time_us).toBeGreaterThan(200000);
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  await expect(page.locator('.analysisSummary')).toContainText('из кэша',{timeout:120000});
+  await expect(page.getByText('Входы изменились после анализа.',{exact:false})).toHaveCount(0);
+  await expect(anchor).toHaveCount(0);
+  await page.reload();await page.getByRole('button',{name:'Синхронизация',exact:true}).click();
+  await expect(page.locator('.anchorList>div')).toHaveCount(1);
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect(page.locator('.anchorList>div')).toHaveCount(0);
+});

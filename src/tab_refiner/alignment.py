@@ -8,8 +8,9 @@ import numpy as np
 
 from .audio import AudioConfig, check_cancel
 from .domain import events_with_time, rational_value
+from .synchronization import activity_report, anchor_candidate, tempo_report
 
-ALIGNMENT_VERSION = "draft-alignment-2.4"
+ALIGNMENT_VERSION = "draft-alignment-2.5"
 
 
 def draft_groups(state, start_us, end_us, mode):
@@ -33,7 +34,8 @@ def draft_groups(state, start_us, end_us, mode):
     return groups
 
 
-def allowed(group, observation, state, config):
+def allowed(group, observation, state, config, continuation=False):
+    # Later fragments keep the first attack's anchor but cannot cross another anchor.
     beat = rational_value(group["beat_position"])
     tolerance = config.onset_tolerance_ms * 1000
     for anchor in state["anchors"]:
@@ -42,11 +44,15 @@ def allowed(group, observation, state, config):
             return False
         if beat > position and observation["onset_us"] < time:
             return False
-        if beat == position and abs(observation["onset_us"] - time) > tolerance:
+        if not continuation and beat == position and abs(observation["onset_us"] - time) > tolerance:
             return False
-    if "time" in group["locked_fields"] and abs(group["onset_us"] - observation["onset_us"]) > tolerance:
+    if (
+        not continuation
+        and "time" in group["locked_fields"]
+        and abs(group["onset_us"] - observation["onset_us"]) > tolerance
+    ):
         return False
-    if config.alignment == "rhythm":
+    if not continuation and config.alignment == "rhythm":
         duration = group["offset_us"] - group["onset_us"]
         if abs(group["onset_us"] - observation["onset_us"]) > max(150000, duration * 0.6):
             return False
@@ -138,6 +144,7 @@ def align_sequence(groups, observations, state, config, cancel):
                 and abs(observations[j - 2]["midi"] - observation["midi"]) < 0.5
                 and observation["onset_us"] - observations[j - 2]["offset_us"] < 120000
                 and allowed(group, observations[j - 2], state, config)
+                and allowed(group, observation, state, config, continuation=True)
             ):
                 choices.append(costs[i - 1, j - 2] + match_cost(group, observation, config) + 0.4)
             k = int(np.argmin(choices))
@@ -187,10 +194,78 @@ def fingerings(midi, event, state):
     return sorted(choices, key=lambda c: (c["string"] != event["string"], abs(c["fret"] - event["fret"])))
 
 
-def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel):
-    groups = draft_groups(state, start_us, end_us, config.alignment)
+def alignment_context(state, features, config, start_us, end_us, cancel):
     observations = features["observations"]
-    path, cost = align_sequence(groups, observations, state, config, cancel)
+    diagnostics = [
+        d
+        for d in state["score"]["diagnostics"]
+        if d.get("track", state["selected_track"]) == state["selected_track"]
+        and d.get("type") == "bar_duration"
+    ]
+    mode, fallback = config.alignment, ""
+    if mode == "rhythm" and diagnostics:
+        mode, fallback = (
+            "order",
+            "Ритм выбранной партии GP не соответствует размерам тактов; использован порядок нот",
+        )
+    groups = draft_groups(state, start_us, end_us, mode)
+    if len(groups) > 1200 or len(observations) > 2400:
+        raise ValueError("Слишком много событий; уменьшите участок анализа")
+    activity = activity_report(features, start_us, end_us)
+    candidate = anchor_candidate(
+        state, groups[0] if groups else None, activity, start_us, end_us, config.onset_tolerance_ms * 1000
+    )
+    clock_offset, path_cost = 0, None
+    if mode == "rhythm":
+        clock_groups = groups
+        if (
+            candidate
+            and not candidate["blocked"]
+            and not state["anchors"]
+            and not state.get("timing")
+            and not any("time" in g["locked_fields"] for g in groups)
+        ):
+            clock_offset = candidate["time_us"] - groups[0]["onset_us"]
+            clock_groups = [
+                {**g, "onset_us": g["onset_us"] + clock_offset, "offset_us": g["offset_us"] + clock_offset}
+                for g in groups
+            ]
+        path_cost = constrained_dtw(clock_groups, observations, state, config, cancel)
+        if path_cost is None:
+            mode, fallback, clock_offset = (
+                "order",
+                "Путь с ограничениями ритма не найден; использован порядок нот",
+                0,
+            )
+            groups = draft_groups(state, start_us, end_us, mode)
+    if path_cost is None:
+        path_cost = align_sequence(
+            groups, observations, state, config.model_copy(update={"alignment": mode}), cancel
+        )
+    path, cost = path_cost
+    return (
+        groups,
+        path,
+        cost,
+        {
+            **activity,
+            "requested_mode": config.alignment,
+            "effective_mode": mode,
+            "fallback_reason": fallback,
+            "provisional_clock_offset_us": clock_offset,
+            "anchor_candidate": candidate,
+            "tempo": tempo_report(state, groups, observations, path),
+            "gp_rhythm_diagnostics": diagnostics,
+            "manual_timing_events": sum(
+                e["id"] in state.get("timing", {}) for g in groups for e in g["members"]
+            ),
+        },
+    )
+
+
+def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel):
+    groups, path, cost, synchronization = alignment_context(state, features, config, start_us, end_us, cancel)
+    observations = features["observations"]
     ambiguous_coverage = not state["anchors"] and len(observations) > max(3, len(groups) * 1.5)
     matched_deltas = [
         round(observations[js[0]]["midi"] - groups[i]["base_midi"]) for i, js in path if i is not None and js
@@ -221,6 +296,24 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             **values,
         }
 
+    candidate = synchronization["anchor_candidate"]
+    if candidate:
+        first = next(o for o in observations if o["id"] == candidate["observation_id"])
+        proposals.append(
+            proposal(
+                "sync_anchor",
+                groups[0],
+                first,
+                target_beat=candidate["beat"],
+                target_onset_us=candidate["time_us"],
+                pitch_status="alternatives",
+                alternatives=[],
+                actionable=not bool(candidate["blocked"]),
+                reason=candidate["blocked"]
+                or "Привязать первую ноту к первой распознанной атаке. Прослушайте: это может быть другая нота или инструмент. Сохранится только якорь; ритм GP и ручные метки сохраняются. После принятия нужен повторный анализ",
+            )
+        )
+
     for index, indexes in path:
         group = groups[index] if index is not None else None
         if group is None:
@@ -231,7 +324,7 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
                     None,
                     obs,
                     pitch_status="insufficient",
-                    reason="В звуке есть участок без соответствующей ноты черновика. Возможны хвост/повтор/лишняя атака; требуется ручная проверка",
+                    reason=f"Звук обнаружен (MIDI {obs['midi']:.2f}), но не сопоставлен с нотой черновика. Это не тишина; возможны хвост, повтор или пропуск в черновике. Проверьте вручную",
                     alternatives=[],
                     actionable=False,
                 )
@@ -357,7 +450,8 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
         "matches": matches,
         "alignment": {
             "algorithm": ALIGNMENT_VERSION,
-            "mode": config.alignment,
+            "mode": synchronization["effective_mode"],
+            "requested_mode": config.alignment,
             "cost": cost,
             "matched": len(matches),
             "unmatched": len(unknown),
@@ -365,6 +459,7 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             "draft_groups": len(groups),
             "hard_anchors": state["anchors"],
             "constraints": "ordered match/insertion/deletion; same-pitch observation merge; folded tied chains",
+            "synchronization": synchronization,
         },
         "warnings": (
             [
@@ -373,6 +468,7 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             if global_shift
             else []
         )
+        + ([synchronization["fallback_reason"]] if synchronization["fallback_reason"] else [])
         + (
             [
                 "В записи значительно больше атак, чем в черновике. Без якорей возможны повторы: сопоставлен локальный фрагмент, остальные события требуют проверки"
@@ -384,7 +480,7 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             [
                 "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
             ]
-            if state["score"]["diagnostics"]
+            if synchronization["gp_rhythm_diagnostics"]
             else []
         ),
     }

@@ -1,0 +1,6 @@
+.syncDiagnostics{display:grid;gap:10px;padding:14px 12px;margin:12px 0;border:1px solid #34434c;border-radius:6px;background:#111c25}
+.syncDiagnostics>strong{font-size:13px}
+.syncDiagnostics p{font-size:11px;line-height:1.6;margin:8px 0}
+.syncDiagnostics small,.syncDiagnostics summary{font-size:11px;line-height:1.6}
+.syncDiagnostics>button,.quietIntervals button{font-size:11px;white-space:normal;text-align:left}
+.quietIntervals{display:grid;gap:6px}
