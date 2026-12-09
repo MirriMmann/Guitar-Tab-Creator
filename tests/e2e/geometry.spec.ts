@@ -48,6 +48,22 @@ test('fretboard calibration, loss, keyframe recovery, history and stale overlay'
   await expect(page.locator('.keyframeList article')).toHaveCount(1);
   await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
   await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:120000});
+  await expect(page.locator('.neckPanel .analysisSummary')).toContainText('Исходное видео: 70 кадров; на участке: 70');
+  await expect(page.locator('.neckPanel .analysisSummary')).toContainText('15 кадров/с + ключи и границы');
+  await expect(page.locator('.neckPanel .analysisSummary')).toContainText('% проверенных кадров');
+  await expect(page.locator('.neckPanel .analysisSummary')).toContainText('% времени участка');
+  const history=page.getByLabel('Сохранённый трекинг'),first=await history.inputValue();
+  await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
+  await expect(page.locator('.trackingJob')).toContainText('использован кэш',{timeout:120000});
+  await expect(history).not.toHaveValue(first);
+  await expect(page.locator('.neckPanel .analysisSummary')).toContainText('результат из кэша');
+  // Selecting an earlier run must not pin the display to it after the next launch.
+  await history.selectOption(first);
+  await expect(page.locator('.neckPanel .analysisSummary')).toContainText('новый расчёт');
+  await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
+  await expect(history.locator('option')).toHaveCount(3,{timeout:120000});
+  await expect(history).not.toHaveValue(first);
+  await expect(page.locator('.neckPanel .analysisSummary')).toContainText('результат из кэша');
   await expect(page.getByLabel('Сетка грифа',{exact:true})).toBeVisible();
   await page.locator('.lossList button').first().click();
   await expect(page.getByLabel('Сетка грифа',{exact:true})).toHaveCount(0);

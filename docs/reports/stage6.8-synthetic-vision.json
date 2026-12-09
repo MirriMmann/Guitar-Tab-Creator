@@ -1,0 +1,88 @@
+{
+  "algorithm": "fretboard-lk-3.3",
+  "scope": "Synthetic development/regression, seed 438; no held-out real tracking accuracy claim.",
+  "protocol": {
+    "frames_per_case": 70,
+    "source_rate": 20,
+    "resolution": [
+      720,
+      400
+    ],
+    "explicit_keys": [
+      0,
+      40
+    ],
+    "expected_invalid_frames": [
+      30,
+      39
+    ],
+    "error_points": "15 known fret/string intersections",
+    "false_valid_tolerance_px": 5
+  },
+  "environment": {
+    "platform": "Windows-10-10.0.19045-SP0",
+    "opencv": "5.1.0"
+  },
+  "cases": [
+    {
+      "name": "motion_and_occlusion",
+      "frames": 70,
+      "valid": 60,
+      "lost": 10,
+      "coverage": 0.8571428571428571,
+      "false_valid_gt5px_or_occluded": 0,
+      "max_grid_error_px": 0.20565284587552782,
+      "p95_grid_error_px": 0.18129954450711194,
+      "recovered_after_explicit_keyframe": true,
+      "elapsed_seconds": 1.93
+    },
+    {
+      "name": "mirror",
+      "frames": 70,
+      "valid": 60,
+      "lost": 10,
+      "coverage": 0.8571428571428571,
+      "false_valid_gt5px_or_occluded": 0,
+      "max_grid_error_px": 0.20456764093763352,
+      "p95_grid_error_px": 0.18031668320861075,
+      "recovered_after_explicit_keyframe": true,
+      "elapsed_seconds": 1.908
+    },
+    {
+      "name": "moving_foreground",
+      "frames": 70,
+      "valid": 60,
+      "lost": 10,
+      "coverage": 0.8571428571428571,
+      "false_valid_gt5px_or_occluded": 0,
+      "max_grid_error_px": 0.24941942948044232,
+      "p95_grid_error_px": 0.24541267133503877,
+      "recovered_after_explicit_keyframe": true,
+      "elapsed_seconds": 1.754
+    },
+    {
+      "name": "camera_cut",
+      "frames": 70,
+      "valid": 60,
+      "lost": 10,
+      "coverage": 0.8571428571428571,
+      "false_valid_gt5px_or_occluded": 0,
+      "max_grid_error_px": 0.20565284587552782,
+      "p95_grid_error_px": 0.18129954450711194,
+      "recovered_after_explicit_keyframe": true,
+      "elapsed_seconds": 1.922
+    },
+    {
+      "name": "blur",
+      "frames": 70,
+      "valid": 60,
+      "lost": 10,
+      "coverage": 0.8571428571428571,
+      "false_valid_gt5px_or_occluded": 0,
+      "max_grid_error_px": 0.20565284587552782,
+      "p95_grid_error_px": 0.18129954450711194,
+      "recovered_after_explicit_keyframe": true,
+      "elapsed_seconds": 2.072
+    }
+  ]
+}

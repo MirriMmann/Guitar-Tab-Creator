@@ -25,7 +25,7 @@ export type Project = {
   range: {start_us: number; end_us: number};
   vision?: {calibrations: import('./NeckGeometry').Calibration[];hand_ranges?:import('./HandRanges').HandRange[]};
 };
-export type Job = { id: string; status: string; stage: string; message: string; kind?:string; analysis_id?:string;completed_units?:number;total_units?:number|null };
+export type Job = { id: string; status: string; stage: string; message: string; kind?:string; asset_id?:string;project_id?:string;tracking_id?:string;cache_hit?:boolean;analysis_id?:string;completed_units?:number;total_units?:number|null };
 
 export const API = '/api/v1';
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {

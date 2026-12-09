@@ -7,6 +7,8 @@ equal-tempered physical distances, never equal image-space spacing.
 import hashlib
 import itertools
 import json
+import math
+from bisect import bisect_left, bisect_right
 from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
@@ -21,7 +23,7 @@ from .audio import check_cancel
 from .domain import StrictModel
 from .project import Conflict, utc_now
 
-ALGORITHM = "fretboard-lk-3.2"
+ALGORITHM = "fretboard-lk-3.3"
 cv2.setNumThreads(1)
 
 
@@ -350,6 +352,24 @@ def export_vision_reports(directory, state):
     ]
 
 
+def sample_video_pts(asset, start_us, end_us, config, key_pts):
+    """Fixed source-time clock, exact keys and both indexed boundary frames (inclusive)."""
+    indexed = asset["frames_us"]
+    lo, hi = bisect_left(indexed, start_us), bisect_right(indexed, end_us)
+    if lo == hi:
+        return []
+    selected = {indexed[lo], indexed[hi - 1]}
+    selected.update(p for p in key_pts if start_us <= p <= end_us)
+    ticks = (end_us - start_us) * config.sample_fps // 1000000 + 1
+    for tick in range(ticks):
+        # ceil avoids floating point drift; forced keys never change this clock.
+        due = start_us + (tick * 1000000 + config.sample_fps - 1) // config.sample_fps
+        index = bisect_left(indexed, due, lo, hi)
+        if index < hi:
+            selected.add(indexed[index])
+    return sorted(selected)
+
+
 def iter_video(source, asset, start_us, end_us, config, key_pts, cancel):
     """Stream selected original PTS, retaining exact keyframes and bounded memory."""
     with av.open(str(source)) as container:
@@ -359,23 +379,26 @@ def iter_video(source, asset, start_us, end_us, config, key_pts, cancel):
             stream=stream,
             backward=True,
         )
-        due = start_us
+        selected = set(sample_video_pts(asset, start_us, end_us, config, key_pts))
         for frame in container.decode(stream):
             check_cancel(cancel)
             if frame.pts is None:
                 continue
             pts = round(float(frame.pts * frame.time_base) * 1e6) - asset["source_start_us"]
-            if pts < start_us:
+            # ffprobe's decimal timestamp and PyAV's rational PTS can round one
+            # microsecond apart. Match the indexed PTS without shifting a key.
+            if pts < start_us - 1:
                 continue
-            if pts > end_us:
+            if pts > end_us + 1:
                 break
-            if pts < due and pts not in key_pts:
+            indexed_pts = next((p for p in (pts, pts - 1, pts + 1) if p in selected), None)
+            if indexed_pts is None:
                 continue
-            due = pts + 1e6 / config.sample_fps
+            selected.remove(indexed_pts)
             width = min(config.max_width, frame.width)
             height = max(2, round(frame.height * width / frame.width))
             image = frame.reformat(width=width, height=height, format="gray").to_ndarray()
-            yield pts, image
+            yield indexed_pts, image
 
 
 def feature_mask(shape, matrix, calibration, corners, taper=0.0):
@@ -527,14 +550,16 @@ def run_tracking(store, state, asset_id, config, start_us, end_us, result_id, ca
     if not 0 <= start_us < end_us <= 600000000:
         raise ValueError("Неверный участок видео")
     asset = video_asset(state, asset_id)
-    source_start = max(0, round((start_us - asset["offset_us"]) / asset["scale"]))
-    source_end = min(asset["duration_us"], round((end_us - asset["offset_us"]) / asset["scale"]))
+    source_start = max(0, math.ceil((start_us - asset["offset_us"]) / asset["scale"]))
+    source_end = min(asset["duration_us"], math.ceil((end_us - asset["offset_us"]) / asset["scale"]))
+    if source_start >= source_end:
+        raise ValueError("Выбранный участок не пересекает видео")
     keys = [
         Calibration.model_validate(c)
         for c in state.get("vision", {}).get("calibrations", [])
         if c["asset_id"] == asset_id
         and c["track"] == state["selected_track"]
-        and c["source_pts_us"] <= source_end
+        and c["source_pts_us"] < source_end
     ]
     before = [k.source_pts_us for k in keys if k.source_pts_us <= source_start]
     decode_start = min(source_start, max(before)) if before else source_start
@@ -562,17 +587,23 @@ def run_tracking(store, state, asset_id, config, start_us, end_us, result_id, ca
     evidence = read_cache(cache, {"frames"})
     if evidence is not None:
         evidence["cache_hit"] = True
+        progress("cache", "Найден готовый трекинг в кэше", 1, 1)
     else:
         tracker = BoardTracker(config)
         frames = []
         by_pts = {k.source_pts_us: k for k in keys}
-        for pts, image in iter_video(source, asset, decode_start, source_end, config, set(by_pts), cancel):
+        selected = sample_video_pts(asset, decode_start, source_end - 1, config, set(by_pts))
+        total = len(selected)
+        progress("tracking", "Обработка выбранных кадров (включая разгон от ключа)", 0, total)
+        for processed, (pts, image) in enumerate(
+            iter_video(source, asset, decode_start, source_end - 1, config, set(by_pts), cancel), 1
+        ):
             if pts in by_pts:
                 status = tracker.reset(image, pts, by_pts[pts], state["fret_count"])
             else:
                 status = tracker.update(image, pts)
             time_us = round(pts * asset["scale"] + asset["offset_us"])
-            if start_us <= time_us <= end_us:
+            if start_us <= time_us < end_us:
                 frames.append(
                     {
                         **status,
@@ -581,26 +612,28 @@ def run_tracking(store, state, asset_id, config, start_us, end_us, result_id, ca
                         "visual_weight": 1.0 if status["valid"] else 0.0,
                     }
                 )
-            if len(frames) % 15 == 0:
-                progress(
-                    "tracking", "Отслеживание грифа", max(0, pts - decode_start), source_end - decode_start
-                )
+            if processed == 1 or processed % 15 == 0 or processed == total:
+                progress("tracking", "Обработка выбранных кадров (включая разгон от ключа)", processed, total)
         if not frames:
             raise ValueError("В участке нет декодируемых кадров")
         for i, frame in enumerate(frames):
             frame["valid_until_us"] = min(
                 end_us,
-                frames[i + 1]["time_us"]
-                if i + 1 < len(frames)
-                else frame["time_us"] + round(150000 * asset["scale"]),
+                round(asset["duration_us"] * asset["scale"] + asset["offset_us"]),
+                frame["time_us"] + round(150000 * asset["scale"]),
+                frames[i + 1]["time_us"] if i + 1 < len(frames) else end_us,
             )
-        evidence = {"frames": frames, "cache_hit": False}
+        evidence = {"frames": frames, "cache_hit": False, "processed_frames": processed}
         check_cancel(cancel)
         cache.parent.mkdir(exist_ok=True)
         temp = cache.with_suffix(f".{uuid4()}.tmp")
         temp.write_text(json.dumps(evidence, allow_nan=False), encoding="utf8")
         temp.replace(cache)
     valid = sum(f["valid"] for f in evidence["frames"])
+    valid_duration = sum(max(0, f["valid_until_us"] - f["time_us"]) for f in evidence["frames"] if f["valid"])
+    source_frames_in_range = sum(
+        start_us <= round(pts * asset["scale"] + asset["offset_us"]) < end_us for pts in asset["frames_us"]
+    )
     result = {
         "schema_version": 1,
         "id": result_id,
@@ -621,9 +654,14 @@ def run_tracking(store, state, asset_id, config, start_us, end_us, result_id, ca
             "valid_frames": valid,
             "coverage": valid / len(evidence["frames"]),
             "lost_frames": len(evidence["frames"]) - valid,
+            "source_frames": len(asset["frames_us"]),
+            "source_frames_in_range": source_frames_in_range,
+            "valid_duration_us": valid_duration,
+            "range_duration_us": end_us - start_us,
+            "time_coverage": valid_duration / (end_us - start_us),
         },
         "warnings": [
-            "Сетка показывает геометрию грифа, не доказывает контакт пальца со струной. Объединение с аудио — следующий этап"
+            "Сетка показывает геометрию грифа, не доказывает контакт пальца со струной или правильность ноты."
         ],
         **evidence,
     }
@@ -709,9 +747,13 @@ class VisionJobs:
                 status="completed",
                 stage="done",
                 tracking_id=result["id"],
+                cache_hit=result["cache_hit"],
+                completed_units=1 if result["cache_hit"] else result["processed_frames"],
+                total_units=1 if result["cache_hit"] else result["processed_frames"],
                 stale=result["input_fingerprint"]
                 != vision_fingerprint(self.store.get(state["id"]), job["asset_id"]),
-                message="Трекинг готов; проверьте сетку и участки потери",
+                message=("Трекинг готов: использован кэш" if result["cache_hit"] else "Новый трекинг готов")
+                + "; проверьте сетку и участки потери",
             )
         except Exception as error:  # noqa: BLE001 -- persist failures without modifying project edits
             job.update(status="cancelled" if isinstance(error, Cancelled) else "failed", message=str(error))

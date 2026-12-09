@@ -91,6 +91,67 @@ def test_tracking_cache_loss_recovery_time_and_non_mutating_result(video_project
     assert not run(store, state, asset, end=1850000)["cache_hit"]
 
 
+def test_tracking_counts_preroll_progress_and_exclusive_end(video_project):
+    store, state, asset, _ = video_project
+    with pytest.raises(ValueError, match="не пересекает видео"):
+        run(store, state, asset, start=4000000, end=5000000)
+    progress = []
+    result = run_tracking(
+        store,
+        state,
+        asset["id"],
+        TrackingConfig(),
+        1125000,
+        2000000,
+        str(uuid4()),
+        Event(),
+        lambda *args: progress.append(args),
+    )
+    summary = result["summary"]
+    assert summary["source_frames"] == 70
+    assert summary["source_frames_in_range"] == 17
+    assert result["processed_frames"] > summary["frames"]
+    assert all(1125000 <= f["time_us"] < 2000000 for f in result["frames"])
+    assert result["frames"][-1]["source_pts_us"] == 1950000
+    measured = sum(f["valid_until_us"] - f["time_us"] for f in result["frames"] if f["valid"])
+    assert summary["valid_duration_us"] == measured
+    assert summary["time_coverage"] == measured / 875000
+    events = [p for p in progress if p[0] == "tracking"]
+    assert events[0][2] == 0
+    assert events[-1][2] == events[-1][3] == result["processed_frames"]
+    assert [p[2] for p in events] == sorted(p[2] for p in events)
+    progress.clear()
+    cached = run_tracking(
+        store,
+        state,
+        asset["id"],
+        TrackingConfig(),
+        1125000,
+        2000000,
+        str(uuid4()),
+        Event(),
+        lambda *args: progress.append(args),
+    )
+    assert cached["cache_hit"] and cached["summary"] == summary
+    assert any(p[0] == "cache" for p in progress)
+
+
+def test_tracking_does_not_bridge_gaps_or_extend_before_first_pts(video_project):
+    store, state, asset, _ = video_project
+    asset.update(frames_us=[0, 1000000, 2000000, 3450000], offset_us=13600)
+    state["assets"][0].update(asset)
+    result = run(store, state, asset, end=4000000)
+    first = result["frames"][0]
+    assert first["valid"] and first["time_us"] == 13600
+    assert first["valid_until_us"] == 163600
+    lost = result["frames"][1]
+    assert not lost["valid"] and lost["matrix"] is None and lost["visual_weight"] == 0
+    assert result["frames"][2]["valid"]  # recovery only at the exact second key
+    assert all(f["valid_until_us"] - f["time_us"] <= 150000 for f in result["frames"])
+    assert result["summary"]["valid_duration_us"] == 300000
+    assert result["summary"]["time_coverage"] == 0.075
+
+
 def test_calibration_history_invalid_pts_and_stale_export(video_project):
     store, state, asset, _ = video_project
     result = run(store, state, asset)
@@ -189,6 +250,19 @@ def test_tracking_api_retry_and_cli_reports(video_project, capsys, tmp_path):
                 break
             time.sleep(0.05)
         assert finished["status"] == "completed", finished
+        assert not finished["cache_hit"] and finished["completed_units"] == finished["total_units"]
+        cached_job = client.post(
+            f"/api/v1/projects/{state['id']}/vision/track",
+            json={**body, "idempotency_key": str(uuid4())},
+        ).json()
+        for _ in range(300):
+            cached_job = next(j for j in store.jobs(state["id"]) if j["id"] == cached_job["id"])
+            if cached_job["status"] not in ("queued", "running"):
+                break
+            time.sleep(0.05)
+        assert cached_job["status"] == "completed" and cached_job["cache_hit"]
+        assert "использован кэш" in cached_job["message"]
+        assert cached_job["completed_units"] == cached_job["total_units"] == 1
         assert (
             client.get(f"/api/v1/projects/{state['id']}/vision/tracks/{job['id']}").json()["summary"][
                 "lost_frames"

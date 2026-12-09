@@ -28,3 +28,5 @@
 .calibrationLineRow select{min-width:0;width:100%;font-size:11px}.calibrationLineRow button{padding:6px}.lineMismatch{color:#ffca91;font-weight:600}
 @media(max-width:800px){.calibrationLineRow{grid-template-columns:55px minmax(120px,1fr) 32px}.calibrationLineRow span{grid-column:1 / 3;grid-row:2}.calibrationLineRow button{grid-column:3;grid-row:1 / 3}}
 @media(max-width:800px){.calibrationDialog{padding:12px}.calibrationFooter{flex-direction:column;align-items:stretch}.calibrationFooter .inline{justify-content:stretch}.calibrationToolbar{gap:8px}.calibrationImage{max-height:none}.gridState{font-size:9px;max-width:80%}}
+.trackingJob{display:grid;gap:8px;padding:12px;border:1px solid #2d424f;border-radius:6px;font-size:12px}
+.trackingJob progress{width:100%;accent-color:#f1b965}

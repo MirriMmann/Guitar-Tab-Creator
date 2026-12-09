@@ -1,5 +1,8 @@
 import json
+from contextlib import nullcontext
+from fractions import Fraction
 from threading import Event
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -15,9 +18,52 @@ from tab_refiner.vision import (
     feature_mask,
     fit_geometry,
     grid,
+    iter_video,
     plane_point,
     project_points,
+    sample_video_pts,
 )
+
+
+@pytest.mark.parametrize("frame_period", [1000000 / 60, 1001000000 / 60000])
+def test_fixed_sampling_clock_keeps_rate_and_keys_without_drift(frame_period):
+    pts = [13600 + round(i * frame_period) for i in range(600)]
+    asset = {"frames_us": pts}
+    selected = sample_video_pts(asset, 0, pts[-1], TrackingConfig(), set())
+    assert 149 <= len(selected) <= 152  # about 150, never the old greedy ~120
+    assert selected[0] == pts[0] and selected[-1] == pts[-1]
+    for tick in range(150):
+        due = (tick * 1000000 + 14) // 15
+        if due <= pts[-1]:
+            assert next(p for p in pts if p >= due) in selected
+    forced = pts[2]
+    assert forced not in selected
+    assert sample_video_pts(asset, 0, pts[-1], TrackingConfig(), {forced}) == sorted({*selected, forced})
+
+
+def test_sampling_vfr_boundaries_duplicates_and_empty_range():
+    asset = {"frames_us": [13000, 30000, 30000, 87000, 210000, 800000, 900000]}
+    assert sample_video_pts(asset, 31000, 800000, TrackingConfig(), {210000}) == [87000, 210000, 800000]
+    assert sample_video_pts(asset, 31000, 86000, TrackingConfig(), set()) == []
+
+
+def test_sampling_matches_timestamp_rounding_and_emits_each_index_once(monkeypatch):
+    # Decimal probe timestamps and rational decoder PTS differ by 1 us at ties.
+    frame = SimpleNamespace(pts=625, time_base=Fraction(1, 2000000), width=4, height=4)
+    frame.reformat = lambda **kwargs: frame
+    frame.to_ndarray = lambda: np.zeros((4, 4), np.uint8)
+    container = SimpleNamespace(
+        streams=SimpleNamespace(video=[SimpleNamespace(time_base=Fraction(1, 2000000))]),
+        seek=lambda *args, **kwargs: None,
+        decode=lambda stream: iter([frame, frame]),
+    )
+    monkeypatch.setattr("tab_refiner.vision.av.open", lambda source: nullcontext(container))
+    records = list(
+        iter_video(
+            "unused", {"source_start_us": 0, "frames_us": [313]}, 313, 313, TrackingConfig(), {313}, Event()
+        )
+    )
+    assert [pts for pts, _ in records] == [313]
 
 
 def test_projective_frets_controls_and_nonuniform_strings():

@@ -1,0 +1,42 @@
+{
+  "algorithm": "fretboard-lk-3.3",
+  "evaluation_status": "Development/regression on isolated second copy, developer calibration; no independent trajectory or musical acceptance",
+  "source_resolution": [
+    1920,
+    1080
+  ],
+  "requested_sample_fps": 15,
+  "summary": {
+    "frames": 127,
+    "valid_frames": 127,
+    "coverage": 1.0,
+    "lost_frames": 0,
+    "source_frames": 503,
+    "source_frames_in_range": 503,
+    "valid_duration_us": 8438463,
+    "range_duration_us": 8452063,
+    "time_coverage": 0.9983909253870918
+  },
+  "first_checked_pts_us": 13600,
+  "project_revision_unchanged": true,
+  "cache_miss_then_two_hits": [
+    false,
+    true,
+    true
+  ],
+  "observed_ui_progress": {
+    "completed": 1,
+    "total": 127
+  },
+  "playwright_mcp": {
+    "first_checked_frame_jump": "passed",
+    "cached_run_selected": "passed"
+  },
+  "devtools": {
+    "tracking_post": 200,
+    "job_events": 200,
+    "result_get": 200,
+    "console": "Only favicon.ico 404; no JavaScript errors observed"
+  },
+  "scope": "Availability, not accuracy of physical grid; browser scenario is not a full 1080p performance benchmark"
+}
