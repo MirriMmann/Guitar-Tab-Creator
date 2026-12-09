@@ -1,0 +1,15 @@
+{
+  "release_id": "0.6.0-preview.1-20261209134153",
+  "directory": "artifacts\\stage6\\0.6.0-preview.1-20261209134153",
+  "installer": "artifacts\\stage6\\0.6.0-preview.1-20261209134153-Setup.exe",
+  "installer_sha256": "4e88d7a1c84f447fbfa80845e896d8cb98f9d7621a5712acc93a81c4aba29137",
+  "installer_bytes": 261348961,
+  "unpacked_bytes": 737503193,
+  "files": 4678,
+  "manifest_sha256": "a244f8949d3e111c824ec52735dd426233ac008019ffe1ab4b1977599372007f",
+  "source_commit": "486cb7c39b741d07556602f0a93da47f6853362c",
+  "source_dirty": false,
+  "tracking_source_matches": true,
+  "web_assets_match": true,
+  "distribution_status": "local-preview; independent GP7/mobile acceptance and complete redistribution source audit pending"
+}
