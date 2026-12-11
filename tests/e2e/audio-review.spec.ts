@@ -35,9 +35,33 @@ test('audio proposals require explicit review, survive reopening and respect loc
   const proposal=page.locator('.proposalCard[data-kind=pitch]');
   await expect(proposal).toHaveCount(1,{timeout:120000});
   await expect(proposal).toContainText('F♯4 → E4');
+  const overview=page.getByLabel('Сводка проверки',{exact:true}),filter=page.getByLabel('Фильтр предложений',{exact:true});
+  await expect(overview).toContainText('Принято: 0');
+  await overview.getByRole('button',{name:/Доступны для принятия/}).click();
+  await expect(filter).toHaveValue('actionable');
+  await expect(proposal).toHaveCount(1);
+  await expect(proposal).toContainText('Черновик:');
+  await overview.getByRole('button',{name:/Проверены/}).click();
+  await expect(filter).toHaveValue('decided');
+  await expect(page.getByText('В этой категории нет предложений.',{exact:true})).toBeVisible();
+  // The actionable category includes non-pitch proposals. Select the exact
+  // category for this real-analysis pitch fixture before focusing one card.
+  await filter.selectOption('pitch');
+  const nav=page.getByLabel('Навигация по предложениям',{exact:true});
+  await nav.getByRole('checkbox',{name:'Проверять по одному',exact:true}).check();
+  await expect(proposal).toHaveCount(1);
+  await nav.getByRole('button',{name:'К предложению',exact:true}).click();
+  const navWave=page.getByRole('slider',{name:/Звуковая волна/});
+  const at=Number(await navWave.getAttribute('aria-valuenow'));
+  await nav.getByRole('button',{name:'Перед атакой',exact:true}).click();
+  await expect.poll(async()=>Number(await navWave.getAttribute('aria-valuenow'))).toBeLessThanOrEqual(at);
+  await nav.getByRole('checkbox',{name:'Проверять по одному',exact:true}).uncheck();
   await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
   await proposal.getByLabel('Аппликатура предложения').selectOption('0');
   await proposal.getByRole('button',{name:'Принять',exact:true}).click();
+  await expect(overview).toContainText('Принято: 1');
+  await overview.getByRole('button',{name:/Проверены/}).click();
+  await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
   await page.getByLabel('Фильтр предложений').selectOption('all');
   await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
   await page.reload();await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
@@ -85,4 +109,163 @@ test('first attack anchor is reviewed explicitly, keeps GP rhythm and requires f
   await expect(page.locator('.anchorList>div')).toHaveCount(1);
   await page.getByRole('button',{name:'Отменить',exact:true}).click();
   await expect(page.locator('.anchorList>div')).toHaveCount(0);
+});
+
+
+test('manual anchors can be revisited and invalid points cannot change the project',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  await page.getByRole('button',{name:'Синхронизация',exact:true}).click();
+  const beat=page.getByLabel('Доля точки'),time=page.getByLabel('Время точки');
+  const add=page.getByRole('button',{name:'Добавить точку',exact:true});
+  await beat.fill('0');await time.fill('0.3');await add.click();
+  await expect(page.locator('.anchorList>div')).toHaveCount(1);
+  await expect(add).toBeDisabled();
+  await beat.fill('3');await time.fill('0.1');await expect(add).toBeDisabled();
+  await expect(page.getByText('Порядок точек противоречит времени записи.',{exact:true})).toBeVisible();
+  await time.fill('1.8');await add.click();await expect(page.locator('.anchorList>div')).toHaveCount(2);
+  await expect(page.getByText('Сохранённые точки: 2',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Перейти к точке 2',exact:true}).click();
+  await expect(page.getByRole('slider',{name:/Звуковая волна/})).toHaveAttribute('aria-valuenow','1.8');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  await page.getByRole('button',{name:'Перейти к точке 1',exact:true}).click();
+  await expect(page.getByRole('slider',{name:/Звуковая волна/})).toHaveAttribute('aria-valuenow','0.3');
+  await beat.fill('');await expect(add).toBeDisabled();
+  const after=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(after.revision).toBe(before.revision);expect(after.anchors).toEqual(before.anchors);
+  await page.getByRole('button',{name:'Редактировать точку 2',exact:true}).click();
+  const save=page.getByRole('button',{name:'Сохранить время точки',exact:true});
+  await expect(beat).toHaveAttribute('readonly','');
+  await expect(save).toBeDisabled();
+  await time.fill('0.2');await expect(save).toBeDisabled();
+  await time.fill('1.6');await expect(save).toBeEnabled();
+  await page.getByRole('button',{name:'Отменить редактирование',exact:true}).click();
+  const cancelled=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(cancelled.revision).toBe(after.revision);expect(cancelled.anchors).toEqual(after.anchors);
+  await page.getByRole('button',{name:'Редактировать точку 2',exact:true}).click();
+  await time.fill('1.6');await save.click();
+  await expect(page.locator('.anchorList>div').nth(1)).toContainText('1.600');
+  const edited=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(edited.anchors).toEqual([after.anchors[0],{...after.anchors[1],time_us:1600000}]);
+  expect(edited.score.score_json).toBe(after.score.score_json);
+  await page.reload();await page.getByRole('button',{name:'Синхронизация',exact:true}).click();
+  await expect(page.locator('.anchorList>div')).toHaveCount(2);
+  await expect(page.locator('.anchorList>div').nth(1)).toContainText('1.600');
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect(page.locator('.anchorList>div').nth(1)).toContainText('1.800');
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect(page.locator('.anchorList>div')).toHaveCount(1);
+});
+
+
+test('waveform zoom and precise navigation do not persist changes to the analysis range',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const wave=page.getByRole('slider',{name:/Звуковая волна/});
+  await wave.focus();await wave.press('Home');await expect(wave).toHaveAttribute('aria-valuenow','0');
+  await page.getByRole('button',{name:'+100 мс',exact:true}).click();
+  await expect(wave).toHaveAttribute('aria-valuenow','0.1');
+  await wave.press('ArrowRight');await expect(wave).toHaveAttribute('aria-valuenow','0.11');
+  await wave.press('Shift+ArrowRight');await expect(wave).toHaveAttribute('aria-valuenow','0.21');
+  await page.getByLabel('Масштаб волны',{exact:true}).selectOption('8');
+  await expect(page.getByRole('button',{name:'Сдвинуть вид вправо',exact:true})).toBeEnabled();
+  const window=page.getByLabel('Видимый интервал',{exact:true});
+  const initial=await window.innerText();
+  await page.getByRole('button',{name:'Сдвинуть вид вправо',exact:true}).click();
+  await expect(window).not.toHaveText(initial);
+  await page.getByRole('button',{name:'К курсору',exact:true}).click();await expect(window).toHaveText(initial);
+  await wave.press('End');await expect(wave).toHaveAttribute('aria-valuenow','3');
+  await expect(page.getByRole('button',{name:'+10 мс',exact:true})).toBeDisabled();
+  await wave.press('Home');await expect(wave).toHaveAttribute('aria-valuenow','0');
+  await expect(page.getByRole('button',{name:'−10 мс',exact:true})).toBeDisabled();
+  const after=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(after.revision).toBe(before.revision);expect(after.range).toEqual(before.range);
+  expect(after.anchors).toEqual(before.anchors);expect(after.score.score_json).toBe(before.score.score_json);
+});
+
+
+test('phrase range captures cursor boundaries and requires explicit commit',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const wave=page.getByRole('slider',{name:/Звуковая волна/}),start=page.getByLabel('Начало участка',{exact:true}),end=page.getByLabel('Конец участка',{exact:true});
+  const apply=page.getByRole('button',{name:'Задать',exact:true});
+  await wave.press('Home');await wave.press('Shift+ArrowRight');
+  await page.getByRole('button',{name:'Взять левую границу из курсора',exact:true}).click();
+  await expect(start).toHaveValue('0.1');
+  await wave.press('Shift+ArrowRight');await wave.press('Shift+ArrowRight');
+  await page.getByRole('button',{name:'Взять правую границу из курсора',exact:true}).click();
+  await expect(end).toHaveValue('0.3');await expect(page.getByText('Длительность: 0.200 с',{exact:true})).toBeVisible();
+  await end.fill('0.05');await expect(apply).toBeDisabled();
+  await end.fill('601');await expect(apply).toBeDisabled();
+  await end.fill('0.3');await expect(apply).toBeEnabled();
+  const draft=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(draft.revision).toBe(before.revision);expect(draft.range).toEqual(before.range);
+  await page.getByRole('button',{name:'Сбросить ввод',exact:true}).click();
+  await expect(start).toHaveValue(String(before.range.start_us/1e6));
+  await expect(end).toHaveValue(String(before.range.end_us/1e6));
+  await start.fill('0.1');await end.fill('0.3');await apply.click();
+  await expect(page.getByText('Границы сохранены. Повтор использует этот участок.',{exact:true})).toBeVisible();
+  const saved=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(saved.range).toEqual({start_us:100000,end_us:300000});
+  expect(saved.anchors).toEqual(before.anchors);expect(saved.score.score_json).toBe(before.score.score_json);
+  await page.getByRole('button',{name:'К началу участка',exact:true}).click();await expect(wave).toHaveAttribute('aria-valuenow','0.1');
+  await page.getByRole('button',{name:'К концу участка',exact:true}).click();await expect(wave).toHaveAttribute('aria-valuenow','0.3');
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect(end).toHaveValue(String(before.range.end_us/1e6));
+});
+
+
+test('focused review navigates a deterministic multi-proposal presentation fixture without writes',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  // Read-only API presentation fixture, not an algorithm accuracy test.
+  const id='review-navigation-fixture';
+  const proposals=[0,1,2].map(i=>({
+    id:`proposal-${i}`,kind:'pitch',event_id:before.events[i].id,
+    time_us:500000+i*500000,status:'pending',reason:`Fixture ${i+1}`,
+    actionable:i!==1,pitch_status:i===1?'insufficient':'strong_audio',
+    target_midi:64+i,before:{base_midi:66+i,string:1,fret:2+i,onset_us:i*500000},
+    alternatives:[{string:1,fret:i,midi:64+i}],
+  }));
+  await page.route(`**/api/v1/projects/${pid}/analyses`,route=>route.fulfill({json:[{id,created_at:'2026-12-11T00:00:00Z'}]}));
+  await page.route(`**/api/v1/projects/${pid}/analyses/${id}`,route=>route.fulfill({json:{
+    id,stale:false,input_revision:before.revision,warnings:[],config:{profile:'mono-clean',alignment:'order',fmin:65,fmax:1400,a4:440},
+    proposals,matches:[],alignment:{matched:3,unmatched:0,observations:3},
+    features:{frames:[{time_us:0,midi:null,raw_midi:null},{time_us:2000000,midi:64,raw_midi:64}],start_us:0,step_us:10000,spectrogram:[],spectrogram_step_us:10000,tuning_cents:null,cache_hit:false,preprocess:{pitch_scale:1},channel:{selected:0},warnings:[]},
+  }}));
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await expect(page.locator('.proposalCard')).toHaveCount(3);
+  const nav=page.getByLabel('Навигация по предложениям',{exact:true});
+  const next=nav.getByRole('button',{name:'Следующее предложение',exact:true}),prev=nav.getByRole('button',{name:'Предыдущее предложение',exact:true});
+  const wave=page.getByRole('slider',{name:/Звуковая волна/});
+  await nav.getByRole('checkbox',{name:'Проверять по одному',exact:true}).check();
+  await expect(page.locator('.proposalCard')).toHaveCount(1);
+  await expect(page.locator('.proposalCard')).toContainText('Fixture 1');
+  await expect(prev).toBeDisabled();
+  await next.click();await expect(page.locator('.proposalCard')).toContainText('Fixture 2');
+  await expect(wave).toHaveAttribute('aria-valuenow','1');
+  await nav.getByRole('button',{name:'Перед атакой',exact:true}).click();await expect(wave).toHaveAttribute('aria-valuenow','0.75');
+  await next.click();await expect(page.locator('.proposalCard')).toContainText('Fixture 3');await expect(next).toBeDisabled();
+  await prev.click();await expect(page.locator('.proposalCard')).toContainText('Fixture 2');
+  await page.getByLabel('Фильтр предложений',{exact:true}).selectOption('actionable');
+  await expect(page.locator('.proposalCard')).toContainText('Fixture 1');
+  await next.click();await expect(page.locator('.proposalCard')).toContainText('Fixture 3');await expect(next).toBeDisabled();
+  await page.getByLabel('Фильтр предложений',{exact:true}).selectOption('decided');
+  await expect(page.locator('.proposalCard')).toHaveCount(0);await expect(next).toBeDisabled();await expect(prev).toBeDisabled();
+  const after=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(after.revision).toBe(before.revision);expect(after.range).toEqual(before.range);
+  expect(after.anchors).toEqual(before.anchors);expect(after.score.score_json).toBe(before.score.score_json);
 });

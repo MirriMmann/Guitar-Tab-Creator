@@ -1,0 +1,44 @@
+# Stage 6.12 — synchronization and review UX preview
+
+This is a limited UI-only contribution, not completion or acceptance of stage
+6.12. Base: 8203bdacf052f93ea967518772de062549531846. Extracted from the fork's
+research branch at 14ac20c8be546938924b5306d9b17e37135cc29b. All five source/test files
+were identical between upstream base and R9 before the UI work. No experimental
+inference modules, research benchmarks, dataset downloads, or workflow changes
+are included.
+
+## Changes
+- Numbered synchronization points on the waveform and explicit seek to a point.
+- Manual anchor time editing with the original rational beat preserved, local
+  validation, revision-scoped edit state and existing undo history.
+- View-only waveform zoom (1–32x), panning, recentering, and keyboard/button
+  navigation in 10/100 ms increments. Cached peak resolution is unchanged.
+- Explicit start/end capture, duration, reset and range validation. Existing
+  range drag remains a commit; range input changes require explicit Apply.
+  Starting repeat playback outside the saved range seeks to its beginning.
+- Review summary and filters for actionable, blocked and decided proposals;
+  original fingering, blocked explanation and optional single-proposal mode.
+  Context seek goes up to 250 ms before the proposal, without starting playback
+  or changing saved analysis boundaries.
+
+Existing backend validation, manual acceptance, stale analysis, fingering and
+lock gates, GP export, history, media storage and dependencies are unchanged.
+No auto-accept or experimental algorithm promotion.
+
+## Verification
+Use the existing hosted CI on this exact branch, including Python, Node build,
+Playwright, GP7 recorded-artifact checks and Windows installer smoke. No local
+PC used. Latest verified research-branch complete CI before navigator:
+48842368098 (190 Python tests on each platform, 13 browser tests).
+Navigator multi-proposal fixture passed on 48844429862; the real-analysis
+test required an exact pitch-category filter. The corrected test is included.
+The isolated UI-only branch must independently pass; inherited CI is not proof
+of that. The multi-proposal fixture is presentation evidence, not DSP accuracy.
+
+Research motivation and limitations:
+https://github.com/kymuco/Guitar-Tab-Creator/blob/14ac20c8be546938924b5306d9b17e37135cc29b/docs/research/handoff-r0-r9.md
+
+Manual visual review, actual musician timing/usability, real GP playback and
+independent mobile acceptance are still pending. Loop timing is frame-driven,
+not sample-accurate. Serena and interactive browser/DevTools checks were not
+available; source inspection and hosted CI were used. No binary release.
