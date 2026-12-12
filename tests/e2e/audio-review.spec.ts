@@ -267,6 +267,8 @@ test('phrase range captures cursor boundaries and requires explicit commit',asyn
 test('focused review navigates a deterministic multi-proposal presentation fixture without writes',async({page})=>{
   await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
   const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
   const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
   // Read-only API presentation fixture, not an algorithm accuracy test.
@@ -280,7 +282,7 @@ test('focused review navigates a deterministic multi-proposal presentation fixtu
   }));
   await page.route(`**/api/v1/projects/${pid}/analyses`,route=>route.fulfill({json:[{id,created_at:'2026-12-11T00:00:00Z'}]}));
   await page.route(`**/api/v1/projects/${pid}/analyses/${id}?performance=true`,route=>route.fulfill({json:{
-    id,project_id:pid,stale:false,input_revision:before.revision,warnings:[],config:{profile:'mono-clean',alignment:'order',fmin:65,fmax:1400,a4:440},
+    id,project_id:pid,asset_id:before.assets[0].id,stale:false,input_revision:before.revision,warnings:[],config:{profile:'mono-clean',alignment:'order',fmin:65,fmax:1400,a4:440},
     proposals,matches:[],alignment:{matched:3,unmatched:0,observations:3},
     features:{frames:[{time_us:0,midi:null,raw_midi:null},{time_us:2000000,midi:64,raw_midi:64}],start_us:0,step_us:10000,spectrogram:[],spectrogram_step_us:10000,tuning_cents:null,cache_hit:false,preprocess:{pitch_scale:1},channel:{selected:0},warnings:[]},
   }}));
@@ -632,6 +634,8 @@ test('selected note inspector explains evidence without changing the score or by
 test('manual-only review is neither blocked nor automatically actionable in guided review',async({page})=>{
   await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
   const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
   const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
   const id='manual-category-fixture';
@@ -644,7 +648,7 @@ test('manual-only review is neither blocked nor automatically actionable in guid
   }));
   await page.route(`**/api/v1/projects/${pid}/analyses`,route=>route.fulfill({json:[{id,created_at:'2026-12-12T00:00:00Z'}]}));
   await page.route(`**/api/v1/projects/${pid}/analyses/${id}?performance=true`,route=>route.fulfill({json:{
-    id,project_id:pid,stale:false,input_revision:before.revision,warnings:[],
+    id,project_id:pid,asset_id:before.assets[0].id,stale:false,input_revision:before.revision,warnings:[],
     config:{profile:'mono-clean',alignment:'order',fmin:65,fmax:1400,a4:440},proposals,matches:[],
     alignment:{matched:3,unmatched:0,observations:3},
     features:{frames:[{time_us:0,midi:null,raw_midi:null},{time_us:2000000,midi:64,raw_midi:64}],start_us:0,step_us:10000,spectrogram:[],spectrogram_step_us:10000,tuning_cents:null,cache_hit:false,preprocess:{pitch_scale:1},channel:{selected:0},warnings:[]}

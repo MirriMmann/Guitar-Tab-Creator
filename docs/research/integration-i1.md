@@ -27,3 +27,23 @@ E1 backend retained exactly. Review logic copied from stage 6.10, not
 older G1. API review authority unchanged. No independent security audit,
 Serena or interactive visual acceptance available. Skill guidance informed
 progressive disclosure, semantics separation, verification and review.
+
+## Recording identity gate (pilot hardening)
+During manual review after I1 code review, noticed the active sound is
+frontend state (audioId), while analysis fingerprint covers the whole asset
+list, not the current playback choice. Selecting a different already-ready
+asset therefore does not stale a saved analysis. main.tsx seek targets the
+currently selected sound. A musician could hear another recording while
+reviewing proposals or the evidence inspector. Gate the entire result panel
+(including seek links and review actions) on matching project and recording
+identity; retain the history picker and new-analysis action. Show the actual
+analyzed asset name and how to return to it. No automatic playback switch,
+no command or server fingerprint change. This is a UI integrity guard,
+not a new authorization boundary. API callers still use the existing review
+contract; this does not prove actual listening or enforce playback mode.
+Two presentation fixtures now include a real imported asset and matching
+asset_id; no mock without source identity can stand in for valid review.
+Test-only baseline ccc7d862f24f60fc22efd7f87fb5b9a61f43ab57, CI 48976689290; two distinct real WAV
+imports, select another sound, suppress all result interactions, switch back,
+verify project unchanged and existing review available. RED and GREEN must
+be verified from exact revision logs. No UI MCP available.
