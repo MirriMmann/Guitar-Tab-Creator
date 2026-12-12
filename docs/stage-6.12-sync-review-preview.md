@@ -76,3 +76,20 @@ CI outcomes must be observed before asserting RED/GREEN. Manual differential
 review traced create -> public_project -> Apply -> project history -> media
 attach. No claim of exhaustive PR correctness or independent security audit;
 Serena and interactive Playwright MCP unavailable. CI only.
+
+## Third Codex review: reset edited text
+Finding: https://github.com/MirriMmann/Guitar-Tab-Creator/pull/1#discussion_r4897892570
+Numeric comparison is appropriate for a changed effective interval, but not
+for deciding whether a text field needs resetting. Empty/whitespace strings
+and negative sub-microsecond numbers may convert or round to zero, while
+text such as 0.0 is valid but noncanonical. Compute reset availability from
+raw input versus the exact strings restored by resetRange. Keep rangeValid,
+rangeChanged, explicit Apply and server-side behavior unchanged.
+Test-only baseline 9501303cc605c1c53182d466bd0fdbe3db456362 on test/range-reset-regression (CI 48959775227).
+Real browser test covers nine invalid/valid edited text cases, disabled reset
+for canonical values, no command dispatch, unchanged revision, range_auto,
+GP and anchors. The numeric predicate counterexamples were reproduced
+separately; full baseline and patched browser outcomes remain to be observed.
+Previous fix fba1204 verified RED (48956121608: expected range_auto false,
+received true) and GREEN (48956200276: 130 Python per OS, 17 UI, installer).
+No dependency, backend or workflow changes.
