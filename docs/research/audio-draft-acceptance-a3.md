@@ -38,3 +38,9 @@ Manual review: only benchmark/test/workflow files added, existing
 runtime/API/auth/project persistence unchanged. CI uses fixed public
 archives and read-only repository permissions. No additional runtime
 dependencies, no private recordings, no independent audit or ARA seal.
+
+Test-only baseline 379fa8893dcf12821f141d9eb8c4cf098cfee60c. Frozen helper files copied verbatim
+from D4c 8a07b0df7000ac2a707d28b99b2b798186e2f9a1. A3 invokes the real A2 preview function,
+not the HTTP transport or media attachment (already exercised in A2).
+Duration and timing metrics are based on the returned GP grid, not raw
+acoustic observations. No algorithm or application code changed.
