@@ -1,0 +1,26 @@
+{
+  "release_id": "0.6.0-preview.1-20261212140652",
+  "directory": "artifacts\\stage6\\0.6.0-preview.1-20261212140652",
+  "installer": "artifacts\\stage6\\0.6.0-preview.1-20261212140652-Setup.exe",
+  "installer_sha256": "9355c5a4c1e836770cb79cc7ec735638249d642ef3af98a6ce2cc244ab32e6d0",
+  "installer_bytes": 261364223,
+  "unpacked_bytes": 737552413,
+  "files": 4681,
+  "manifest_sha256": "f9a0a16a455c3f3e68f92fdefb1707d43b33b8bf927da1ae69f72ba8a750e2f2",
+  "source_commit": "53febf9ad966e924dbca2b16e73aaf0f3f441c6a",
+  "source_dirty": false,
+  "automatic_hand_sources_match": {
+    "src/tab_refiner/automatic_hand.py": true,
+    "src/tab_refiner/fusion.py": true,
+    "src/tab_refiner/analysis.py": true,
+    "src/tab_refiner/vision.py": true,
+    "src/tab_refiner/cli.py": true,
+    "src/tab_refiner/maintenance.py": true,
+    "src/tab_refiner/backup.py": true
+  },
+  "web_assets_match": true,
+  "web_assets_checked": 3,
+  "quick_start_match": true,
+  "payload_detector_probe": "passed; isolated bundled Python; visible range and unknown contact",
+  "distribution_status": "local-preview; independent GP7/mobile acceptance and complete redistribution source audit pending"
+}
