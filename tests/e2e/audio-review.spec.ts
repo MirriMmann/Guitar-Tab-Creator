@@ -415,3 +415,50 @@ test('range reset restores all edited text including empty zero-bound drafts wit
   expect(after.score.score_json).toBe(initial.score.score_json);
   expect(after.anchors).toEqual(initial.anchors);
 });
+
+
+test('waveform controls and phrase editor remain inside the panel across viewport sizes',async({page})=>{
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const panel=page.locator('.wavePanel');
+  const targets=[
+    page.getByRole('slider',{name:/Звуковая волна/}),
+    page.getByLabel('Масштаб волны',{exact:true}),
+    page.getByRole('button',{name:'+100 мс',exact:true}),
+    page.getByRole('button',{name:'Воспроизвести',exact:true}),
+    page.getByRole('button',{name:'Повтор участка',exact:true}),
+    page.getByLabel('Начало участка',{exact:true}),
+    page.getByLabel('Конец участка',{exact:true}),
+    page.getByRole('button',{name:'Задать',exact:true}),
+    page.getByRole('button',{name:'Сбросить ввод',exact:true}),
+  ];
+  for(const size of [{width:1280,height:720},{width:1920,height:1080},{width:1024,height:768},{width:801,height:600},{width:390,height:844}]){
+    await page.setViewportSize(size);
+    for(const target of targets){
+      await expect(target).toBeVisible();
+      // Check actual clipping, not merely DOM visibility/action auto-scroll.
+      await expect.poll(()=>target.evaluate(el=>{
+        const outer=el.closest('.wavePanel')!;
+        const a=el.getBoundingClientRect(),b=outer.getBoundingClientRect();
+        return a.width>0&&a.height>0&&a.top>=b.top-1&&a.bottom<=b.bottom+1&&a.left>=b.left-1&&a.right<=b.right+1;
+      }),{message:`Control must fit inside waveform panel at ${size.width}x${size.height}`}).toBe(true);
+    }
+    await expect.poll(()=>panel.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    const loop=page.getByRole('button',{name:'Повтор участка',exact:true});
+    await loop.scrollIntoViewIfNeeded();
+    await expect.poll(()=>loop.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    })).toBe(true);
+    await loop.click();await expect(loop).toHaveAttribute('aria-pressed','true');
+    await loop.click();await expect(loop).toHaveAttribute('aria-pressed','false');
+    const apply=page.getByRole('button',{name:'Задать',exact:true});
+    await apply.scrollIntoViewIfNeeded();
+    await expect.poll(()=>apply.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    })).toBe(true);
+  }
+});
