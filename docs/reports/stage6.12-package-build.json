@@ -1,0 +1,26 @@
+{
+  "release_id": "0.6.0-preview.1-20261212160023",
+  "directory": "artifacts\\stage6\\0.6.0-preview.1-20261212160023",
+  "installer": "artifacts\\stage6\\0.6.0-preview.1-20261212160023-Setup.exe",
+  "installer_sha256": "6e505c38a4d672f29d58291494cc0dbf43d063c8f1dd44ce7364d3f02501e38a",
+  "installer_bytes": 261376369,
+  "unpacked_bytes": 737595833,
+  "files": 4682,
+  "manifest_sha256": "0660ba43a9fd9613e316296cfb1ebb6a6bfa63d5e8a4407a8a9e80feb86a4f19",
+  "source_commit": "932e50e4275b7fef54806a08b014813b893a5c41",
+  "source_dirty": false,
+  "backend_sources_match": {
+    "src/tab_refiner/api.py": true,
+    "src/tab_refiner/performance_model.py": true,
+    "src/tab_refiner/automatic_hand.py": true,
+    "src/tab_refiner/analysis.py": true,
+    "src/tab_refiner/fusion.py": true,
+    "src/tab_refiner/vision.py": true,
+    "src/tab_refiner/maintenance.py": true,
+    "src/tab_refiner/backup.py": true
+  },
+  "web_assets_match": true,
+  "web_assets_checked": 3,
+  "quick_start_match": true,
+  "distribution_status": "local-preview; independent GP7/mobile acceptance and complete redistribution source audit pending"
+}

@@ -1,0 +1,18 @@
+{
+  "release_id": "0.6.0-preview.1-20261212160023",
+  "runtime_path": "installed runtime, not workspace .venv",
+  "path_contains_dev_tools": false,
+  "proxy": "unreachable; loopback explicitly bypassed",
+  "python": "3.12.16",
+  "media_preparation": "passed",
+  "audio_child_process": "passed",
+  "manual_review_and_undo": "passed",
+  "performance_view_snapshot_and_review": "passed",
+  "export_gp_midi_json": "passed",
+  "backup_restore": "passed",
+  "cache_cleanup_preserves_project": "passed",
+  "selected_project_deletion_preserves_other_projects": "passed",
+  "hard_crash_recovery": "passed",
+  "network_scope": "no installer download at runtime; browser outbound blocking tested separately; OS NIC not disabled",
+  "uninstall_preserves_data": "passed"
+}
