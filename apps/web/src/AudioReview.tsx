@@ -19,24 +19,59 @@ type Fusion={visual_segments:number;segments:{event_id:string;onset_us:number;pa
 type Analysis={id:string;project_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
 const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
 
-export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,onError,selectedEventId}:{selectedEventId:string|null;project:Project;asset:Asset|undefined;job:Job|null;busy:boolean;time:number;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;onError:(message:string)=>void}){
+export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId}:{selectedEventId:string;guided:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;job:Job|null;busy:boolean;time:number;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;onError:(message:string)=>void}){
   const [result,setResult]=useState<Analysis|null>(null),[profile,setProfile]=useState('mono-clean'),[mode,setMode]=useState('order'),[channel,setChannel]=useState('auto'),[speedPitch,setSpeedPitch]=useState('preserved');
   const [filter,setFilter]=useState('pending'),[running,setRunning]=useState(false),[history,setHistory]=useState<{id:string;created_at:string}[]>([]);
   const [techniques,setTechniques]=useState(false);
+  const [focused,setFocused]=useState(guided),[advanced,setAdvanced]=useState(false),[diagnosticsOpen,setDiagnosticsOpen]=useState(false);
+  const [cursor,setCursor]=useState<{analysisId:string;proposalId:string;index:number}|null>(null);
+  const changeFilter=(next:string)=>{setFilter(next);setCursor(null);};
   const [fusionMode,setFusionMode]=useState('off'),[videoId,setVideoId]=useState('');
   const videos=project.assets.filter(a=>a.has_video&&a.status==='ready'),video=videos.find(a=>a.id===videoId)||videos[0];
   const neck=useNeckTracking(project,video,job,onError);
   const currentProject=useRef(project.id),request=useRef(0);currentProject.current=project.id;
   const load=async(id:string)=>{const order=++request.current;try{const value=await api<Analysis>(`/projects/${project.id}/analyses/${id}?performance=true`);if(currentProject.current===project.id&&order===request.current)setResult(value);}catch(e){if(currentProject.current===project.id)onError(String(e));}};
-  useEffect(()=>{let disposed=false;request.current++;setResult(null);setHistory([]);api<typeof history>(`/projects/${project.id}/analyses`).then(list=>{if(disposed)return;setHistory(list);if(list.length)void load(list.at(-1)!.id);}).catch(e=>{if(!disposed)onError(String(e));});return()=>{disposed=true;};},[project.id]);
+  useEffect(()=>{let disposed=false;request.current++;setResult(null);setHistory([]);setCursor(null);api<typeof history>(`/projects/${project.id}/analyses`).then(list=>{if(disposed)return;setHistory(list);if(list.length)void load(list.at(-1)!.id);}).catch(e=>{if(!disposed)onError(String(e));});return()=>{disposed=true;};},[project.id]);
+  useEffect(()=>{setFocused(guided);setFilter('pending');setCursor(null);setAdvanced(false);setDiagnosticsOpen(false);},[project.id,guided]);
   useEffect(()=>{if(result)void load(result.id);},[project.revision]);
   useEffect(()=>{if(job?.analysis_id&&job.status==='completed'){void load(job.analysis_id);api<typeof history>(`/projects/${project.id}/analyses`).then(setHistory).catch(()=>{});}},[job?.id,job?.status]);
   const active=!!job&&['queued','running'].includes(job.status);
+  const proposals=result?.proposals||[];
+  const pending=proposals.filter(p=>p.status==='pending');
+  const actionable=pending.filter(p=>p.actionable);
+  const manual=pending.filter(p=>!p.actionable&&p.manual_reviewable);
+  const blocked=pending.filter(p=>!p.actionable&&!p.manual_reviewable);
+  const accepted=proposals.filter(p=>p.status==='accepted');
+  const rejected=proposals.filter(p=>p.status==='rejected');
+  const visible=proposals.filter(p=>filter==='all'||(filter==='pending'&&p.status==='pending')||(filter==='actionable'&&p.status==='pending'&&p.actionable)||(filter==='manual'&&p.status==='pending'&&!p.actionable&&p.manual_reviewable)||(filter==='blocked'&&p.status==='pending'&&!p.actionable&&!p.manual_reviewable)||(filter==='decided'&&(p.status==='accepted'||p.status==='rejected'))||p.kind===filter);
+  const currentIndex=(()=>{
+    if(!visible.length)return -1;
+    if(!cursor||cursor.analysisId!==result?.id)return 0;
+    const same=visible.findIndex(p=>p.id===cursor.proposalId);
+    return same>=0?same:Math.min(cursor.index,visible.length-1);
+  })();
+  const currentProposal=visible[currentIndex];
+  const shown=focused?(currentProposal?[currentProposal]:[]):visible;
+  const chooseProposal=(index:number,seek:boolean)=>{
+    const p=visible[index];if(!p||!result)return;
+    setCursor({analysisId:result.id,proposalId:p.id,index});
+    if(seek)onSeek(p.time_us/1e6,p.event_id||undefined);
+  };
+  // Seek before the note without touching the saved analysis/loop range.
+  const seekContext=()=>{
+    if(!currentProposal||!result)return;
+    const t=currentProposal.time_us;
+    const floor=Math.max(0,Math.min(t,result.features.start_us));
+    onSeek(Math.max(floor,t-250000)/1e6,currentProposal.event_id||undefined);
+  };
   const start=async()=>{if(!asset)return;setRunning(true);try{onJob(await api<Job>(`/projects/${project.id}/analyze`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID(),config:{profile,alignment:mode,channel,speed_pitch:speedPitch,fusion:fusionMode,tracking_id:fusionMode==='manual'?neck.result?.id:null,techniques}})));}catch(e){onError((e as Error).message);}finally{setRunning(false);}};
   return <section className="audioReview settingsPanel"><span className="eyebrow accent">ЗВУК + ЧЕРНОВИК</span><h3>Аудиосверка</h3><p>Анализ выбранного участка. Предложения применяются после вашего подтверждения; струна и лад требуют отдельного выбора.</p>
-    <div className="formGrid"><label>Запись<select aria-label="Профиль аудио" value={profile} onChange={e=>setProfile(e.target.value)}><option value="mono-clean">Гитара / бас без фонограммы</option><option value="mix">С фонограммой</option></select></label><label>Черновик<select aria-label="Режим выравнивания" value={mode} onChange={e=>setMode(e.target.value)}><option value="order">Доверять порядку нот</option><option value="rhythm">Ритм примерно верный</option></select></label><label>Канал<select aria-label="Канал анализа" value={channel} onChange={e=>setChannel(e.target.value)}><option value="auto">Автовыбор</option><option value="left">Левый / моно</option><option value="right">Правый</option><option value="sum">Сумма каналов</option></select></label><label>Высота при замедлении<select aria-label="Высота при замедлении" value={speedPitch} onChange={e=>setSpeedPitch(e.target.value)}><option value="preserved">Сохранялась</option><option value="changed">Менялась со скоростью</option><option value="unknown">Неизвестно</option></select></label></div>
+    {guided&&<section className="guidedFlow" aria-label="Пошаговая сверка"><div className="guidedHeading"><strong>Пошаговая сверка</strong><button type="button" className="secondary" onClick={onExitGuided}>Обычный режим</button></div><p role="status">{!asset?'Добавьте запись со звуком.':active||running?'Идёт анализ участка.':!result?'Проверьте тип записи и черновика, затем запустите анализ.':result.stale?'Запись или черновик изменились. Повторите анализ.':pending.length?'Прослушайте спорные места по одному. Решение остаётся за вами.':'Проверка предложений завершена. Прослушайте результат перед экспортом.'}</p></section>}
+    <div className="formGrid"><label>Запись<select aria-label="Профиль аудио" value={profile} onChange={e=>setProfile(e.target.value)}><option value="mono-clean">Гитара / бас без фонограммы</option><option value="mix">С фонограммой</option></select></label><label>Черновик<select aria-label="Режим выравнивания" value={mode} onChange={e=>setMode(e.target.value)}><option value="order">Доверять порядку нот</option><option value="rhythm">Ритм примерно верный</option></select></label></div>
+    {guided&&<><button type="button" className="secondary full guidedDisclosure" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}>Дополнительные параметры</button><small className="guidedConfig">Канал: {({auto:'автовыбор',left:'левый / моно',right:'правый',sum:'сумма'} as Record<string,string>)[channel]} · Высота: {({preserved:'сохранена',changed:'менялась',unknown:'неизвестно'} as Record<string,string>)[speedPitch]} · {techniques?'с техниками':'без техник'} · {fusionMode==='manual'?'ручная область руки':'звук + черновик'}</small></>}
+    {(!guided||advanced)&&<><div className="formGrid"><label>Канал<select aria-label="Канал анализа" value={channel} onChange={e=>setChannel(e.target.value)}><option value="auto">Автовыбор</option><option value="left">Левый / моно</option><option value="right">Правый</option><option value="sum">Сумма каналов</option></select></label><label>Высота при замедлении<select aria-label="Высота при замедлении" value={speedPitch} onChange={e=>setSpeedPitch(e.target.value)}><option value="preserved">Сохранялась</option><option value="changed">Менялась со скоростью</option><option value="unknown">Неизвестно</option></select></label></div>
     <label className="check"><input aria-label="Кандидаты техник" type="checkbox" checked={techniques} onChange={e=>setTechniques(e.target.checked)}/>Измерять бенды, слайды и вибрато</label>
-    <label>Источники<select aria-label="Источники анализа" value={fusionMode} onChange={e=>setFusionMode(e.target.value)}><option value="off">Звук + черновик</option><option value="manual">Звук + видео + черновик · ручная область</option></select></label>
+    <label>Источники<select aria-label="Источники анализа" value={fusionMode} onChange={e=>setFusionMode(e.target.value)}><option value="off">Звук + черновик</option><option value="manual">Звук + видео + черновик · ручная область</option></select></label></>}
     {fusionMode==='manual'&&<><label>Видео для руки<select aria-label="Видео для руки" value={video?.id||''} onChange={e=>setVideoId(e.target.value)}>{videos.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>{!!neck.history.length&&<label>Трекинг для объединения<select aria-label="Трекинг для объединения" value={neck.result?.id||''} onChange={e=>neck.select(e.target.value)}>{neck.history.map((h,i)=><option key={h.id} value={h.id}>Запуск {i+1}</option>)}</select></label>}
       {(!neck.result||neck.result.stale)&&<p className="analysisWarning">Сначала разметьте и отследите область руки во вкладке «Гриф». Нужен актуальный трекинг.</p>}
       {video&&<HandRanges project={project} asset={video} busy={busy||active} time={time} onCommand={onCommand} onSeek={onSeek} onError={onError}/>}
@@ -48,13 +83,39 @@ export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,
       {result.stale&&<p className="analysisWarning" role="status">Входы изменились после анализа. Повторите анализ перед принятием правок.</p>}
       <EvidenceInspector project={project} selectedEventId={selectedEventId} analysis={result} onSeek={onSeek}/>
       {result.alignment.synchronization&&<Synchronization data={result.alignment.synchronization} onSeek={t=>onSeek(t)}/>}
-      {result.fusion&&<FingeringPaths fusion={result.fusion} onSeek={onSeek}/>}
+      {guided&&<button type="button" className="secondary full guidedDisclosure" aria-expanded={diagnosticsOpen} onClick={()=>setDiagnosticsOpen(!diagnosticsOpen)}>Подробности анализа</button>}
+      {(!guided||diagnosticsOpen)&&<>{result.fusion&&<FingeringPaths fusion={result.fusion} onSeek={onSeek}/>}
       <AudioPlot analysis={result} time={time} onSeek={onSeek}/>
-      <small>Линия — непрерывная высота · фон — спектр. Щелчок переводит запись к этому времени.</small>
+      <small>Линия — непрерывная высота · фон — спектр. Щелчок переводит запись к этому времени.</small></>}
       {result.features.tuning_cents!==null&&<small>Отклонение устойчивых участков от полутона: {result.features.tuning_cents.toFixed(1)} цента. Это не определение строя всех струн.</small>}
       {result.warnings.filter(w=>w!==result.alignment.synchronization?.fallback_reason).map((w,i)=><p className="analysisWarning" key={i}>{w}</p>)}
-      <label>Показать<select aria-label="Фильтр предложений" value={filter} onChange={e=>setFilter(e.target.value)}><option value="pending">Требуют проверки</option><option value="pitch">Высота</option><option value="fingering">Аппликатура</option><option value="timing">Время</option><option value="technique">Техники</option><option value="all">Все, включая решения</option></select></label>
-      <div className="proposalList">{result.proposals.filter(p=>filter==='all'||filter==='pending'&&p.status==='pending'||p.kind===filter).map(p=><ProposalCard key={`${p.id}-${project.revision}`} proposal={p} disabled={busy||result.stale} onSeek={()=>onSeek(p.time_us/1e6,p.event_id||undefined)} onReview={async(decision,choice)=>{const updated=await onCommand('review',{analysis_id:result.id,proposal_id:p.id,decision,choice});if(updated)void load(result.id);}}/>)}{!result.proposals.length&&<p>Расхождений не найдено. Это не подтверждение правильности всей партии.</p>}</div>
+      <section className="reviewOverview" aria-label="Сводка проверки">
+        <strong>Проверка предложений</strong>
+        <div className="reviewCounts">
+          <button type="button" aria-pressed={filter==='actionable'} onClick={()=>changeFilter('actionable')}><b>{actionable.length}</b><span>Доступны для принятия</span></button>
+          <button type="button" aria-pressed={filter==='manual'} onClick={()=>changeFilter('manual')}><b>{manual.length}</b><span>Ручное подтверждение</span></button>
+          <button type="button" aria-pressed={filter==='blocked'} onClick={()=>changeFilter('blocked')}><b>{blocked.length}</b><span>Заблокированы</span></button>
+          <button type="button" aria-pressed={filter==='decided'} onClick={()=>changeFilter('decided')}><b>{accepted.length+rejected.length}</b><span>Проверены</span></button>
+        </div>
+        <small>Принято: {accepted.length} · отклонено: {rejected.length} · ожидают решения: {pending.length}</small>
+        <small>{result.stale?'Анализ устарел; ни одно предложение сейчас нельзя принять.':'Доступность принятия не означает доказанную правильность. Проверьте запись и выберите аппликатуру.'}</small>
+      </section>
+      <label>Показать<select aria-label="Фильтр предложений" value={filter} onChange={e=>changeFilter(e.target.value)}><option value="pending">Требуют проверки</option><option value="actionable">Доступны для принятия</option><option value="manual">Ручное подтверждение</option><option value="blocked">Заблокированы</option><option value="decided">Принятые и отклонённые</option><option value="pitch">Высота</option><option value="fingering">Аппликатура</option><option value="timing">Время</option><option value="technique">Техники</option><option value="all">Все, включая решения</option></select></label>
+      <section className="reviewNavigator" aria-label="Навигация по предложениям">
+        <label className="check"><input type="checkbox" checked={focused} onChange={e=>setFocused(e.target.checked)}/>Проверять по одному</label>
+        {focused&&<>
+          <div className="reviewNavRow">
+            <button type="button" disabled={currentIndex<=0} aria-label="Предыдущее предложение" onClick={()=>chooseProposal(currentIndex-1,true)}>‹ Назад</button>
+            <span role="status">{currentIndex<0?'Нет предложений':`${currentIndex+1} из ${visible.length}`}</span>
+            <button type="button" disabled={currentIndex<0||currentIndex>=visible.length-1} aria-label="Следующее предложение" onClick={()=>chooseProposal(currentIndex+1,true)}>Далее ›</button>
+          </div>
+          {currentProposal&&<><div className="reviewNavRow">
+            <button type="button" onClick={()=>chooseProposal(currentIndex,true)}>К предложению</button>
+            <button type="button" onClick={seekContext}>Перед атакой</button>
+          </div><small>«Перед атакой» — переход до 250 мс назад в пределах начала анализа. Затем включите воспроизведение. Участок и решения не меняются.</small></>}
+        </>}
+      </section>
+      <small className="reviewVisibleCount" role="status">Показано: {shown.length} из {proposals.length}</small><div className="proposalList">{shown.map(p=><ProposalCard key={`${result.id}-${p.id}-${project.revision}`} proposal={p} disabled={busy||result.stale} onSeek={()=>{chooseProposal(visible.findIndex(v=>v.id===p.id),true);}} onReview={async(decision,choice)=>{const updated=await onCommand('review',{analysis_id:result.id,proposal_id:p.id,decision,choice});if(updated)void load(result.id);}}/>)}{!proposals.length?<p>Расхождений не найдено. Это не подтверждение правильности всей партии.</p>:!visible.length&&<p role="status">В этой категории нет предложений.</p>}</div>
     </>}
   </section>;
 }
@@ -67,6 +128,7 @@ function ProposalCard({proposal:p,disabled,onSeek,onReview}:{proposal:Proposal;d
     {pitchKind&&p.before&&<h4>{pitch(p.before.base_midi)} → {pitch(p.accepted_midi??(choice!==''?selected?.midi:undefined)??p.target_midi!)}</h4>}
     {p.kind==='timing'&&p.before&&<h4>{seconds(p.before.onset_us)} → {seconds(p.target_onset_us!)} с</h4>}
     {p.kind==='sync_anchor'&&<h4>Первая нота → {seconds(p.target_onset_us!)} с</h4>}
+    {pitchKind&&p.before&&<small className="reviewBefore">Черновик: {p.before.string} струна · {p.before.fret} лад</small>}
     <span className="miniTag">{p.status==='accepted'?'ПРИНЯТО ВРУЧНУЮ':p.status==='rejected'?'ОТКЛОНЕНО':choice!==''&&selected?.requires_pitch_confirmation?'НЕОДНОЗНАЧНАЯ ВЫСОТА':p.pitch_status==='strong_audio'?'УСТОЙЧИВАЯ ВЫСОТА':p.pitch_status==='insufficient'?'НЕДОСТАТОЧНО ДАННЫХ':'ЕСТЬ АЛЬТЕРНАТИВЫ'}</span><p>{p.reason}</p>
     {p.kind==='technique'&&p.measurement&&<TechniqueCandidate proposal={p as Proposal&TechniqueProposal} disabled={disabled||!p.actionable||p.status!=='pending'} onReview={onReview}/>}
     {p.pitch_hypotheses&&<PitchEvidence hypotheses={p.pitch_hypotheses} locked={!!p.blocked_by_locks}/>}
