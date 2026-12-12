@@ -1,0 +1,105 @@
+# A6 — durable progressive transcription evidence (design / not implemented)
+
+Base A5 7b4d8c412c3e6539b8bc744f1fe3bfdf7c5018ce.
+Observed A5 evaluation 49008944444: 24/24 GP exports, 1177/1615
+reference attacks matched, 1634 predictions, precision .720318,
+delivered recall .728793, F1 .724531, retention .947796.
+90 excluded observations: 75 attack collisions, 15 unplayable pitches.
+Relative gate passed, absolute A3 precision gate did not. The corpus
+is reused GuitarSet, supplied filename BPM; no new accuracy claim.
+A5 Workstation 49008944349 failed one UI test. Stabilization is a
+separate branch fix/audio-review-revision-sync; do not integrate A6
+into the application until that regression and full CI are resolved.
+
+## Product intent
+
+A musician starts from recording, gets an explicitly provisional
+playable score, and can revisit unresolved observations without
+repeating analysis or losing evidence. A GP alone is not a complete
+transcription record. Do not equate unrecognized sound with silence,
+excluded observation with a proven omitted note, or retention with recall.
+
+## First research slice A6a
+
+Create a versioned, deterministic, bounded JSON ledger, bound to the
+exact WAV bytes and round-trip-verified provisional GP bytes by SHA-256.
+It is a read-only derivation of the server-owned A5 result, not another
+editable score or new inference algorithm. Record recognizer identity,
+BPM, tuning, capo, fret count, origin, subdivision, exact observation
+identities and evidence, retained grid links and explicit exclusions
+including competing retained ID where applicable. The GP digest
+identifies the initial draft, not all later edited exports.
+
+Validate a complete disjoint partition of all observation IDs:
+each ID unique, every retained ID represented once in the grid, every
+excluded ID represented once with matching original evidence, no
+dangling competitor IDs, no implicit omissions. Collision competitors
+must be retained and share the relevant fine-grid tick. Unplayable and
+outside-grid exclusions have no competitor. Keep unknown values explicit.
+Reject nonfinite floats, wrong schema, unsupported reason, malformed
+types, duplicate JSON keys, oversized input and inconsistent hashes.
+Enforce bounds derived from current audio duration and GP/grid limits;
+document and test concrete byte/row limits before implementation.
+Canonical serialization uses stable keys/array order and UTF-8; never
+treat a matching hash as authentication. No filesystem paths, credentials,
+raw audio, Base64 GP duplication or network operations inside ledger.
+
+A6a is a pure serialization/validation spike: caller supplies original
+bytes and derived data, receives validated bytes; no project creation,
+write API, new dependency, UI, or authority to apply a proposal.
+No ledger for failed/empty GP generation. Roundtrip through existing
+render_gp semantic gate; do not use ledger claims instead of that gate.
+Retain all prior A5 behavior. Unknown or corrupt evidence must not
+appear as confirmed. Any intentional coverage limitation is explicit.
+
+## Persistence slice A6b (after A6a)
+
+Trace existing Projects.create, backup/restore/export/history and
+media attachment boundaries. Choose server-owned storage and bind
+ledger to original project identity and original recording hash;
+do not trust browser-submitted analysis data. Keep score the sole
+editable source of truth. Publication must be an explicit action.
+Avoid extending two-step A2 import into an untracked third write:
+define failure/recovery contract so a visible provisional project
+cannot silently lose its ledger. If audio attach fails, preserve draft
+and show recovery status; no silent retry, deletion or false success.
+Validate reopen, backup/restore, interrupted creation, and evidence
+unavailable state. No external upload, and no changes to upstream
+without review. Revisit mapping from initial GP to current note IDs;
+do not guess mapping after edits. A7 is explicitly out of scope.
+
+## Predeclared verification
+
+- RED first: strict malformed/duplicate/unknown/dangling data,
+  omitted or duplicated observation, changed competitor, wrong audio
+  or GP digest, rejected empty/failed grid, nonfinite and over-limit
+  payloads. Independent fixture expectations, not a mirrored builder.
+- Deterministic bytes for equivalent input order; encode/decode
+  preserves original evidence and retained/excluded identity partition.
+  Inputs unchanged. Real render_gp/import_gp checks for valid fixtures.
+- All fixed A5 recordings: retain 24/24 verified exports and exact
+  per-track partition/counts and GP musical semantics; zero lost or
+  duplicated IDs. No accuracy tuning or using reference labels in
+  generation. Publish aggregate diagnostics only. Actual GP bytes
+  may vary if the adapter emits nondeterministic metadata; compare
+  semantic tuples for cross-run identity and bind each ledger to its
+  own byte digest.
+- Run hosted Python, GP adapter and Workstation CI on pinned SHA;
+  distinguish engineering gates from musical usefulness.
+  No promotion merely on green CI.
+
+## Future interaction
+
+Show the provisional score first. Mark unresolved regions with
+non-color-only cues, offer one click to listen and an accessible list
+of evidence; keep technical details collapsed. No calibrated confidence
+percentage, no automatic deletion/acceptance, no claim of completeness.
+Measure active time, pitch/fingering errors, unintended edits against
+ordinary workflow using the existing guided-review acceptance protocol.
+A minimum eight musicians and a 30% active-time target remain product
+acceptance goals, not achieved results.
+
+Design principles: simple workflow (Experience), persistent usable
+capability (Capability), explicit limits and evidence (Reliability).
+This document records proposed design constraints, not implemented
+behavior, an independent security review or a completed experiment.
