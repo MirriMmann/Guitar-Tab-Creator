@@ -110,7 +110,7 @@ def render_gp(report):
 
 
 
-def audio_draft(data, bpm, tuning, *, adaptive_grid=False):
+def read_draft_items(data, bpm, tuning):
     if tuning not in TUNINGS or type(bpm) is not int or not 40 <= bpm <= 240:
         raise ValueError("Выберите строй и темп от 40 до 240 BPM")
     if not 0 < len(data) <= MAX_AUDIO_BYTES:
@@ -133,7 +133,11 @@ def audio_draft(data, bpm, tuning, *, adaptive_grid=False):
     config = AudioConfig(profile="mono-clean")
     features = extract_features(samples, config)
     observations = short_window_observations(samples, config, features)
-    items = candidates(observations, TUNINGS[tuning], 24, 0)
+    return candidates(observations, TUNINGS[tuning], 24, 0)
+
+
+def audio_draft(data, bpm, tuning, *, adaptive_grid=False):
+    items = read_draft_items(data, bpm, tuning)
     grid = make_adaptive_grid if adaptive_grid else make_grid
     report = grid(items, TUNINGS[tuning], 24, 0, bpm, 0)
     if not report["exportable"]:

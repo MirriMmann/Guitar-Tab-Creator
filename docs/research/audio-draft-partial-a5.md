@@ -34,3 +34,5 @@ No tuning on result, no automatic promotion, no real user study.
 Manual review: no new runtime dependency, network or app mutation;
 bounded existing GP roundtrip; report only JSON diagnostics, no GP/audio
 artifact. A3/A4 UI failure still blocks integration.
+
+Implementation splits existing WAV decoding and recognition into a shared helper, preserving the default preview path. The experiment calls the new partial-grid function directly; UI/API behavior unchanged. Evidence ledger remains in memory; benchmark publishes counts only, not the GP nor individual evidence. Test-only revision 6a9a23809ee52d9acfdfb59d8084ded7904a7c47. Full CI pending.
