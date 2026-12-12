@@ -8,16 +8,18 @@ import type {TechniqueProposal} from './TechniqueCandidate';
 import {Synchronization} from './Synchronization';
 import type {SyncDiagnostics} from './Synchronization';
 import {PitchEvidence,fingeringText} from './PitchEvidence';
+import {EvidenceInspector} from './EvidenceInspector';
+import type {PerformanceView} from './EvidenceInspector';
 import type {PitchChoice,PitchHypothesis} from './PitchEvidence';
 
 type Proposal={id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
 type Frame={time_us:number;midi:number|null;raw_midi:number|null};
 type Candidate={kind:string;midi?:number;string?:number;fret?:number;cost:number};
 type Fusion={visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number}[]}[]};
-type Analysis={id:string;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
+type Analysis={id:string;project_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
 const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
 
-export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,onError}:{project:Project;asset:Asset|undefined;job:Job|null;busy:boolean;time:number;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;onError:(message:string)=>void}){
+export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,onError,selectedEventId}:{selectedEventId:string|null;project:Project;asset:Asset|undefined;job:Job|null;busy:boolean;time:number;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;onError:(message:string)=>void}){
   const [result,setResult]=useState<Analysis|null>(null),[profile,setProfile]=useState('mono-clean'),[mode,setMode]=useState('order'),[channel,setChannel]=useState('auto'),[speedPitch,setSpeedPitch]=useState('preserved');
   const [filter,setFilter]=useState('pending'),[running,setRunning]=useState(false),[history,setHistory]=useState<{id:string;created_at:string}[]>([]);
   const [techniques,setTechniques]=useState(false);
@@ -25,7 +27,7 @@ export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,
   const videos=project.assets.filter(a=>a.has_video&&a.status==='ready'),video=videos.find(a=>a.id===videoId)||videos[0];
   const neck=useNeckTracking(project,video,job,onError);
   const currentProject=useRef(project.id),request=useRef(0);currentProject.current=project.id;
-  const load=async(id:string)=>{const order=++request.current;try{const value=await api<Analysis>(`/projects/${project.id}/analyses/${id}`);if(currentProject.current===project.id&&order===request.current)setResult(value);}catch(e){if(currentProject.current===project.id)onError(String(e));}};
+  const load=async(id:string)=>{const order=++request.current;try{const value=await api<Analysis>(`/projects/${project.id}/analyses/${id}?performance=true`);if(currentProject.current===project.id&&order===request.current)setResult(value);}catch(e){if(currentProject.current===project.id)onError(String(e));}};
   useEffect(()=>{let disposed=false;request.current++;setResult(null);setHistory([]);api<typeof history>(`/projects/${project.id}/analyses`).then(list=>{if(disposed)return;setHistory(list);if(list.length)void load(list.at(-1)!.id);}).catch(e=>{if(!disposed)onError(String(e));});return()=>{disposed=true;};},[project.id]);
   useEffect(()=>{if(result)void load(result.id);},[project.revision]);
   useEffect(()=>{if(job?.analysis_id&&job.status==='completed'){void load(job.analysis_id);api<typeof history>(`/projects/${project.id}/analyses`).then(setHistory).catch(()=>{});}},[job?.id,job?.status]);
@@ -44,6 +46,7 @@ export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,
     {!!history.length&&<label>Сохранённый анализ<select aria-label="Сохранённый анализ" value={result?.id||''} onChange={e=>void load(e.target.value)}>{history.map((h,i)=><option key={h.id} value={h.id}>Запуск {i+1} · {new Date(h.created_at).toLocaleTimeString()}</option>)}</select></label>}
     {result&&<><div className="analysisSummary"><strong>{result.alignment.matched} сопоставлено</strong><span>{result.alignment.unmatched} без соответствия · канал {String(result.features.channel.selected)}{result.features.cache_hit?' · из кэша':''}</span></div>
       {result.stale&&<p className="analysisWarning" role="status">Входы изменились после анализа. Повторите анализ перед принятием правок.</p>}
+      <EvidenceInspector project={project} selectedEventId={selectedEventId} analysis={result} onSeek={onSeek}/>
       {result.alignment.synchronization&&<Synchronization data={result.alignment.synchronization} onSeek={t=>onSeek(t)}/>}
       {result.fusion&&<FingeringPaths fusion={result.fusion} onSeek={onSeek}/>}
       <AudioPlot analysis={result} time={time} onSeek={onSeek}/>

@@ -30,3 +30,13 @@ navigation, mandatory fingering, revision invalidation and accepted
 proposal display. PM1 contract unit tests retained. Existing CI only.
 MCP Serena and interactive Playwright unavailable; direct source
 inspection and hosted CI substitute for execution, not visual audit.
+
+## Implementation
+Test-only revision 66a1c065d454e0b8a46118ddf09bc049848326cf. The existing server route uses one state snapshot;
+projection errors are represented as incompatible without replacing normal
+review response. The component receives the existing selected event identity
+and does not issue commands. No existing ProposalCard gate was modified.
+The optional response is requested by AudioReview only. The current analysis
+session can remain reviewable even after the inspector becomes unavailable;
+this deliberate stricter scope prevents comparing historical evidence with
+changed written notes. Exact-head CI still required.
