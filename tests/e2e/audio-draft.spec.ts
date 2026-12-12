@@ -1,6 +1,6 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type Page} from '@playwright/test';
 
-test('audio-first preview creates a project only after explicit opening',async({page})=>{
+async function prepare(page:Page){
   await page.goto('/');
   const before=await (await page.request.get('/api/v1/projects')).json();
   const rate=44100,samples=rate*2,buffer=Buffer.alloc(44+2*samples);
@@ -19,8 +19,37 @@ test('audio-first preview creates a project only after explicit opening',async({
   await page.getByRole('button',{name:'Подготовить черновик',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Черновик готов'})).toBeVisible({timeout:120000});
   expect(await (await page.request.get('/api/v1/projects')).json()).toEqual(before);
+  return {before,buffer};
+}
+
+test('audio-first preview opens a new project with the exact recording',async({page})=>{
+  const {before,buffer}=await prepare(page);
   await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
   const after=await (await page.request.get('/api/v1/projects')).json();
   expect(after.length).toBe(before.length+1);
+  const id=after.find((p:{id:string})=>!before.some((b:{id:string})=>b.id===p.id)).id;
+  const current=async()=>await (await page.request.get(`/api/v1/projects/${id}`)).json();
+  await expect.poll(async()=> (await current()).assets.map((a:{status:string})=>a.status),{timeout:120000}).toEqual(['ready']);
+  const project=await current();
+  expect(project.assets[0].name).toBe('recording.wav');
+  expect(project.assets[0].has_audio).toBe(true);
+  const saved=await page.request.get(`/api/v1/projects/${id}/assets/${project.assets[0].id}/file/source`);
+  expect(saved.ok()).toBe(true);
+  expect(await saved.body()).toEqual(buffer);
+  await page.reload();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible();
+  expect((await current()).assets).toHaveLength(1);
+});
+
+test('attachment failure preserves exactly one new draft and reports recovery',async({page})=>{
+  const {before}=await prepare(page);
+  await page.route('**/api/v1/projects/*/media',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'test attachment unavailable'})}));
+  await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
+  await expect(page.getByText('Черновик создан, но запись не прикреплена.',{exact:false})).toBeVisible();
+  const after=await (await page.request.get('/api/v1/projects')).json();
+  expect(after.length).toBe(before.length+1);
+  const id=after.find((p:{id:string})=>!before.some((b:{id:string})=>b.id===p.id)).id;
+  expect((await (await page.request.get(`/api/v1/projects/${id}`)).json()).assets).toEqual([]);
 });
