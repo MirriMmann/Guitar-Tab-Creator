@@ -1,0 +1,22 @@
+{
+  "release_id": "0.6.0-preview.1-20261212110258",
+  "directory": "artifacts\\stage6\\0.6.0-preview.1-20261212110258",
+  "installer": "artifacts\\stage6\\0.6.0-preview.1-20261212110258-Setup.exe",
+  "installer_sha256": "bb721c4e769446ca3aa6adb020df184ed8f5e797c14b9288f6aeaa00f7220972",
+  "installer_bytes": 261357260,
+  "unpacked_bytes": 737529240,
+  "files": 4680,
+  "manifest_sha256": "a3533c0d47b088394ba014485ce7b347e5cf14b812f47c0e088f879251db6608",
+  "source_commit": "ff0900abbeeba4a45794f48bccc7cee2a8d44a94",
+  "source_dirty": false,
+  "pitch_sources_match": {
+    "src/tab_refiner/audio.py": true,
+    "src/tab_refiner/alignment.py": true,
+    "src/tab_refiner/analysis.py": true,
+    "src/tab_refiner/fusion.py": true,
+    "src/tab_refiner/pitch_review.py": true
+  },
+  "web_assets_match": true,
+  "web_assets_checked": 3,
+  "distribution_status": "local-preview; independent GP7/mobile acceptance and complete redistribution source audit pending"
+}
