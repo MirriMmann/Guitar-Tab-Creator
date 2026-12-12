@@ -462,3 +462,40 @@ test('waveform controls and phrase editor remain inside the panel across viewpor
     })).toBe(true);
   }
 });
+
+
+test('waveform drag selects a sub-120ms range at maximum zoom and short pointer jitter only seeks',async({page})=>{
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const before=await read();
+  const wave=page.getByRole('slider',{name:/Звуковая волна/});
+  await wave.press('Home');
+  await page.getByLabel('Масштаб волны',{exact:true}).selectOption('32');
+  await wave.scrollIntoViewIfNeeded();
+  const box=await wave.boundingBox();
+  if(!box)throw Error('Waveform must have geometry');
+  const y=box.y+box.height/2;
+  const x1=box.x+box.width*.2,x2=box.x+box.width*.8;
+  await page.mouse.move(x1,y);await page.mouse.down();await page.mouse.move(x1+3,y);await page.mouse.up();
+  expect((await read()).revision).toBe(before.revision);
+  expect((await read()).range).toEqual(before.range);
+  await page.mouse.move(x2,y);await page.mouse.down();await page.mouse.move(x1,y,{steps:8});await page.mouse.up();
+  await expect.poll(async()=>(await read()).revision).toBe(before.revision+1);
+  const saved=await read();
+  expect(saved.range.start_us).toBeGreaterThanOrEqual(0);
+  expect(saved.range.end_us).toBeLessThanOrEqual(93750);
+  expect(saved.range.end_us-saved.range.start_us).toBeGreaterThan(50000);
+  expect(saved.range.end_us-saved.range.start_us).toBeLessThan(120000);
+  expect(saved.range_auto).toBe(false);
+  expect(saved.score.score_json).toBe(before.score.score_json);
+  expect(saved.anchors).toEqual(before.anchors);
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect.poll(async()=>(await read()).range).toEqual(before.range);
+  expect((await read()).range_auto).toBe(before.range_auto);
+});
