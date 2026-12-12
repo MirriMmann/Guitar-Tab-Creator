@@ -116,11 +116,15 @@ function App(){
 
   const step=(direction:number)=>{if(!picture)return;audio.current?.pause();video.current?.pause();tabApi?.pause();setPlaying(false);const t=(timeRef.current*1e6-picture.offset_us)/picture.scale;const frames=picture.frames_us;const next=direction>0?frames.find(v=>v>t+2):frames.findLast(v=>v<t-2);if(next!==undefined){seek((next*picture.scale+picture.offset_us)/1e6);setPrecise(true);}};
   useEffect(()=>{const handler=(e:KeyboardEvent)=>{
-    if(e.defaultPrevented||(e.target as HTMLElement).closest('input,textarea,select,button,[contenteditable],dialog'))return;
+    const target=e.target as HTMLElement;
+    if(e.defaultPrevented||target.closest('input,textarea,select,[contenteditable],dialog'))return;
+    // History/save shortcuts remain available after clicking a review or note button.
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();void command(e.shiftKey?'redo':'undo');return;}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();setNotice('Все подтверждённые правки уже сохранены локально.');return;}
+    // Preserve native button activation and local waveform keyboard navigation.
+    if(target.closest('button'))return;
     if(e.code==='Space'){e.preventDefault();void togglePlay();}
     if(e.key==='ArrowRight'){e.preventDefault();step(1);}if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();void command(e.shiftKey?'redo':'undo');}
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();setNotice('Все подтверждённые правки уже сохранены локально.');}
   };window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);});
 
   const exportFile=async(kind:string)=>{if(!project)return;setBusy(true);setError('');try{const response=await fetch(`${API}/projects/${project.id}/export/${kind}?revision=${project.revision}`,{method:'POST'});if(!response.ok){const j=await response.json();throw Error(j.detail);}const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=`${project.name}-corrected.${kind==='midi'?'mid':kind}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice(kind==='gp'?'GP экспортирован. Для GP7 возможно предупреждение о версии файла.':'Файл экспортирован.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}};

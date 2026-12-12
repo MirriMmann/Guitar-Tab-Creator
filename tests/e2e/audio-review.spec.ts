@@ -269,3 +269,50 @@ test('focused review navigates a deterministic multi-proposal presentation fixtu
   expect(after.revision).toBe(before.revision);expect(after.range).toEqual(before.range);
   expect(after.anchors).toEqual(before.anchors);expect(after.score.score_json).toBe(before.score.score_json);
 });
+
+
+test('history keyboard shortcuts work with note button focus without capturing editable fields',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  const fret=page.getByRole('spinbutton',{name:'Лад',exact:true});
+  await expect(fret).toHaveValue('2');
+  await fret.fill('3');
+  await page.getByRole('button',{name:'Применить правку',exact:true}).click();
+  await expect(page.locator('.noteRow').first()).toContainText('3 лад');
+  const note=page.locator('.noteRow').first();
+  await note.click();await expect(note).toBeFocused();
+  await page.keyboard.press('Control+z');
+  await expect(fret).toHaveValue('2');
+  await expect(page.locator('.noteRow').first()).toContainText('2 лад');
+  await note.focus();await expect(note).toBeFocused();
+  await page.keyboard.press('Control+Shift+z');
+  await expect(fret).toHaveValue('3');
+  await expect(page.locator('.noteRow').first()).toContainText('3 лад');
+  await note.focus();
+  await page.keyboard.press('Meta+z');
+  await expect(fret).toHaveValue('2');
+  await expect(page.locator('.noteRow').first()).toContainText('2 лад');
+  await note.focus();
+  await page.keyboard.press('Meta+Shift+z');
+  await expect(fret).toHaveValue('3');
+  await expect(page.locator('.noteRow').first()).toContainText('3 лад');
+
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const historyRequests:string[]=[];
+  page.on('request',req=>{
+    if(req.method()==='POST'&&req.url().endsWith('/commands')){
+      const kind=req.postDataJSON()?.kind;
+      if(kind==='undo'||kind==='redo')historyRequests.push(kind);
+    }
+  });
+  await fret.focus();await expect(fret).toBeFocused();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+Shift+z');
+  await page.keyboard.press('Meta+z');
+  await page.keyboard.press('Meta+Shift+z');
+  const after=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  expect(historyRequests).toEqual([]);
+  expect(after.revision).toBe(before.revision);
+  expect(after.score.score_json).toBe(before.score.score_json);
+});

@@ -42,3 +42,15 @@ Manual visual review, actual musician timing/usability, real GP playback and
 independent mobile acceptance are still pending. Loop timing is frame-driven,
 not sample-accurate. Serena and interactive browser/DevTools checks were not
 available; source inspection and hosted CI were used. No binary release.
+
+
+## Upstream Codex review follow-up
+Finding: https://github.com/MirriMmann/Guitar-Tab-Creator/pull/1#discussion_r4892148223
+The keyboard guard accidentally excluded focused buttons from project undo,
+redo and save shortcuts. Handle history/save after the existing editable,
+dialog and defaultPrevented guards but before the button-only transport
+guard. Add a regression test for Ctrl and Meta undo/redo while a note button
+has focus and for retaining native input handling without project writes.
+Previous isolated CI 48846355198 passed 130 Python checks per OS and all
+14 UI checks, but did not cover this shortcut regression. New exact-head
+verification required; no backend or research changes.
