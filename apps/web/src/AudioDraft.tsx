@@ -3,7 +3,7 @@ import {api} from './types';
 
 type Preview={provisional:boolean;recognizer:string;gp_roundtrip_verified:boolean;gp_base64:string;note_count:number;duration_shortened_count:number};
 
-export function AudioDraft({disabled,onOpen}:{disabled:boolean;onOpen:(file:File)=>Promise<void>}){
+export function AudioDraft({disabled,onOpen}:{disabled:boolean;onOpen:(gp:File,recording:File)=>Promise<void>}){
   const [expanded,setExpanded]=useState(false),[file,setFile]=useState<File|null>(null);
   const [bpm,setBpm]=useState(''),[tuning,setTuning]=useState('standard');
   const [pending,setPending]=useState(false),[preview,setPreview]=useState<Preview|null>(null),[error,setError]=useState('');
@@ -23,11 +23,11 @@ export function AudioDraft({disabled,onOpen}:{disabled:boolean;onOpen:(file:File
     finally{active.current=false;setPending(false);}
   };
   const open=async()=>{
-    if(!preview||active.current||locked)return;
+    if(!preview||!file||active.current||locked)return;
     active.current=true;setPending(true);
     try{
       const bytes=Uint8Array.from(atob(preview.gp_base64),c=>c.charCodeAt(0));
-      await onOpen(new File([bytes],'audio-draft.gp',{type:'application/octet-stream'}));
+      await onOpen(new File([bytes],'audio-draft.gp',{type:'application/octet-stream'}),file);
     }catch(e){setError((e as Error).message);}
     finally{active.current=false;setPending(false);}
   };
@@ -43,10 +43,10 @@ export function AudioDraft({disabled,onOpen}:{disabled:boolean;onOpen:(file:File
       </div>
       <small>Размер 4/4, сетка 1/16. Аппликатура предварительная.</small>
       <button type="button" disabled={locked||!file||!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240} onClick={()=>void prepare()}>Подготовить черновик</button>
-      {pending&&<p role="status">Обработка записи…</p>}
+      {pending&&<p role="status">{preview?'Создание проекта и прикрепление записи…':'Обработка записи…'}</p>}
       {error&&<p role="alert">{error}</p>}
       {preview&&<div className="audioDraftResult"><p role="status">Черновик готов · {preview.note_count} нот</p>
-        <small>Проверьте высоты и аппликатуру. {preview.duration_shortened_count>0?`Укорочены длительности: ${preview.duration_shortened_count}. `:''}Открытие создаст новый проект. Добавьте исходную запись в редакторе для сверки.</small>
+        <small>Проверьте высоты и аппликатуру. {preview.duration_shortened_count>0?`Укорочены длительности: ${preview.duration_shortened_count}. `:''}Открытие создаст новый проект и прикрепит эту запись для сверки.</small>
         <button type="button" className="primary" disabled={locked} onClick={()=>void open()}>Открыть черновик</button></div>}
     </div>}
   </section>;

@@ -57,6 +57,34 @@ function App(){
     finally{setBusy(false);}
   };
   const create=async(file?:File)=>{setBusy(true);setError('');try{let p:Project;if(file){const data=new FormData();data.append('file',file);p=await api<Project>('/projects',{method:'POST',body:data});}else p=await api<Project>('/example',{method:'POST'});setProject(p);setSelected(p.events[0]?.id||'');localStorage.setItem('lastProject',p.id);setTime(0);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+  const openAudioDraft=async(gp:File,recording:File)=>{
+    setBusy(true);setError('');
+    try{
+      const data=new FormData();data.append('file',gp);
+      let p=await api<Project>('/projects',{method:'POST',body:data});
+      let nextJob:Job|null=null;
+      let attachmentError='';
+      try{
+        const source=new FormData();source.append('file',recording,/\.wav$/i.test(recording.name)?recording.name:'recording.wav');
+        nextJob=await api<Job>(`/projects/${p.id}/media`,{method:'POST',body:source});
+        p=await api<Project>(`/projects/${p.id}`);
+      }catch(e){
+        attachmentError='Черновик создан, но прикрепление записи не подтверждено. Проверьте вкладку «Файлы».';
+        try{
+          p=await api<Project>(`/projects/${p.id}`);
+          if(!p.assets.length)attachmentError='Черновик создан, но запись не прикреплена. Добавьте её во вкладке «Файлы».';
+          else{
+            const currentJobs=await api<Job[]>(`/projects/${p.id}/jobs`);
+            nextJob=currentJobs.find(j=>['queued','running'].includes(j.status))||nextJob;
+          }
+        }catch{/* The created GP is retained even if the status request fails. */}
+      }
+      audio.current?.pause();video.current?.pause();tabApi?.stop();setPlaying(false);
+      setOriginal(false);setProject(p);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');
+      setJob(nextJob);setTime(0);setPage('notes');setSoundMode('original');localStorage.setItem('lastProject',p.id);
+      if(attachmentError)setError(attachmentError);
+    }finally{setBusy(false);}
+  };
   const restored=(p:Project)=>{audio.current?.pause();video.current?.pause();tabApi?.stop();setProject(p);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');setTime(0);setPlaying(false);setOriginal(false);localStorage.setItem('lastProject',p.id);setNotice('Проект восстановлен отдельной копией. История сохранена.');};
   const storageChanged=(deleted:string[])=>{
     if(deleted.includes(localStorage.getItem('lastProject')||''))localStorage.removeItem('lastProject');
@@ -175,15 +203,15 @@ function App(){
     await command('range',rangeDraft);
   };
 
-  return <div className="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(!file)return;if(supportedGP.test(file.name))void create(file);else if(project)void importMedia(file);}}>
-    <header className="header"><button className="brand" onClick={()=>{audio.current?.pause();tabApi?.stop();setPlaying(false);setProject(null);void api<typeof projects>('/projects').then(setProjects);}} aria-label="Все проекты"><span className="brandmark">≋</span><span>GUITAR TAB <b>REFINER</b><small>ЛОКАЛЬНОЕ РАБОЧЕЕ МЕСТО</small></span></button>
+  return <div className="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(busy)return;const file=e.dataTransfer.files[0];if(!file)return;if(supportedGP.test(file.name))void create(file);else if(project)void importMedia(file);}}>
+    <header className="header"><button className="brand" disabled={busy} onClick={()=>{audio.current?.pause();tabApi?.stop();setPlaying(false);setProject(null);void api<typeof projects>('/projects').then(setProjects);}} aria-label="Все проекты"><span className="brandmark">≋</span><span>GUITAR TAB <b>REFINER</b><small>ЛОКАЛЬНОЕ РАБОЧЕЕ МЕСТО</small></span></button>
       {project?<><div className="projectTitle"><span className="eyebrow">ПРОЕКТ</span><strong>{project.name}</strong></div><span className="saveStatus"><i/>{busy?'Сохранение…':`Сохранено · рев. ${project.revision}`}</span><div className="historyButtons"><button disabled={busy||!project.can_undo} onClick={()=>void command('undo')} title="Отменить · Ctrl+Z" aria-label="Отменить">↶</button><button disabled={busy||!project.can_redo} onClick={()=>void command('redo')} title="Повторить · Ctrl+Shift+Z" aria-label="Повторить">↷</button></div><details className="exportMenu"><summary className="primary">Экспорт ↗</summary><div><button disabled={busy} onClick={()=>void exportFile('gp')}>Guitar Pro · .gp</button><button disabled={busy} onClick={()=>void exportFile('midi')}>MIDI · .mid</button><button disabled={busy} onClick={()=>void exportFile('json')}>Отчёт · .json</button><small>Вся партитура. Перед GP проверяется сохранение музыкальных данных.</small></div></details></>:<span className="localBadge"><i/> Без облака и нейросетей</span>}
     </header>
     {error&&<div className="banner error" role="alert"><span>{error}</span><button onClick={()=>setError('')} aria-label="Закрыть ошибку">×</button></div>}
     {notice&&<div className="banner notice" role="status">{notice}</div>}
     <input ref={gpInput} className="hidden" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" onChange={e=>{if(e.target.files?.[0])void create(e.target.files[0]);e.target.value='';}}/>
     <input ref={mediaInput} className="hidden" type="file" accept="video/*,audio/*,.mkv,.flac" onChange={e=>{if(e.target.files?.[0])void importMedia(e.target.files[0]);e.target.value='';}}/>
-    {!project?<main className="home"><div className="intro"><span className="eyebrow accent">ТАБУЛАТУРА ПО ЗАПИСИ</span><h1>От записи<br/>к своей партии<span>.</span></h1><p>Создай предварительную табулатуру из записи или открой готовый Guitar Pro для сверки и правок.</p><AudioDraft disabled={busy} onOpen={create}/><div className="introActions"><button className="secondary large" disabled={busy} onClick={()=>gpInput.current?.click()}>Открыть Guitar Pro ↗</button><button className="secondary large" disabled={busy} onClick={()=>void create()}>Учебный проект</button></div><small>Перетащи .gp, .gp5 или .gpx в это окно. Исходные файлы сохраняются отдельно от правок.</small><div className="workflow"><span><b>01</b> Таб и запись</span><span><b>02</b> Синхронизация</span><span><b>03</b> Правка и экспорт</span></div></div><section className="projectLibrary"><StorageTools disabled={busy} onRestored={restored} onError={setError} onStorageChanged={storageChanged}/><div className="panelTitle"><h2>Твои проекты</h2><span>{projects.length}</span></div>{projects.length?projects.map(p=><button className="projectCard" key={p.id} onClick={()=>void openProject(p.id)}><span className="fileIcon">♬</span><span><strong>{p.name}</strong><small>Локальный проект · ревизия {p.revision}</small></span><span>↗</span></button>):<div className="emptyLibrary"><span>⌁</span><h3>Здесь будут твои партии</h3><p>Проекты сохраняются автоматически.<br/>Можно вернуться к работе после закрытия приложения.</p></div>}<div className="privacyNote"><span>●</span><p>Твои записи остаются на этом компьютере. Предложения применяются после вашего подтверждения.</p></div></section></main>:<>
+    {!project?<main className="home"><div className="intro"><span className="eyebrow accent">ТАБУЛАТУРА ПО ЗАПИСИ</span><h1>От записи<br/>к своей партии<span>.</span></h1><p>Создай предварительную табулатуру из записи или открой готовый Guitar Pro для сверки и правок.</p><AudioDraft disabled={busy} onOpen={openAudioDraft}/><div className="introActions"><button className="secondary large" disabled={busy} onClick={()=>gpInput.current?.click()}>Открыть Guitar Pro ↗</button><button className="secondary large" disabled={busy} onClick={()=>void create()}>Учебный проект</button></div><small>Перетащи .gp, .gp5 или .gpx в это окно. Исходные файлы сохраняются отдельно от правок.</small><div className="workflow"><span><b>01</b> Таб и запись</span><span><b>02</b> Синхронизация</span><span><b>03</b> Правка и экспорт</span></div></div><section className="projectLibrary"><StorageTools disabled={busy} onRestored={restored} onError={setError} onStorageChanged={storageChanged}/><div className="panelTitle"><h2>Твои проекты</h2><span>{projects.length}</span></div>{projects.length?projects.map(p=><button className="projectCard" key={p.id} disabled={busy} onClick={()=>void openProject(p.id)}><span className="fileIcon">♬</span><span><strong>{p.name}</strong><small>Локальный проект · ревизия {p.revision}</small></span><span>↗</span></button>):<div className="emptyLibrary"><span>⌁</span><h3>Здесь будут твои партии</h3><p>Проекты сохраняются автоматически.<br/>Можно вернуться к работе после закрытия приложения.</p></div>}<div className="privacyNote"><span>●</span><p>Твои записи остаются на этом компьютере. Предложения применяются после вашего подтверждения.</p></div></section></main>:<>
       <div className="workspaceBar"><label>Партия <select aria-label="Партия" value={project.selected_track} disabled={busy} onChange={e=>{setOriginalJson('');void command('track',{track:Number(e.target.value)});}}>{project.score.tracks.map(t=><option key={t.index} value={t.index} disabled={!t.editable}>{t.index+1}. {t.name}{!t.editable?' · просмотр':''}</option>)}</select></label><span className="subtle">{project.score.bar_count} тактов · {events.length} нот</span><span className="workspaceHint">Пробел — воспроизведение &nbsp; ← → — кадры</span><button className="secondary" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>＋ Видео / аудио</button></div>
       <Workspace><section className="leftColumn"><section className="panel videoPanel"><div className="panelTitle"><h2>Запись исполнения</h2><div className="inline"><span className="miniTag">{picture?`${picture.width}×${picture.height}`:'МЕДИА'}</span>{picture&&<label className="zoom">Масштаб <select value={zoom} onChange={e=>setZoom(Number(e.target.value))}><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option><option value={3}>3×</option></select></label>}</div></div>
       <div className="videoViewport" onPointerMove={e=>{if(zoom>1){const r=e.currentTarget.getBoundingClientRect();setOrigin(`${(e.clientX-r.left)/r.width*100}% ${(e.clientY-r.top)/r.height*100}%`);}}}>

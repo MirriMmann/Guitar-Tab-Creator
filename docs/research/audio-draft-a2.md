@@ -27,3 +27,9 @@ Tests: actual preview without library write, explicit creation, same
 recording bytes from stored source endpoint, ready state and reload;
 injected attachment failure with preserved draft and recovery message.
 No independent visual/security audit; hosted Playwright only.
+
+Implementation candidate: two existing POSTs with explicit returned ID; on
+partial failure, attempt read-only status recovery and distinguish confirmed
+empty assets from uncertain attachment state. Busy prevents library buttons
+and drop navigation during creation. No automatic retry or rollback. Test-only
+revision 017de75b29868f3c9c9932b6744a7794855680ed. Backend code unchanged; full CI pending.
