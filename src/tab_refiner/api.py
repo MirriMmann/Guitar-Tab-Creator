@@ -28,6 +28,7 @@ from .fusion import AnalysisConfig, save_hand_range
 from .gp import ROOT, call_worker, import_gp
 from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
+from .performance_model import build_performance_model
 from .project import Conflict, Projects, public_project, utc_now
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .runtime import VERSION, data_key, diagnostics
@@ -456,8 +457,25 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         ]
 
     @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}")
-    def get_analysis(project_id: str, analysis_id: str):
-        return load_analysis(projects.directory(project_id), analysis_id, projects.get(project_id))
+    def get_analysis(project_id: str, analysis_id: str, performance: bool = False):
+        state = projects.get(project_id)
+        result = load_analysis(projects.directory(project_id), analysis_id, state)
+        if performance:
+            model = None
+            if result["stale"]:
+                status = "stale"
+            elif state["revision"] != result["input_revision"]:
+                status = "revision_changed"
+            else:
+                try:
+                    model = build_performance_model(public_project(state), result)
+                except (KeyError, TypeError, ValueError):
+                    # Optional read-only projection must not disable ordinary review.
+                    status = "incompatible"
+                else:
+                    status = "available"
+            result["performance_view"] = {"status": status, "model": model}
+        return result
 
     @app.post("/api/v1/projects/{project_id}/rhythm/preview")
     async def rhythm_preview(project_id: str, body: RhythmRequest):

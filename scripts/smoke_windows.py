@@ -172,6 +172,10 @@ def main():
         )
         finished = wait_job(pid, job["id"])
         result = request(f"/api/v1/projects/{pid}/analyses/{finished['analysis_id']}")
+        view = request(f"/api/v1/projects/{pid}/analyses/{result['id']}?performance=true")["performance_view"]
+        assert view["status"] == "available" and view["model"]["write_authority"] is False
+        assert view["model"]["asset_id"] == state["assets"][0]["id"]
+        assert request(f"/api/v1/projects/{pid}") == state
         proposal = next(p for p in result["proposals"] if p["kind"] == "pitch" and p["actionable"])
         choice = next(c for c in proposal["alternatives"] if c["string"] == 1 and c["fret"] == 0)
         state = command(
@@ -184,6 +188,9 @@ def main():
                 "choice": choice,
             },
         )
+        updated_analysis = request(f"/api/v1/projects/{pid}/analyses/{result['id']}?performance=true")
+        assert updated_analysis["stale"] is False
+        assert updated_analysis["performance_view"] == {"status": "revision_changed", "model": None}
         first = next(e for e in state["events"] if e["id"] == proposal["event_id"])
         assert first["fret"] == 0
         state = command(state, "note", {"id": first["id"], "patch": {"fret": 1}})
@@ -245,6 +252,7 @@ def main():
             "media_preparation": "passed",
             "audio_child_process": "passed",
             "manual_review_and_undo": "passed",
+            "performance_view_snapshot_and_review": "passed",
             "export_gp_midi_json": "passed",
             "backup_restore": "passed",
             "cache_cleanup_preserves_project": "passed",

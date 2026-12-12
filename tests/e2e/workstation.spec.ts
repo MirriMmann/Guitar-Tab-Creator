@@ -96,3 +96,26 @@ test('media preparation, real PTS frame navigation, audio transport, loop and ca
   await page.getByRole('button',{name:'Отмена',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('отменена',{timeout:15000});
 });
+
+
+test('frame arrow shortcuts remain available while frame buttons have focus',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Учебный проект',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible();
+  await page.locator('input[type=file]').nth(1).setInputFiles(clip);
+  await expect(page.locator('.videoCaption')).toContainText('ПРОКСИ',{timeout:120000});
+  const next=page.getByRole('button',{name:'Следующий кадр',exact:true});
+  const previous=page.getByRole('button',{name:'Предыдущий кадр',exact:true});
+  const wave=page.getByRole('slider',{name:/Звуковая волна/});
+  await next.click();
+  await expect(next).toBeFocused();
+  const first=Number(await wave.getAttribute('aria-valuenow'));
+  await next.press('ArrowRight');
+  await expect.poll(async()=>Number(await wave.getAttribute('aria-valuenow'))).toBeCloseTo(first+0.05,3);
+  await next.press('ArrowLeft');
+  await expect.poll(async()=>Number(await wave.getAttribute('aria-valuenow'))).toBeCloseTo(first,3);
+  await previous.click();
+  await expect(previous).toBeFocused();
+  await previous.press('ArrowRight');
+  await expect.poll(async()=>Number(await wave.getAttribute('aria-valuenow'))).toBeCloseTo(first,3);
+});

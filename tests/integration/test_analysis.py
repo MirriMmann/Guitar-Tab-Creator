@@ -478,3 +478,35 @@ def test_frequency_floor_follows_tuning_and_respects_override(
         run_analysis(
             store, state, "asset", config, 0, 1000000, str(uuid4()), threading.Event(), lambda *a: None
         )
+
+
+def test_optional_performance_view_is_bound_to_exact_server_snapshot(audio_project):
+    from fastapi.testclient import TestClient
+
+    from tab_refiner.api import create_app
+
+    store, state, asset = audio_project
+    result = analyze(store, state, asset)
+    url = f"/api/v1/projects/{state['id']}/analyses/{result['id']}"
+    before = json.dumps(store.get(state["id"]), sort_keys=True)
+    app = create_app(store.root)
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        headers = {"Authorization": f"Bearer {app.state.token}", "Origin": "http://127.0.0.1:8765"}
+        original = client.get(url, headers=headers).json()
+        assert "performance_view" not in original
+        response = client.get(url, headers=headers, params={"performance": "true"})
+        assert response.status_code == 200, response.text
+        view = response.json().pop("performance_view")
+        assert view["status"] == "available"
+        model = view["model"]
+        pitch = next(p for p in original["proposals"] if p["kind"] == "pitch")
+        assert pitch["id"] in model["evidence"][pitch["event_id"]]["proposal_ids"]
+        assert model["project_revision"] == state["revision"]
+        assert model["write_authority"] is False
+        assert json.dumps(store.get(state["id"]), sort_keys=True) == before
+        accepted = accept(store, state, result, pitch)
+        changed = client.get(url, headers=headers, params={"performance": "true"}).json()
+        assert changed["stale"] is False
+        assert changed["performance_view"] == {"status": "revision_changed", "model": None}
+        assert any(p["id"] == pitch["id"] and p["status"] == "accepted" for p in changed["proposals"])
+        assert store.get(state["id"])["revision"] == accepted["revision"]
