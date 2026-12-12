@@ -34,3 +34,5 @@ reimport, persistent collision and unplayable rejection. No app/UI/API
 behavior change or new dependencies. Security review limited to worker
 bounds and exact reimport; no independent audit. Future UI should
 display changed subdivision explicitly before confirmation.
+
+Test-only revision 75d03b80d2fa6e71395be572a8ed7c514a133b57. Default API response unchanged; internal report includes subdivision. Research evaluator compares unchanged default against explicit opt-in, and checks existing successful outcomes for metric parity. No GP or WAV artifact publication. Full hosted CI pending.

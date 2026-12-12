@@ -22,14 +22,16 @@ TUNINGS = {
 MAX_TICKS = 1920
 
 
-def make_grid(items, tuning, fret_count, capo, bpm, origin_us):
+def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16):
     """Build a provisional monophonic grid with every exclusion explicit."""
     candidates([], tuning, fret_count, capo)
     if type(bpm) is not int or not 40 <= bpm <= 240:
         raise ValueError("tempo must be an integer in 40..240 BPM")
     if type(origin_us) is not int or not 0 <= origin_us <= 120_000_000:
         raise ValueError("invalid grid origin")
-    tick_us = 15_000_000 / bpm
+    if type(subdivision) is not int or subdivision not in (16, 32):
+        raise ValueError("unsupported draft subdivision")
+    tick_us = 240_000_000 / (bpm * subdivision)
     notes, issues = [], []
     used = set()
     for item in sorted(items, key=lambda n: (n["onset_us"], n["source_id"])):
@@ -42,7 +44,7 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us):
             continue
         start = round((item["onset_us"] - origin_us) / tick_us)
         end = max(start + 1, round((item["offset_us"] - origin_us) / tick_us))
-        if item["onset_us"] < origin_us or end > MAX_TICKS:
+        if item["onset_us"] < origin_us or end > 120 * subdivision:
             issues.append({"source_id": identity, "reason": "outside_grid"})
             continue
         fingering = min(item["fingerings"], key=lambda f: (f["fret"], f["string"]))
@@ -60,15 +62,24 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us):
     for note in notes:
         note["onset_error_us"] = round(origin_us + note["start_tick"] * tick_us - note["onset_us"])
         note["offset_error_us"] = round(origin_us + note["end_tick"] * tick_us - note["offset_us"])
-    bars = (max((n["end_tick"] for n in notes), default=0) + 15) // 16
+    bars = (max((n["end_tick"] for n in notes), default=0) + subdivision - 1) // subdivision
     return {
         "schema": "draft-export-d1.v1", "provisional": True,
         "tuning": list(tuning), "fret_count": fret_count, "capo": capo, "bpm": bpm,
         "origin_us": origin_us, "bars": bars, "notes": notes, "issues": issues,
+        "subdivision": subdivision,
         "observations": items, "exportable": bool(notes) and not issues,
-        "rhythm": "user-specified 4/4, sixteenth grid",
+        "rhythm": f"user-specified 4/4, 1/{subdivision} grid",
         "fingering_policy": "lowest relative fret, then highest string; unconfirmed",
     }
+
+
+def make_adaptive_grid(items, tuning, fret_count, capo, bpm, origin_us):
+    """Research candidate; finer grid only for a pure attack collision."""
+    baseline = make_grid(items, tuning, fret_count, capo, bpm, origin_us)
+    if baseline["issues"] and all(i["reason"] == "attack_collision" for i in baseline["issues"]):
+        return make_grid(items, tuning, fret_count, capo, bpm, origin_us, subdivision=32)
+    return baseline
 
 
 def render_gp(report):
@@ -76,7 +87,7 @@ def render_gp(report):
     if report.get("schema") != "draft-export-d1.v1" or report.get("exportable") is not True:
         raise ValueError("unresolved draft; GP export refused")
     payload = {
-        key: report[key] for key in ("tuning", "fret_count", "capo", "bpm", "bars")
+        key: report[key] for key in ("tuning", "fret_count", "capo", "bpm", "bars", "subdivision")
     }
     payload["notes"] = [
         {key: n[key] for key in ("midi", "start_tick", "end_tick", "fingering")}
@@ -90,7 +101,7 @@ def render_gp(report):
         for n in report["notes"] for tick in range(n["start_tick"], n["end_tick"])
     ]
     actual = [
-        (4 * n["beat_position"]["num"] / n["beat_position"]["den"], n["base_midi"],
+        (report["subdivision"] / 4 * n["beat_position"]["num"] / n["beat_position"]["den"], n["base_midi"],
          n["string"], n["fret"], n["tie"]) for n in score["events"]
     ]
     if actual != expected or score["diagnostics"] or score["bar_count"] != report["bars"]:
@@ -99,7 +110,7 @@ def render_gp(report):
 
 
 
-def audio_draft(data, bpm, tuning):
+def audio_draft(data, bpm, tuning, *, adaptive_grid=False):
     if tuning not in TUNINGS or type(bpm) is not int or not 40 <= bpm <= 240:
         raise ValueError("Выберите строй и темп от 40 до 240 BPM")
     if not 0 < len(data) <= MAX_AUDIO_BYTES:
@@ -123,11 +134,13 @@ def audio_draft(data, bpm, tuning):
     features = extract_features(samples, config)
     observations = short_window_observations(samples, config, features)
     items = candidates(observations, TUNINGS[tuning], 24, 0)
-    report = make_grid(items, TUNINGS[tuning], 24, 0, bpm, 0)
+    grid = make_adaptive_grid if adaptive_grid else make_grid
+    report = grid(items, TUNINGS[tuning], 24, 0, bpm, 0)
     if not report["exportable"]:
         raise ValueError("Черновик не создан: нет пригодных нот или есть конфликт ритмической сетки/высоты")
     rendered = render_gp(report)
     return {
+        **({"subdivision": report["subdivision"]} if adaptive_grid else {}),
         "provisional": True, "recognizer": ALGORITHM, "gp_roundtrip_verified": True,
         "gp_base64": rendered["data"], "note_count": len(report["notes"]),
         "duration_shortened_count": sum(n["duration_shortened"] for n in report["notes"]),

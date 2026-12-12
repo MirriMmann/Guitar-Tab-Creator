@@ -2,11 +2,13 @@ import {model,settings,exportGp,toAlphaString} from './adapter.mjs';
 
 export function renderAudioDraft(p){
   const integer=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
+  const subdivision=p.subdivision===undefined?16:p.subdivision;
+  if(![16,32].includes(subdivision))throw Error('Invalid draft subdivision');
   if(!Array.isArray(p.tuning)||!integer(p.tuning.length,4,6)||p.tuning.some(x=>!integer(x,0,127))
       ||!integer(p.fret_count,1,36)||!integer(p.capo,0,p.fret_count)
       ||!integer(p.bpm,40,240)||!integer(p.bars,1,120)||!Array.isArray(p.notes)||!p.notes.length
       ||p.notes.length>1920)throw Error('Invalid provisional instrument or grid');
-  const ticks=Array(p.bars*16).fill(null);
+  const ticks=Array(p.bars*subdivision).fill(null);
   for(const n of p.notes){
     const f=n.fingering;
     if(!integer(n.start_tick,0,ticks.length-1)||!integer(n.end_tick,n.start_tick+1,ticks.length)
@@ -26,8 +28,8 @@ export function renderAudioDraft(p){
     if(b===0)master.tempoAutomations.push(model.Automation.buildTempoAutomation(false,0,p.bpm,2));
     score.addMasterBar(master);
     const bar=new model.Bar();staff.addBar(bar);const voice=new model.Voice();bar.addVoice(voice);
-    for(let i=b*16;i<(b+1)*16;i++){
-      const beat=new model.Beat();beat.duration=16;beat.isEmpty=false;voice.addBeat(beat);
+    for(let i=b*subdivision;i<(b+1)*subdivision;i++){
+      const beat=new model.Beat();beat.duration=subdivision;beat.isEmpty=false;voice.addBeat(beat);
       if(ticks[i]){const n=new model.Note();n.string=toAlphaString(ticks[i].string,p.tuning.length);
         n.fret=ticks[i].fret;n.isTieDestination=ticks[i].tie;beat.addNote(n);}
     }

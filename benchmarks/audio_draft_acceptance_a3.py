@@ -73,7 +73,7 @@ def summarize_delivery(rows):
     }
 
 
-def evaluate(root):
+def evaluate(root, *, preview=audio_draft):
     rows = []
     with ZipFile(root / "annotation.zip") as annotations, ZipFile(root / "audio_mono-mic.zip") as audio:
         ann = members(annotations, ".jams")
@@ -86,9 +86,10 @@ def evaluate(root):
             start = perf_counter()
             predictions = []
             shortened = None
+            subdivision = None
             error = None
             try:
-                report = audio_draft(wav, bpm, "standard")
+                report = preview(wav, bpm, "standard")
                 score = import_gp(base64.b64decode(report["gp_base64"], validate=True))
                 if not report["gp_roundtrip_verified"] or not report["provisional"]:
                     raise ValueError("preview verification missing")
@@ -100,6 +101,7 @@ def evaluate(root):
                 if len(predictions) != report["note_count"] or not predictions:
                     raise ValueError("preview attack count mismatch")
                 shortened = report["duration_shortened_count"]
+                subdivision = report.get("subdivision", 16)
                 status = "exported"
             except ValueError as exc:
                 predictions = []
@@ -111,7 +113,8 @@ def evaluate(root):
             row = {
                 "track": identity, "player": identity[:2], "bpm": bpm, "status": status,
                 "references": len(truth), "predictions": len(predictions), "matched": len(match(predictions, truth)),
-                "duration_shortened_count": shortened, "elapsed_seconds": elapsed, "error": error,
+                "duration_shortened_count": shortened, "subdivision": subdivision,
+                "elapsed_seconds": elapsed, "error": error,
                 "audio_sha256": hashlib.sha256(raw).hexdigest(),
                 "canonical_wav_sha256": hashlib.sha256(wav).hexdigest(),
                 "annotation_sha256": hashlib.sha256(labels).hexdigest(),
