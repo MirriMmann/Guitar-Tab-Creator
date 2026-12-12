@@ -14,7 +14,7 @@ from scipy import fft, signal
 from .domain import StrictModel
 from .media import Cancelled, binaries, run_process
 
-ALGORITHM = "audio-baseline-2.3"
+ALGORITHM = "audio-baseline-2.4"
 RATE = 22050
 HOP = 220  # actual 9.977 ms, never rounded to a nominal 10 ms in timestamps
 WINDOW = 4096
@@ -260,15 +260,21 @@ def extract_features(
     noise = max(0.0003, float(np.quantile(np.abs(mono), 0.1)) * 0.3)
     harmonic_midis = np.arange(float(frequency_midi(config.fmin)), float(frequency_midi(config.fmax)), 0.5)
     if config.profile == "mix" and expected_midis:
-        harmonic_midis = harmonic_midis[
-            np.min(
-                np.abs(harmonic_midis[:, None] + 12 * np.log2(pitch_scale) - np.asarray(expected_midis)),
-                axis=1,
-            )
-            <= 6
+        # A wrong octave in GP must not exclude a measured open string/fundamental.
+        shifted = harmonic_midis + 12 * np.log2(pitch_scale)
+        filtered = harmonic_midis[
+            [
+                any(
+                    abs(m - e) <= 6 or abs(abs(m - e) - 12) <= 0.75 or abs(abs(m - e) - 24) <= 0.75
+                    for e in expected_midis
+                )
+                for m in shifted
+            ]
         ]
-        if not len(harmonic_midis):
-            raise ValueError("Диапазон частот не пересекает ожидаемые ноты партии")
+        if len(filtered):
+            harmonic_midis = filtered
+        else:
+            warnings.append("Регистр GP вне частотного диапазона; поиск звука не ограничен черновиком")
     harmonic_freqs = midi_frequency(harmonic_midis, config.a4)
     for i, center in enumerate(range(0, len(mono), HOP)):
         if cancel is not None and i % 25 == 0:
@@ -287,16 +293,7 @@ def extract_features(
         if raw:
             support = harmonic_scores(spectrum, [r[0] for r in raw])
             for (frequency, periodicity, rank), harmonic in zip(raw, support):
-                if (
-                    config.profile == "mix"
-                    and expected_midis
-                    and min(
-                        abs(float(frequency_midi(frequency * pitch_scale, config.a4)) - m)
-                        for m in expected_midis
-                    )
-                    > 6
-                ):
-                    continue
+                # YIN evidence is retained independently of the draft register.
                 candidates.append(
                     {
                         "midi": float(frequency_midi(frequency * pitch_scale, config.a4)),
@@ -437,6 +434,7 @@ def analyze_asset(
     cache = folder / f"{key}.json"
     check_cancel(cancel)
     from .cache import read_cache
+
     result = read_cache(cache, {"frames", "algorithm", "cache_key"})
     if result is not None and result["cache_key"] == key and result["algorithm"] == ALGORITHM:
         result["cache_hit"] = True

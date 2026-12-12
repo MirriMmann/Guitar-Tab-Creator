@@ -10,6 +10,9 @@ test.beforeAll(()=>{
   const rate=44100,count=rate*3,data=Buffer.alloc(44+count*2);data.write('RIFF');data.writeUInt32LE(data.length-8,4);data.write('WAVEfmt ',8);data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);data.writeUInt32LE(rate,24);data.writeUInt32LE(rate*2,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);data.write('data',36);data.writeUInt32LE(count*2,40);
   for(const [i,midi] of [64,67,69,71].entries()){const start=Math.round((.3+i*.5)*rate);for(let j=0;j<.42*rate;j++){const t=j/rate,envelope=Math.min(1,t/.005,(.42-t)/.02);data.writeInt16LE(Math.round(Math.sin(2*Math.PI*440*2**((midi-69)/12)*t)*envelope*15000),44+(start+j)*2);}}
   writeFileSync(resolve(folder,'ui-audio.wav'),data);
+  const octave=Buffer.from(data);octave.fill(0,44);
+  for(const [i,midi] of [64,67,69,71].entries()){const start=Math.round((.3+i*.5)*rate);for(let j=0;j<.42*rate;j++){const t=j/rate,f=440*2**((midi-69)/12),envelope=Math.min(1,t/.005,(.42-t)/.02);const value=.12*Math.sin(2*Math.PI*f*t)+.35*Math.sin(4*Math.PI*f*t)+.5*Math.sin(6*Math.PI*f*t)+.55*Math.sin(8*Math.PI*f*t);octave.writeInt16LE(Math.round(value*envelope*12000),44+(start+j)*2);}}
+  writeFileSync(resolve(folder,'ui-octave-audio.wav'),octave);
   const bass=spawnSync(process.execPath,['scripts/create-audio-fixture.mjs',resolve(folder,'ui-bass.gp'),'--bass'],{encoding:'utf8'});expect(bass.status,bass.stderr).toBe(0);
 });
 
@@ -55,6 +58,41 @@ test('audio proposals require explicit review, survive reopening and respect loc
   await expect(page.locator('.analysisSummary')).toContainText('из кэша',{timeout:120000});
   await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
   await page.screenshot({path:resolve(folder,'audio-review.png'),fullPage:true});
+});
+
+test('octave ambiguity exposes open string, requires confirmation and respects fret lock',async({page})=>{
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.getByRole('spinbutton',{name:'Лад',exact:true}).fill('24');
+  await page.getByText('Закрепить поля для будущего анализа',{exact:true}).click();
+  await page.locator('.locks').getByLabel('Лад',{exact:true}).check();
+  await page.getByRole('button',{name:'Применить правку',exact:true}).click();
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-octave-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-octave-audio.wav',{timeout:120000});
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  const proposal=page.locator('.proposalCard[data-kind=pitch]').first();
+  await expect(proposal).toContainText('E6 → E4',{timeout:120000});
+  await proposal.getByText('Кандидаты высоты и ограничения',{exact:true}).click();
+  await expect(proposal).toContainText('1 струна · открытая — Закреплён лад 24');
+  await page.getByRole('button',{name:'Ноты',exact:true}).click();
+  await page.getByText('Закрепить поля для будущего анализа',{exact:true}).click();
+  await page.locator('.locks').getByLabel('Лад',{exact:true}).uncheck();
+  await page.getByRole('button',{name:'Применить правку',exact:true}).click();
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  await expect(page.locator('.analysisSummary')).toContainText('из кэша',{timeout:120000});
+  await proposal.getByLabel('Аппликатура предложения').selectOption('0');
+  await expect(proposal).toContainText('Будет записано: E4 · 1 струна · открытая');
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  await proposal.getByLabel('Подтверждение неоднозначной высоты').check();
+  await proposal.getByRole('button',{name:'Принять',exact:true}).click();
+  await page.getByLabel('Фильтр предложений').selectOption('all');
+  await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
+  await page.reload();await page.getByRole('button',{name:'Ноты',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('0');
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('24');
 });
 
 test('first attack anchor is reviewed explicitly, keeps GP rhythm and requires fresh alignment',async({page})=>{

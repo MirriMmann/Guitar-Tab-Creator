@@ -7,8 +7,10 @@ import {TechniqueCandidate} from './TechniqueCandidate';
 import type {TechniqueProposal} from './TechniqueCandidate';
 import {Synchronization} from './Synchronization';
 import type {SyncDiagnostics} from './Synchronization';
+import {PitchEvidence,fingeringText} from './PitchEvidence';
+import type {PitchChoice,PitchHypothesis} from './PitchEvidence';
 
-type Proposal={id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;pitch_status:string;target_midi?:number;target_onset_us?:number;target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number};alternatives:{string:number;fret:number;midi:number}[]}&Partial<TechniqueProposal>;
+type Proposal={id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
 type Frame={time_us:number;midi:number|null;raw_midi:number|null};
 type Candidate={kind:string;midi?:number;string?:number;fret?:number;cost:number};
 type Fusion={visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number}[]}[]};
@@ -54,17 +56,22 @@ export function AudioReview({project,asset,job,busy,time,onJob,onCommand,onSeek,
   </section>;
 }
 
-function ProposalCard({proposal:p,disabled,onSeek,onReview}:{proposal:Proposal;disabled:boolean;onSeek:()=>void;onReview:(decision:string,choice?:{string:number;fret:number}|string)=>Promise<void>}){
-  const [choice,setChoice]=useState('');
+function ProposalCard({proposal:p,disabled,onSeek,onReview}:{proposal:Proposal;disabled:boolean;onSeek:()=>void;onReview:(decision:string,choice?:PitchChoice|string)=>Promise<void>}){
+  const [choice,setChoice]=useState(''),[confirmed,setConfirmed]=useState(false);
   const selected=p.alternatives[Number(choice)];
+  const pitchKind=p.kind==='pitch'||p.kind==='fingering',reviewable=p.actionable||!!p.manual_reviewable;
   return <article className={`proposalCard ${p.status}`} data-kind={p.kind}><div className="proposalHeading"><strong>{labels[p.kind]||p.kind}</strong><button className="secondary" onClick={onSeek}>{seconds(p.time_us)} с ↗</button></div>
-    {(p.kind==='pitch'||p.kind==='fingering')&&p.before&&<h4>{pitch(p.before.base_midi)} → {pitch(p.target_midi!)}</h4>}
+    {pitchKind&&p.before&&<h4>{pitch(p.before.base_midi)} → {pitch(p.accepted_midi??(choice!==''?selected?.midi:undefined)??p.target_midi!)}</h4>}
     {p.kind==='timing'&&p.before&&<h4>{seconds(p.before.onset_us)} → {seconds(p.target_onset_us!)} с</h4>}
     {p.kind==='sync_anchor'&&<h4>Первая нота → {seconds(p.target_onset_us!)} с</h4>}
-    <span className="miniTag">{p.status==='accepted'?'ПРИНЯТО ВРУЧНУЮ':p.status==='rejected'?'ОТКЛОНЕНО':p.pitch_status==='strong_audio'?'УСТОЙЧИВАЯ ВЫСОТА':p.pitch_status==='insufficient'?'НЕДОСТАТОЧНО ДАННЫХ':'ЕСТЬ АЛЬТЕРНАТИВЫ'}</span><p>{p.reason}</p>
+    <span className="miniTag">{p.status==='accepted'?'ПРИНЯТО ВРУЧНУЮ':p.status==='rejected'?'ОТКЛОНЕНО':choice!==''&&selected?.requires_pitch_confirmation?'НЕОДНОЗНАЧНАЯ ВЫСОТА':p.pitch_status==='strong_audio'?'УСТОЙЧИВАЯ ВЫСОТА':p.pitch_status==='insufficient'?'НЕДОСТАТОЧНО ДАННЫХ':'ЕСТЬ АЛЬТЕРНАТИВЫ'}</span><p>{p.reason}</p>
     {p.kind==='technique'&&p.measurement&&<TechniqueCandidate proposal={p as Proposal&TechniqueProposal} disabled={disabled||!p.actionable||p.status!=='pending'} onReview={onReview}/>}
-    {(p.kind==='pitch'||p.kind==='fingering')&&p.actionable&&p.status==='pending'&&<label>Подтвердите аппликатуру<select aria-label="Аппликатура предложения" value={choice} onChange={e=>setChoice(e.target.value)}><option value="">Выберите струну и лад</option>{p.alternatives.map((a,i)=><option key={i} value={i}>{a.string} струна · {a.fret} лад</option>)}</select><small>По звуку конкретная струна не установлена.</small></label>}
-    {p.status==='pending'&&<div className="inline">{p.kind!=='technique'&&<button className="primary" disabled={disabled||!p.actionable||p.kind==='technique'||(p.kind==='pitch'||p.kind==='fingering')&&choice===''} onClick={()=>void onReview('accept',(p.kind==='pitch'||p.kind==='fingering')?selected:undefined)}>{p.kind==='sync_anchor'?'Сохранить якорь начала':'Принять'}</button>}<button className="secondary" disabled={disabled} onClick={()=>void onReview('reject')}>Отклонить</button></div>}
+    {p.pitch_hypotheses&&<PitchEvidence hypotheses={p.pitch_hypotheses} locked={!!p.blocked_by_locks}/>}
+    {pitchKind&&reviewable&&p.status==='pending'&&<><label>Подтвердите высоту и аппликатуру<select aria-label="Аппликатура предложения" value={choice} onChange={e=>{setChoice(e.target.value);setConfirmed(false);}}><option value="">Выберите высоту, струну и лад</option>{p.alternatives.map((a,i)=><option key={i} value={i}>{pitch(a.midi)} · {fingeringText(a)}{a.requires_pitch_confirmation?' · неоднозначная высота':''}</option>)}</select><small>По звуку конкретная струна не установлена. Другие высоты требуют отдельного подтверждения.</small></label>
+      {choice!==''&&selected&&<p className="pitchReviewPreview">Будет записано: {pitch(selected.midi)} · {fingeringText(selected)}. Времена и ритм GP сохраняются.</p>}
+      {choice!==''&&selected?.requires_pitch_confirmation&&<label className="check pitchConfirmation"><input type="checkbox" aria-label="Подтверждение неоднозначной высоты" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Я прослушал запись и подтверждаю выбранную высоту и струну. Октава автоматически не подтверждена.</label>}
+    </>}
+    {p.status==='pending'&&<div className="inline">{p.kind!=='technique'&&<button className="primary" disabled={disabled||!reviewable||p.kind==='technique'||pitchKind&&(choice===''||!!selected?.requires_pitch_confirmation&&!confirmed)} onClick={()=>void onReview('accept',pitchKind?{...selected,confirm_pitch:confirmed}:undefined)}>{p.kind==='sync_anchor'?'Сохранить якорь начала':'Принять'}</button>}<button className="secondary" disabled={disabled} onClick={()=>void onReview('reject')}>Отклонить</button></div>}
   </article>;
 }
 

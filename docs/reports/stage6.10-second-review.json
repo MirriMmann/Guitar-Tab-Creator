@@ -1,0 +1,71 @@
+{
+  "stage": "6.10",
+  "verified_on": "2026-12-12",
+  "environment": "isolated Chromium; copied second project; 127.0.0.1:8767",
+  "source_library_modified": false,
+  "versions": {
+    "audio": "audio-baseline-2.4",
+    "alignment": "draft-alignment-2.6"
+  },
+  "revisions": {
+    "before": 27,
+    "unlocked": 28,
+    "accepted": 29,
+    "restored": 31
+  },
+  "before": {
+    "midi": 87,
+    "string": 1,
+    "fret": 24
+  },
+  "accepted": {
+    "midi": 63,
+    "string": 1,
+    "fret": 0,
+    "pitch_confirmed_manually": true
+  },
+  "measured_alternatives": [
+    63,
+    51,
+    44,
+    82,
+    87,
+    null
+  ],
+  "lock_explanation": "Fret 24 blocks first-string open; sixth-string fret 24 remains physically legal until manually rejected by the reviewer.",
+  "workflow": [
+    "inspect blocked first-string open",
+    "manually remove fret lock in Notes",
+    "rerun analysis with DSP cache hit",
+    "select MIDI 63/string 1/fret 0",
+    "confirm ambiguous pitch",
+    "accept",
+    "reopen in a separate DevTools context",
+    "undo twice",
+    "rerun restored project"
+  ],
+  "checks": {
+    "other_events_preserved": true,
+    "manual_timing_preserved": true,
+    "anchors_preserved": true,
+    "locks_unchanged_by_acceptance": true,
+    "two_undos_restored_content": true,
+    "reopened_in_devtools": true,
+    "confirmation_required_in_playwright": true
+  },
+  "devtools": {
+    "analyze_post_status": 200,
+    "job_events_status": 200,
+    "analysis_get_status": 200,
+    "cache_hit": true,
+    "application_console_errors": 0,
+    "other_console_errors": [
+      "favicon.ico 404"
+    ]
+  },
+  "limitations": [
+    "Development regression on user-known material, not independent musical acceptance.",
+    "Three pre-existing manual timing overrides were deliberately preserved.",
+    "Audio support does not independently confirm string contact or instrument."
+  ]
+}

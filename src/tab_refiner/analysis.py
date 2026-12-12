@@ -160,7 +160,7 @@ def review_proposal(state, directory, payload):
     expected = state.get("analysis_sessions", {}).get(result["id"], result["input_fingerprint"])
     if fingerprint(state) != expected or fusion_stale(directory, state, result.get("fusion")):
         raise Conflict("Входные данные изменились после анализа. Повторите анализ; ручные правки сохранены")
-    if not proposal["actionable"]:
+    if not proposal["actionable"] and not proposal.get("manual_reviewable", False):
         raise ValueError("Недостаточно данных для этой правки; используйте ручной редактор")
     events = events_with_time(state)
     members = [e for e in events if e["id"] in proposal["member_ids"]]
@@ -169,10 +169,22 @@ def review_proposal(state, directory, payload):
     patch = {}
     if proposal["kind"] in ("pitch", "fingering"):
         choice = payload.get("choice")
-        if not isinstance(choice, dict) or not any(
-            all(choice.get(k) == a[k] for k in ("string", "fret")) for a in proposal["alternatives"]
-        ):
+        selected = next(
+            (
+                a
+                for a in proposal["alternatives"]
+                if isinstance(choice, dict) and all(choice.get(k) == a[k] for k in ("string", "fret"))
+            ),
+            None,
+        )
+        if selected is None:
             raise ValueError("Подтвердите конкретную струну и лад из вариантов")
+        if "midi" in choice and choice["midi"] != selected["midi"]:
+            raise ValueError("Высота не соответствует выбранной струне и ладу")
+        if selected.get("requires_pitch_confirmation") and (
+            choice.get("confirm_pitch") is not True or choice.get("midi") != selected["midi"]
+        ):
+            raise ValueError("Прослушайте запись и явно подтвердите выбранную неоднозначную высоту")
         for member in members:
             locks = member["locked_fields"]
             if (
@@ -238,6 +250,11 @@ def review_proposal(state, directory, payload):
         "before": before,
         "reason": proposal["reason"],
     }
+    if proposal["kind"] in ("pitch", "fingering"):
+        reviews[proposal["id"]].update(
+            accepted_midi=selected["midi"],
+            pitch_confirmed_manually=bool(selected.get("requires_pitch_confirmation")),
+        )
     if proposal["kind"] == "sync_anchor":
         # A changed clock requires new correspondence, unlike a pitch-only review.
         state.setdefault("analysis_sessions", {}).pop(result["id"], None)

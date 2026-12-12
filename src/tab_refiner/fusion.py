@@ -332,6 +332,8 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
             original[(c["string"], c["fret"])] for c in ranked if (c["string"], c["fret"]) in original
         ]
         proposal["actionable"] &= bool(proposal["alternatives"])
+        if "manual_reviewable" in proposal:
+            proposal["manual_reviewable"] &= bool(proposal["alternatives"])
         proposal["visual_evidence"] = segment["visual"]
         proposal["reason"] += ". " + segment["visual"]["reason"] + "; варианты пути требуют ручного выбора"
     pitch_events = {p["event_id"] for p in comparison["proposals"] if p["kind"] == "pitch"}

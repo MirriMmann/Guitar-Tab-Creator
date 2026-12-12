@@ -8,9 +8,10 @@ import numpy as np
 
 from .audio import AudioConfig, check_cancel
 from .domain import events_with_time, rational_value
+from .pitch_review import fingering_candidates, pitch_hypotheses, review_choices
 from .synchronization import activity_report, anchor_candidate, tempo_report
 
-ALIGNMENT_VERSION = "draft-alignment-2.5"
+ALIGNMENT_VERSION = "draft-alignment-2.6"
 
 
 def draft_groups(state, start_us, end_us, mode):
@@ -177,21 +178,7 @@ def align_sequence(groups, observations, state, config, cancel):
 
 
 def fingerings(midi, event, state):
-    track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
-    choices = []
-    locks = set().union(*(set(e["locked_fields"]) for e in event["members"]))
-    if "pitch" in locks:
-        return []
-    for string, open_midi in enumerate(track["tuning"], 1):
-        fret = midi - open_midi - track["capo"]
-        if not 0 <= fret <= state["fret_count"]:
-            continue
-        if "string" in locks and string != event["string"]:
-            continue
-        if "fret" in locks and fret != event["fret"]:
-            continue
-        choices.append({"string": string, "fret": fret, "midi": midi, "status": "requires_manual_choice"})
-    return sorted(choices, key=lambda c: (c["string"] != event["string"], abs(c["fret"] - event["fret"])))
+    return [c for c in fingering_candidates(midi, event, state) if not c["blocked_reasons"]]
 
 
 def alignment_context(state, features, config, start_us, end_us, cancel):
@@ -393,7 +380,11 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             }
         )
         if abs(obs["midi"] - group["base_midi"]) > 0.6:
-            choices = fingerings(observed, group, state)
+            hypotheses = pitch_hypotheses(obs, frames, group, state)
+            choices = review_choices(
+                hypotheses, uncertain, expressive or global_shift or bool(shared.intersection(indexes))
+            )
+            primary_choices = [c for c in choices if c["midi"] == observed]
             proposals.append(
                 proposal(
                     "pitch",
@@ -413,9 +404,11 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
                         else f"Устойчивая высота в звуке MIDI {obs['midi']:.2f}; в черновике {group['base_midi']}. Аппликатура по аудио не подтверждена"
                     ),
                     alternatives=choices,
+                    pitch_hypotheses=hypotheses,
                     pitch_alternatives=obs["alternatives"],
-                    actionable=bool(choices) and not uncertain,
-                    blocked_by_locks=not bool(choices),
+                    actionable=bool(primary_choices) and not uncertain,
+                    manual_reviewable=bool(choices),
+                    blocked_by_locks=any(c["blocked_reasons"] for h in hypotheses for c in h["fingerings"]),
                     evidence={
                         "periodicity": obs["periodicity"],
                         "spread_cents": obs["spread_cents"],

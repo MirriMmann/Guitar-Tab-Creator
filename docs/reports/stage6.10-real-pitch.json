@@ -1,0 +1,553 @@
+{
+  "scope": "Fixed user development clips, not held-out; correct GP references do not establish real onset or string-contact truth. No media or full score included. No proposals applied. Distances compare written pitch sequences only, hypothetical primary choices are not actual musical acceptance.",
+  "audio_algorithm": "audio-baseline-2.4",
+  "alignment_algorithm": "draft-alignment-2.6",
+  "bass_clarification": "User confirmed standard tuning and same melody for both techniques; finger-recognition disagreement is not evidence of changed tuning.",
+  "cases": [
+    {
+      "name": "first-easy-two-notes",
+      "source_sha256": "14fb48633805bc2aa1e5390bd5a5d007c6136cfb5bbb06e0f4e1f318e2cc71da",
+      "draft_sha256": "5f37129da046f4ebf2fb23b5027c9d45f95738ad99c6af3d9b5d1429f7e8794e",
+      "reference_sha256": "9ac00ddb772a5bfc3a76588b3cc460f30d201215fc5f0455a238a27a2a7d26fe",
+      "tuning_from_gp": [
+        63,
+        58,
+        54,
+        49,
+        44,
+        39
+      ],
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 62.22539674441619,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "observations": 2,
+      "matches": 2,
+      "pitch_proposals": [
+        {
+          "event_index_1based": 2,
+          "before_midi": 64,
+          "primary_midi": 63,
+          "pitch_status": "alternatives",
+          "actionable": true,
+          "manual_reviewable": true,
+          "measured_midis": [
+            63,
+            51,
+            44,
+            59,
+            null
+          ],
+          "open_primary_choices": [
+            1
+          ]
+        }
+      ],
+      "written_pitch_distance_before": 5,
+      "distance_after_hypothetical_ordinary_primary_review": 4,
+      "distance_after_hypothetical_manual_primary_review": 4,
+      "first_attack_reference_count": 2,
+      "warnings": [
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "draft_written_notes": 2,
+      "reference_written_notes": 6,
+      "reference_tuning_from_gp": [
+        63,
+        58,
+        54,
+        49,
+        44,
+        39
+      ],
+      "confirmed_two_attack_pitch_distance": {
+        "before": 1,
+        "after_ordinary_primary_review": 0,
+        "scope": "Only the first clip: user confirmed six reference glyphs mean two held first-string notes."
+      }
+    },
+    {
+      "name": "second-medium-temp-test",
+      "source_sha256": "76f972d04c6ccbf8ecacd80d06d00a81a1caf0a91af94b6c0fa26012854b0b32",
+      "draft_sha256": "86f6c77f59c67036cefd5e1f28ffef2b4e33ac0cc6319fecad77bb5411b890c7",
+      "reference_sha256": "9dc95fe1c9852b492f130d1b09f4aa4b0116ad8165d752ec159756eb348d4494",
+      "tuning_from_gp": [
+        63,
+        58,
+        54,
+        49,
+        44,
+        39
+      ],
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 62.22539674441619,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "observations": 12,
+      "matches": 11,
+      "pitch_proposals": [
+        {
+          "event_index_1based": 2,
+          "before_midi": 75,
+          "primary_midi": 74,
+          "pitch_status": "alternatives",
+          "actionable": true,
+          "manual_reviewable": true,
+          "measured_midis": [
+            74,
+            62,
+            55,
+            73,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 11,
+          "before_midi": 75,
+          "primary_midi": 63,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": true,
+          "measured_midis": [
+            63,
+            51,
+            44,
+            82,
+            87,
+            null
+          ],
+          "open_primary_choices": [
+            1
+          ]
+        }
+      ],
+      "written_pitch_distance_before": 5,
+      "distance_after_hypothetical_ordinary_primary_review": 4,
+      "distance_after_hypothetical_manual_primary_review": 4,
+      "first_attack_reference_count": null,
+      "warnings": [
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "draft_written_notes": 11,
+      "reference_written_notes": 15,
+      "reference_tuning_from_gp": [
+        63,
+        58,
+        54,
+        49,
+        44,
+        39
+      ]
+    },
+    {
+      "name": "third-hard-full-melody",
+      "source_sha256": "cdc50ab46c709b650ad56c4c9841c39149c0ea6cb9f0eabba34f457e7a5f0976",
+      "draft_sha256": "287b604257c1faa9916fe7da3ee96407dd0b74aed1134f9609d860e38480fdcf",
+      "reference_sha256": "3757b783630c46ccab226da580e27b319947867ae9faf485ad3865bddce60f37",
+      "tuning_from_gp": [
+        63,
+        58,
+        54,
+        49,
+        44,
+        39
+      ],
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 62.22539674441619,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "observations": 36,
+      "matches": 16,
+      "pitch_proposals": [
+        {
+          "event_index_1based": 1,
+          "before_midi": 76,
+          "primary_midi": 75,
+          "pitch_status": "alternatives",
+          "actionable": true,
+          "manual_reviewable": true,
+          "measured_midis": [
+            75,
+            63,
+            56,
+            87,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 17,
+          "before_midi": 76,
+          "primary_midi": 75,
+          "pitch_status": "alternatives",
+          "actionable": true,
+          "manual_reviewable": true,
+          "measured_midis": [
+            75,
+            63,
+            56,
+            null
+          ],
+          "open_primary_choices": []
+        }
+      ],
+      "written_pitch_distance_before": 29,
+      "distance_after_hypothetical_ordinary_primary_review": 27,
+      "distance_after_hypothetical_manual_primary_review": 27,
+      "first_attack_reference_count": null,
+      "warnings": [
+        "В записи значительно больше атак, чем в черновике. Без якорей возможны повторы: сопоставлен локальный фрагмент, остальные события требуют проверки",
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "draft_written_notes": 17,
+      "reference_written_notes": 44,
+      "reference_tuning_from_gp": [
+        63,
+        58,
+        54,
+        49,
+        44,
+        39
+      ]
+    },
+    {
+      "name": "bass-finger-full-melody",
+      "source_sha256": "6502a0baba67abc43d720579c96e09bab9371d211acf6d2e46c7ec851ec8c944",
+      "draft_sha256": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+      "reference_sha256": "cd5a82cf9c809031c14f6523aa47522328a975e6ae3b17316aaa14d84e440886",
+      "tuning_from_gp": [
+        43,
+        38,
+        33,
+        28
+      ],
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 32.962755691287,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "observations": 16,
+      "matches": 12,
+      "pitch_proposals": [
+        {
+          "event_index_1based": 2,
+          "before_midi": 41,
+          "primary_midi": 38,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            38,
+            26,
+            28,
+            62,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 3,
+          "before_midi": 41,
+          "primary_midi": 39,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            39,
+            27,
+            32,
+            70,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 7,
+          "before_midi": 42,
+          "primary_midi": 40,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            40,
+            28,
+            29,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 9,
+          "before_midi": 42,
+          "primary_midi": 43,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            43,
+            31,
+            25,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 10,
+          "before_midi": 42,
+          "primary_midi": 43,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            43,
+            31,
+            48,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 11,
+          "before_midi": 41,
+          "primary_midi": 40,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            40,
+            28,
+            48,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 12,
+          "before_midi": 40,
+          "primary_midi": 38,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            38,
+            26,
+            28,
+            50,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 13,
+          "before_midi": 47,
+          "primary_midi": 45,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            45,
+            33,
+            26,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 15,
+          "before_midi": 40,
+          "primary_midi": 38,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            38,
+            26,
+            34,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 17,
+          "before_midi": 47,
+          "primary_midi": 45,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            45,
+            26,
+            33,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 18,
+          "before_midi": 40,
+          "primary_midi": 39,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            39,
+            27,
+            24,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 19,
+          "before_midi": 41,
+          "primary_midi": 40,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": false,
+          "measured_midis": [
+            40,
+            28,
+            26,
+            78,
+            null
+          ],
+          "open_primary_choices": []
+        }
+      ],
+      "written_pitch_distance_before": 2,
+      "distance_after_hypothetical_ordinary_primary_review": 2,
+      "distance_after_hypothetical_manual_primary_review": 2,
+      "first_attack_reference_count": null,
+      "warnings": [
+        "Многие сопоставленные ноты смещены на -2 полутона. Возможна ошибка распознавания: проверьте запись и параметры инструмента; исправления высоты заблокированы",
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "draft_written_notes": 23,
+      "reference_written_notes": 23,
+      "reference_tuning_from_gp": [
+        43,
+        38,
+        33,
+        28
+      ]
+    },
+    {
+      "name": "bass-pick-full-melody",
+      "source_sha256": "7c539ea8cd3ccee2aab1ca0d3c712b117c593f6ba1281c69ae108eefe4555a05",
+      "draft_sha256": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+      "reference_sha256": "cd5a82cf9c809031c14f6523aa47522328a975e6ae3b17316aaa14d84e440886",
+      "tuning_from_gp": [
+        43,
+        38,
+        33,
+        28
+      ],
+      "config": {
+        "profile": "mono-clean",
+        "alignment": "order",
+        "channel": "auto",
+        "fmin": 32.962755691287,
+        "fmax": 1400.0,
+        "a4": 440.0,
+        "speed_pitch": "preserved",
+        "onset_tolerance_ms": 100
+      },
+      "observations": 22,
+      "matches": 15,
+      "pitch_proposals": [
+        {
+          "event_index_1based": 1,
+          "before_midi": 33,
+          "primary_midi": 40,
+          "pitch_status": "alternatives",
+          "actionable": true,
+          "manual_reviewable": true,
+          "measured_midis": [
+            40,
+            28,
+            48,
+            82,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 2,
+          "before_midi": 41,
+          "primary_midi": 40,
+          "pitch_status": "alternatives",
+          "actionable": true,
+          "manual_reviewable": true,
+          "measured_midis": [
+            40,
+            28,
+            48,
+            82,
+            null
+          ],
+          "open_primary_choices": []
+        },
+        {
+          "event_index_1based": 15,
+          "before_midi": 40,
+          "primary_midi": 28,
+          "pitch_status": "insufficient",
+          "actionable": false,
+          "manual_reviewable": true,
+          "measured_midis": [
+            28,
+            26,
+            35,
+            66,
+            47,
+            null
+          ],
+          "open_primary_choices": [
+            4
+          ]
+        }
+      ],
+      "written_pitch_distance_before": 2,
+      "distance_after_hypothetical_ordinary_primary_review": 0,
+      "distance_after_hypothetical_manual_primary_review": 1,
+      "first_attack_reference_count": null,
+      "warnings": [
+        "Ритм черновика не соответствует размерам: исправления высоты допустимы, GP-экспорт требует отдельного восстановления тактов"
+      ],
+      "draft_written_notes": 23,
+      "reference_written_notes": 23,
+      "reference_tuning_from_gp": [
+        43,
+        38,
+        33,
+        28
+      ]
+    }
+  ],
+  "reference_comparison_note": "First: 2 draft vs 6 reference glyphs; user confirmed two held attacks. Second: 11 draft vs 15 reference glyphs. Written edit distances include length/notation differences and are not timed note accuracy. Tunings in both second GP files agree.",
+  "manual_review_caution": "Blindly accepting every manually reviewable primary can worsen results: bass pick ordinary distance 0, with all extra manual primary choices 1. Listen and select explicitly; manual availability is not accuracy or confidence."
+}

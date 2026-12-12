@@ -2,6 +2,7 @@ import json
 import subprocess
 import threading
 import wave
+from copy import deepcopy
 from uuid import uuid4
 
 import numpy as np
@@ -107,6 +108,81 @@ def test_analysis_is_non_mutating_and_review_roundtrip_preserves_other_track(aud
     assert pitches[0]["id"] in restored["reviews"]
     reopened = Projects(store.root).get(state["id"])
     assert reopened["reviews"] == restored["reviews"]
+
+
+def test_uncertain_pitch_requires_explicit_confirmation_and_preserves_full_score(audio_project, monkeypatch):
+    import tab_refiner.analysis as module
+
+    store, state, asset = audio_project
+    note = events_with_time(state)[0]
+    command = Command(
+        expected_revision=state["revision"],
+        idempotency_key=str(uuid4()),
+        kind="note",
+        payload={"id": note["id"], "patch": {"fret": 14}},
+    )
+    state = store.change(
+        state["id"],
+        state["revision"],
+        str(uuid4()),
+        {"kind": "note"},
+        lambda s: apply_command(s, command),
+        "Wrong octave fixture",
+    )
+    other = [e for e in state["score"]["events"] if e["track"] == 1]
+    original_analyze = module.analyze_asset
+
+    def competing_harmonic(*args, **kwargs):
+        features = deepcopy(original_analyze(*args, **kwargs))
+        first = features["observations"][0]
+        # Controlled conflicting estimator; this tests review gates, not DSP accuracy.
+        for frame in features["frames"]:
+            if first["onset_us"] <= frame["time_us"] < first["offset_us"]:
+                frame["harmonic_midi"] = 88
+        return features
+
+    monkeypatch.setattr(module, "analyze_asset", competing_harmonic)
+    result = analyze(store, state, asset)
+    proposal = next(p for p in result["proposals"] if p["kind"] == "pitch")
+    assert not proposal["actionable"] and proposal["manual_reviewable"]
+    assert proposal["pitch_status"] == "insufficient"
+    choice = next(c for c in proposal["alternatives"] if c["string"] == 1 and c["fret"] == 0)
+    payload = {
+        "analysis_id": result["id"],
+        "proposal_id": proposal["id"],
+        "decision": "accept",
+        "choice": choice,
+    }
+
+    def review(payload):
+        return store.change(
+            state["id"],
+            state["revision"],
+            str(uuid4()),
+            payload,
+            lambda s: review_proposal(s, store.directory(s["id"]), payload),
+            "Manual octave review",
+        )
+
+    with pytest.raises(ValueError, match="явно подтвердите"):
+        review(payload)
+    with pytest.raises(ValueError, match="Высота не соответствует"):
+        review({**payload, "choice": {**choice, "midi": 65, "confirm_pitch": True}})
+    assert store.get(state["id"])["revision"] == state["revision"]
+    accepted = review({**payload, "choice": {**choice, "confirm_pitch": True}})
+    assert accepted["score"]["events"][0]["base_midi"] == 64
+    assert [e for e in accepted["score"]["events"] if e["track"] == 1] == other
+    assert accepted["timing"] == state["timing"] and accepted["locks"] == state["locks"]
+    assert accepted["reviews"][proposal["id"]]["accepted_midi"] == 64
+    assert accepted["reviews"][proposal["id"]]["pitch_confirmed_manually"]
+    reopened = Projects(store.root).get(state["id"])
+    assert reopened["reviews"] == accepted["reviews"]
+    exported = call_worker("export", score_json=reopened["score"]["score_json"])
+    assert exported["data"]
+    restored = store.change(
+        state["id"], accepted["revision"], str(uuid4()), {"kind": "undo"}, lambda s: s, "Undo octave review"
+    )
+    assert restored["score"] == state["score"] and proposal["id"] not in restored.get("reviews", {})
 
 
 def test_manual_changes_make_result_stale_and_reanalysis_reuses_features(audio_project, monkeypatch):
