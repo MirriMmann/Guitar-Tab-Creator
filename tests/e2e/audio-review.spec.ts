@@ -381,3 +381,37 @@ test('untouched automatic range still follows duration of first imported media',
   expect(imported.range).toEqual({start_us:0,end_us:imported.assets[0].duration_us});
   await expect(page.getByLabel('Конец участка',{exact:true})).toHaveValue('3');
 });
+
+
+test('range reset restores all edited text including empty zero-bound drafts without writing history',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const initial=await read();
+  expect(initial.range).toEqual({start_us:0,end_us:20000000});
+  expect(initial.range_auto).toBe(true);
+  const start=page.getByLabel('Начало участка',{exact:true}),end=page.getByLabel('Конец участка',{exact:true});
+  const reset=page.getByRole('button',{name:'Сбросить ввод',exact:true}),apply=page.getByRole('button',{name:'Задать',exact:true});
+  await expect(start).toHaveValue('0');await expect(end).toHaveValue('20');
+  await expect(reset).toBeDisabled();await expect(apply).toBeEnabled();
+  const cases=[{s:'',e:'20',valid:false},{s:'   ',e:'20',valid:false},{s:'-0.0000001',e:'20',valid:false},{s:'NaN',e:'20',valid:false},{s:'0',e:'',valid:false},{s:'20',e:'20',valid:false},{s:'0',e:'601',valid:false},{s:'0.0',e:'20.000',valid:true},{s:'0',e:'10',valid:true}];
+  const commands:string[]=[];
+  page.on('request',req=>{if(req.method()==='POST'&&req.url().endsWith('/commands'))commands.push(req.postDataJSON()?.kind);});
+  for(const c of cases){
+    await start.fill(c.s);await end.fill(c.e);
+    if(c.valid)await expect(apply).toBeEnabled();else await expect(apply).toBeDisabled();
+    await expect(reset).toBeEnabled();
+    await reset.click();
+    await expect(start).toHaveValue('0');await expect(end).toHaveValue('20');
+    await expect(reset).toBeDisabled();await expect(apply).toBeEnabled();
+  }
+  const after=await read();
+  expect(commands).toEqual([]);
+  expect(after.revision).toBe(initial.revision);
+  expect(after.range).toEqual(initial.range);
+  expect(after.range_auto).toBe(true);
+  expect(after.score.score_json).toBe(initial.score.score_json);
+  expect(after.anchors).toEqual(initial.anchors);
+});
