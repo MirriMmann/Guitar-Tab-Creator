@@ -124,3 +124,32 @@ test('first attack anchor is reviewed explicitly, keeps GP rhythm and requires f
   await page.getByRole('button',{name:'Отменить',exact:true}).click();
   await expect(page.locator('.anchorList>div')).toHaveCount(0);
 });
+
+
+test('selected note inspector explains evidence without changing the score or bypassing review',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  await page.locator('.noteRow').first().click();
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  const inspector=page.getByRole('region',{name:'Свидетельства выбранной ноты'});
+  await expect(inspector).toContainText('Черновик: F♯4',{timeout:120000});
+  await expect(inspector).toContainText('Сопоставленная высота');
+  await expect(inspector).toContainText('Сопоставление не доказывает правильность');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const before=await read();
+  await inspector.getByRole('button',{name:'К сопоставленному звуку',exact:true}).click();
+  expect(await read()).toEqual(before);
+  const proposal=page.locator('.proposalCard[data-kind=pitch]');
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  await proposal.getByLabel('Аппликатура предложения').selectOption('0');
+  await proposal.getByRole('button',{name:'Принять',exact:true}).click();
+  await expect(inspector).toContainText('Для сопоставления с текущей партитурой повторите анализ.');
+  await expect(inspector.getByRole('button',{name:'К сопоставленному звуку',exact:true})).toHaveCount(0);
+  await page.getByLabel('Фильтр предложений',{exact:true}).selectOption('all');
+  await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
+});
