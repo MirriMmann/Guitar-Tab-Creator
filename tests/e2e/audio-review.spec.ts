@@ -316,3 +316,68 @@ test('history keyboard shortcuts work with note button focus without capturing e
   expect(after.revision).toBe(before.revision);
   expect(after.score.score_json).toBe(before.score.score_json);
 });
+
+
+test('explicitly applying unchanged initial range persists manual intent across history and first import',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const initial=await read();
+  expect(initial.range).toEqual({start_us:0,end_us:20000000});
+  expect(initial.range_auto).toBe(true);
+  expect(initial.assets).toHaveLength(0);
+  const apply=page.getByRole('button',{name:'Задать',exact:true});
+  await expect(page.getByLabel('Начало участка',{exact:true})).toHaveValue('0');
+  await expect(page.getByLabel('Конец участка',{exact:true})).toHaveValue('20');
+  await apply.click();
+  // Numbers alone are not the complete state: this explicitly disables automatic range.
+  await expect.poll(async()=>(await read()).range_auto).toBe(false);
+  const manual=await read();
+  expect(manual.range).toEqual(initial.range);
+  expect(manual.revision).toBeGreaterThan(initial.revision);
+  expect(manual.score.score_json).toBe(initial.score.score_json);
+  expect(manual.anchors).toEqual(initial.anchors);
+
+  await page.getByRole('button',{name:'Отменить',exact:true}).click();
+  await expect.poll(async()=>(await read()).range_auto).toBe(true);
+  expect((await read()).range).toEqual(initial.range);
+  await page.getByRole('button',{name:'Повторить',exact:true}).click();
+  await expect.poll(async()=>(await read()).range_auto).toBe(false);
+  expect((await read()).range).toEqual(initial.range);
+  await page.reload();
+  await expect(page.getByLabel('Конец участка',{exact:true})).toHaveValue('20');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  await expect.poll(async()=>(await read()).assets.some((a:{status:string})=>a.status==='ready'),{timeout:120000}).toBe(true);
+  const imported=await read();
+  expect(imported.assets[0].duration_us).toBe(3000000);
+  expect(imported.range_auto).toBe(false);
+  expect(imported.range).toEqual(initial.range);
+  expect(imported.score.score_json).toBe(initial.score.score_json);
+  expect(imported.anchors).toEqual(initial.anchors);
+  await page.reload();
+  await expect(page.getByLabel('Конец участка',{exact:true})).toHaveValue('20');
+});
+
+test('untouched automatic range still follows duration of first imported media',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const initial=await read();
+  expect(initial.range_auto).toBe(true);
+  await page.getByLabel('Конец участка',{exact:true}).fill('10');
+  await page.getByRole('button',{name:'Сбросить ввод',exact:true}).click();
+  expect((await read()).revision).toBe(initial.revision);
+  expect((await read()).range_auto).toBe(true);
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  await expect.poll(async()=>(await read()).assets.some((a:{status:string})=>a.status==='ready'),{timeout:120000}).toBe(true);
+  const imported=await read();
+  expect(imported.range_auto).toBe(true);
+  expect(imported.range).toEqual({start_us:0,end_us:imported.assets[0].duration_us});
+  await expect(page.getByLabel('Конец участка',{exact:true})).toHaveValue('3');
+});
