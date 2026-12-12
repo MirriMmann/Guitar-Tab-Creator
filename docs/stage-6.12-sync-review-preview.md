@@ -54,3 +54,25 @@ has focus and for retaining native input handling without project writes.
 Previous isolated CI 48846355198 passed 130 Python checks per OS and all
 14 UI checks, but did not cover this shortcut regression. New exact-head
 verification required; no backend or research changes.
+
+## Second Codex review: explicit range intent
+Finding: https://github.com/MirriMmann/Guitar-Tab-Creator/pull/1#discussion_r4897830280
+The persisted range includes a separate range_auto flag. public_project returns
+it unchanged; create initializes true and apply_command('range') clears it.
+The prior UI optimized away explicit Apply when numeric bounds matched,
+which incorrectly retained automatic behavior during first media import.
+Restore the original unconditional valid Apply command (including repeated
+explicit confirmation); reset still never writes. Show the automatic/manual
+status separately, without changing server schema, validation or history.
+The optional TS property handles older state without that key. No changes to
+analysis algorithms, review gates, transport timing, or backend.
+
+Test-only baseline commit 16f897173ce85e6b69814dcd10aa433aa346b0f1, isolated branch
+ test/range-auto-regression; CI 48956121608. Tests assert actual API state,
+unchanged GP/anchors, undo/redo, reload and first-import retention. A paired
+untouched/reset scenario verifies automatic selection still works. Existing
+keyboard regression and changed-bounds checks retained. Baseline and patched
+CI outcomes must be observed before asserting RED/GREEN. Manual differential
+review traced create -> public_project -> Apply -> project history -> media
+attach. No claim of exhaustive PR correctness or independent security audit;
+Serena and interactive Playwright MCP unavailable. CI only.
