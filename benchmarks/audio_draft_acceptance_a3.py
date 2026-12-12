@@ -15,7 +15,14 @@ from zipfile import ZipFile
 import numpy as np
 
 from benchmarks.draft_free_d0 import match
-from benchmarks.phrase_dataset_r11 import checked_read, choose_tracks, members, pcm, read_notes, verified_archives
+from benchmarks.phrase_dataset_r11 import (
+    checked_read,
+    choose_tracks,
+    members,
+    pcm,
+    read_notes,
+    verified_archives,
+)
 from tab_refiner.audio_draft import audio_draft
 from tab_refiner.gp import import_gp
 
