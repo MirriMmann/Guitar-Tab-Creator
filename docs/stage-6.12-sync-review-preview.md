@@ -93,3 +93,21 @@ separately; full baseline and patched browser outcomes remain to be observed.
 Previous fix fba1204 verified RED (48956121608: expected range_auto false,
 received true) and GREEN (48956200276: 130 Python per OS, 17 UI, installer).
 No dependency, backend or workflow changes.
+
+## Fourth Codex review: viewport clipping (P1)
+Finding: https://github.com/MirriMmann/Guitar-Tab-Creator/pull/1#discussion_r4898024015
+The desktop grid retained its pre-navigation fixed 215px waveform row;
+children exceeded the available height, and the panel's overflow:hidden
+could conceal transport and range controls. Replace fixed viewport sizing
+with a content-sized waveform row and document scrolling, while keeping
+video and notation minimum room, bounded score scrolling, and wrapping
+transport/range controls. No command, DSP, state or dependency changes.
+Baseline test commit 4df20387962692e51610f4bfc090e2a58fc50e1d, branch test/waveform-layout-regression,
+CI 48962795003. Geometry assertions check actual containment and panel
+scroll dimensions at 1280x720, 1920x1080, 1024x768, 801x600 and 390x844;
+hit testing after document scroll and loop interaction are included.
+Prior P3 CI 48959829805 and GP CI 48959829806 succeeded. New baseline and
+patched viewport tests are pending; DOM geometry is not a substitute for
+manual visual usability acceptance. Serena/interactive browser unavailable;
+source inspection and hosted CI used. This is a targeted layout fix, not
+acceptance of a redesigned workspace.
