@@ -77,7 +77,7 @@ def main(argv=None):
     analyze.add_argument("--channel", choices=("auto", "left", "right", "sum"), default="auto")
     analyze.add_argument("--range", help="Начало:конец в секундах")
     analyze.add_argument("--speed-pitch", choices=("preserved", "changed", "unknown"), default="preserved")
-    analyze.add_argument("--fusion", choices=("off", "manual"), default="off")
+    analyze.add_argument("--fusion", choices=("off", "manual", "auto"), default="off")
     analyze.add_argument("--tracking", help="UUID сохранённого трекинга для объединения")
     analyze.add_argument("--techniques", action="store_true")
     review = sub.add_parser("review")

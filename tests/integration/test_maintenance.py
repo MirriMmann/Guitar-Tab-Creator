@@ -29,7 +29,7 @@ def cached_asset(store, state):
     asset = store.directory(state["id"]) / "assets" / str(uuid4())
     asset.mkdir()
     (asset / "source.wav").write_bytes(b"original media")
-    for name in ("analysis-cache", "vision-cache"):
+    for name in ("analysis-cache", "vision-cache", "auto-hand-cache"):
         (asset / name).mkdir()
         (asset / name / "cached.json").write_bytes(b"cached features")
     return asset
@@ -45,9 +45,9 @@ def test_cache_cleanup_preserves_sources_history_exports_and_saved_analyses(libr
     exported = folder / "exports/kept.gp"
     exported.write_bytes(b"user export")
     original = (folder / "original.gp").read_bytes()
-    assert storage_usage(store)["cache_bytes"] == len(b"cached features") * 2
+    assert storage_usage(store)["cache_bytes"] == len(b"cached features") * 3
     result = clean_storage(store, CleanupRequest(action="cache"))
-    assert result["removed_bytes"] == len(b"cached features") * 2
+    assert result["removed_bytes"] == len(b"cached features") * 3
     assert not result["deleted_project_ids"]
     assert (asset / "source.wav").read_bytes() == b"original media"
     assert (folder / "original.gp").read_bytes() == original

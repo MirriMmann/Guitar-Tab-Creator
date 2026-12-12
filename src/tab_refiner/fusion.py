@@ -12,6 +12,8 @@ from pydantic import Field, model_validator
 
 from .alignment import draft_groups
 from .audio import AudioConfig, check_cancel
+from .automatic_hand import ALGORITHM as AUTO_HAND_ALGORITHM
+from .automatic_hand import automatic_range_evidence
 from .domain import StrictModel
 from .vision import (
     Calibration,
@@ -23,11 +25,11 @@ from .vision import (
     video_asset,
 )
 
-ALGORITHM = "fingering-beam-4.2"
+ALGORITHM = "fingering-beam-4.3"
 
 
 class AnalysisConfig(AudioConfig):
-    fusion: Literal["off", "manual"] = "off"
+    fusion: Literal["off", "manual", "auto"] = "off"
     tracking_id: str | None = None
     techniques: bool = False
 
@@ -92,14 +94,16 @@ def save_hand_range(state, payload):
     return state
 
 
-def context_fingerprint(state, tracking_id):
+def context_fingerprint(state, tracking_id, mode="manual"):
     # Audio-only artifacts deliberately do not depend on these annotations.
     return hashlib.sha256(
         json.dumps(
             {
                 "algorithm": ALGORITHM,
                 "tracking_id": tracking_id,
-                "ranges": state.get("vision", {}).get("hand_ranges", []),
+                "ranges": state.get("vision", {}).get("hand_ranges", []) if mode == "manual" else [],
+                "mode": mode,
+                "automatic_algorithm": AUTO_HAND_ALGORITHM if mode == "auto" else None,
                 "calibrations": state.get("vision", {}).get("calibrations", []),
             },
             sort_keys=True,
@@ -112,7 +116,8 @@ def fusion_stale(directory, state, fusion):
         return False
     try:
         return (
-            context_fingerprint(state, fusion["tracking_id"]) != fusion["context_fingerprint"]
+            context_fingerprint(state, fusion["tracking_id"], fusion.get("mode", "manual"))
+            != fusion["context_fingerprint"]
             or load_tracking(directory, fusion["tracking_id"], state)["stale"]
         )
     except (ValueError, FileNotFoundError, KeyError):
@@ -173,7 +178,6 @@ def range_evidence(state, tracking, start_us, end_us):
 
 def candidate_states(state, group, observation, visual):
     track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
-    locks = set().union(*(set(e["locked_fields"]) for e in group["members"]))
     heard = round(observation["midi"])
     pitches = list(
         dict.fromkeys(
@@ -191,9 +195,13 @@ def candidate_states(state, group, observation, visual):
             if not 0 <= fret <= state["fret_count"] - track["capo"]:
                 continue
             if any(
-                field in locks and value != group[field]
-                for field, value in (("string", string), ("fret", fret))
-            ) or ("pitch" in locks and midi != group["base_midi"]):
+                any(
+                    field in member["locked_fields"] and value != member[field]
+                    for field, value in (("string", string), ("fret", fret))
+                )
+                or ("pitch" in member["locked_fields"] and midi != member["base_midi"])
+                for member in group["members"]
+            ):
                 continue
             audio = min(1.0, abs(midi - observation["midi"]) / 3)
             draft = 0.0 if (string, fret) == (group["string"], group["fret"]) else 0.12
@@ -275,14 +283,18 @@ def search_paths(segments, cancel, width=24, keep=3):
     return paths
 
 
-def combine(state, features, comparison, config, tracking, cancel, start_us, end_us):
+def combine(state, features, comparison, config, tracking, cancel, start_us, end_us, automatic=None):
     groups = {g["id"]: g for g in draft_groups(state, start_us, end_us, config.alignment)}
     observations = {o["id"]: o for o in features["observations"]}
     segments = []
     for match in comparison["matches"]:
         group = groups[match["event_id"]]
         obs = observations[match["observation_ids"][0]]
-        visual = range_evidence(state, tracking, match["onset_us"], match["offset_us"])
+        visual = (
+            automatic_range_evidence(automatic, match["onset_us"], match["offset_us"])
+            if automatic is not None
+            else range_evidence(state, tracking, match["onset_us"], match["offset_us"])
+        )
         segments.append(
             {
                 "event_id": group["id"],
@@ -299,6 +311,17 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
                 "candidates": candidate_states(state, group, obs, visual),
             }
         )
+    for segment in segments:
+        visual = segment["visual"]
+        if automatic is not None and visual["weight"]:
+            heard = round(segment["heard_midi"])
+            choices = [c for c in segment["candidates"] if c["kind"] == "note" and c["midi"] == heard]
+            visual["conflict"] = not any(
+                c["fret"] == 0 or visual["min_fret"] <= c["physical_fret"] <= visual["max_fret"]
+                for c in choices
+            )
+            if visual["conflict"]:
+                visual["reason"] += "; конфликт с аудио: среди кандидатов нет пары внутри области"
     paths = search_paths(segments, cancel)
     by_event = {s["event_id"]: s for s in segments}
     best = (
@@ -328,9 +351,29 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
         if selected["kind"] == "note" and selected["midi"] == proposal["target_midi"]:
             ranked.sort(key=lambda c: (c["string"], c["fret"]) != (selected["string"], selected["fret"]))
         original = {(c["string"], c["fret"]): c for c in proposal["alternatives"]}
-        proposal["alternatives"] = [
-            original[(c["string"], c["fret"])] for c in ranked if (c["string"], c["fret"]) in original
-        ]
+        if automatic is not None:
+            # Preserve every measured 6.10 alternative, including ambiguous octaves.
+            # Only rank existing physical pairs; unknown video preserves input order.
+            visual = segment["visual"]
+            if visual["weight"]:
+                capo = next(
+                    t["capo"] for t in state["score"]["tracks"] if t["index"] == state["selected_track"]
+                )
+
+                def distance(c, visual=visual, capo=capo):
+                    physical = c["fret"] + capo
+                    return (
+                        max(visual["min_fret"] - physical, physical - visual["max_fret"], 0)
+                        if c["fret"]
+                        else 0
+                    )
+
+                proposal["alternatives"].sort(key=distance)
+                proposal["visual_conflict"] = all(distance(c) > 0 for c in proposal["alternatives"])
+        else:
+            proposal["alternatives"] = [
+                original[(c["string"], c["fret"])] for c in ranked if (c["string"], c["fret"]) in original
+            ]
         proposal["actionable"] &= bool(proposal["alternatives"])
         if "manual_reviewable" in proposal:
             proposal["manual_reviewable"] &= bool(proposal["alternatives"])
@@ -364,10 +407,21 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
                 "target_midi": group["base_midi"],
                 "pitch_status": segment["reliability"]["pitch"],
                 "fingering_status": "alternatives",
-                "actionable": segment["reliability"]["pitch"] == "strong_audio"
+                "actionable": automatic is None
+                and segment["reliability"]["pitch"] == "strong_audio"
                 and not (group["bend_points"] or group["slide_out"] or group["vibrato"])
                 and not any("pitch" in m["locked_fields"] for m in group["members"]),
-                "alternatives": [{k: c[k] for k in ("string", "fret", "midi")} for c in alternatives],
+                "manual_reviewable": automatic is not None
+                and segment["reliability"]["pitch"] == "strong_audio"
+                and not (group["bend_points"] or group["slide_out"] or group["vibrato"])
+                and not any("pitch" in m["locked_fields"] for m in group["members"]),
+                "alternatives": [
+                    {
+                        **{k: c[k] for k in ("string", "fret", "midi")},
+                        **({"requires_pitch_confirmation": True} if automatic is not None else {}),
+                    }
+                    for c in alternatives
+                ],
                 "visual_evidence": segment["visual"],
                 "reason": "Высота сохранена. "
                 + segment["visual"]["reason"]
@@ -378,7 +432,11 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
     return {
         "algorithm": ALGORITHM,
         "tracking_id": tracking["id"],
-        "context_fingerprint": context_fingerprint(state, tracking["id"]),
+        "mode": "auto" if automatic is not None else "manual",
+        "context_fingerprint": context_fingerprint(
+            state, tracking["id"], "auto" if automatic is not None else "manual"
+        ),
+        **({"automatic_hand": automatic} if automatic is not None else {}),
         "segments": segments,
         "paths": paths,
         "beam_width": 24,
@@ -417,12 +475,13 @@ def foreground_range(background, current, min_fret, max_fret):
     }
 
 
-def rectify_neck(image, matrix, min_fret, max_fret, taper=0.0, exclusions=()):
+def rectify_neck(image, matrix, min_fret, max_fret, taper=0.0, exclusions=(), vertical_margin=0.0):
     """Sample the tracked physical plane; never compare unregistered camera frames."""
     x = np.linspace(1 - 2 ** (-min_fret / 12), 1 - 2 ** (-max_fret / 12), 512)
-    xx, yy = np.meshgrid(x, np.linspace(0, 1, 96))
+    rows = 192 if vertical_margin else 96
+    xx, yy = np.meshgrid(x, np.linspace(-vertical_margin, 1 + vertical_margin, rows))
     plane = np.column_stack((xx.ravel(), (yy * (1 + taper * xx)).ravel()))
-    points = project_points(matrix, plane).reshape(96, 512, 2)
+    points = project_points(matrix, plane).reshape(rows, 512, 2)
     remapped = cv2.remap(
         image,
         (points[:, :, 0] * image.shape[1]).astype(np.float32),

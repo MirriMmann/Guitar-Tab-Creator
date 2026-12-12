@@ -1,0 +1,1510 @@
+{
+  "algorithm": "visible-hand-range-6.11.3",
+  "scope": "Fixed development renderings, known pitch and synthetic hand-like colour patches. Only deliberately wrong ambiguous draft pairs are selected. Conditional fingering accuracy only; not biological detection, DSP accuracy or independent acceptance. The conflicting-region counterfactual starts from the correct draft pair.",
+  "totals": {
+    "audio_draft": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 0
+    },
+    "path_without_video": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 0
+    },
+    "automatic_visible": {
+      "cases": 42,
+      "correct": 40,
+      "visible": 42
+    },
+    "automatic_occluded": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 0
+    },
+    "wrong_colour_region": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 38
+    },
+    "correct_draft_conflicting_region": {
+      "cases": 42,
+      "correct": 4,
+      "visible": 38
+    }
+  },
+  "cases": [
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 52,
+      "truth": [
+        6,
+        12
+      ],
+      "predictions": {
+        "audio_draft": [
+          4,
+          2
+        ],
+        "path_without_video": [
+          4,
+          2
+        ],
+        "automatic_visible": [
+          6,
+          12
+        ],
+        "automatic_occluded": [
+          4,
+          2
+        ],
+        "wrong_colour_region": [
+          4,
+          2
+        ],
+        "correct_draft_conflicting_region": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 54,
+      "truth": [
+        6,
+        14
+      ],
+      "predictions": {
+        "audio_draft": [
+          4,
+          4
+        ],
+        "path_without_video": [
+          4,
+          4
+        ],
+        "automatic_visible": [
+          6,
+          14
+        ],
+        "automatic_occluded": [
+          4,
+          4
+        ],
+        "wrong_colour_region": [
+          4,
+          4
+        ],
+        "correct_draft_conflicting_region": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 56,
+      "truth": [
+        6,
+        16
+      ],
+      "predictions": {
+        "audio_draft": [
+          3,
+          1
+        ],
+        "path_without_video": [
+          3,
+          1
+        ],
+        "automatic_visible": [
+          6,
+          16
+        ],
+        "automatic_occluded": [
+          3,
+          1
+        ],
+        "wrong_colour_region": [
+          3,
+          1
+        ],
+        "correct_draft_conflicting_region": [
+          6,
+          16
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 58,
+      "truth": [
+        6,
+        18
+      ],
+      "predictions": {
+        "audio_draft": [
+          3,
+          3
+        ],
+        "path_without_video": [
+          3,
+          3
+        ],
+        "automatic_visible": [
+          6,
+          18
+        ],
+        "automatic_occluded": [
+          3,
+          3
+        ],
+        "wrong_colour_region": [
+          3,
+          3
+        ],
+        "correct_draft_conflicting_region": [
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 60,
+      "truth": [
+        6,
+        20
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          1
+        ],
+        "path_without_video": [
+          2,
+          1
+        ],
+        "automatic_visible": [
+          6,
+          20
+        ],
+        "automatic_occluded": [
+          2,
+          1
+        ],
+        "wrong_colour_region": [
+          2,
+          1
+        ],
+        "correct_draft_conflicting_region": [
+          6,
+          20
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 62,
+      "truth": [
+        5,
+        17
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          3
+        ],
+        "path_without_video": [
+          2,
+          3
+        ],
+        "automatic_visible": [
+          5,
+          17
+        ],
+        "automatic_occluded": [
+          2,
+          3
+        ],
+        "wrong_colour_region": [
+          2,
+          3
+        ],
+        "correct_draft_conflicting_region": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 64,
+      "truth": [
+        5,
+        19
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          0
+        ],
+        "path_without_video": [
+          1,
+          0
+        ],
+        "automatic_visible": [
+          1,
+          0
+        ],
+        "automatic_occluded": [
+          1,
+          0
+        ],
+        "wrong_colour_region": [
+          1,
+          0
+        ],
+        "correct_draft_conflicting_region": [
+          5,
+          19
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 66,
+      "truth": [
+        5,
+        21
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          2
+        ],
+        "path_without_video": [
+          1,
+          2
+        ],
+        "automatic_visible": [
+          5,
+          21
+        ],
+        "automatic_occluded": [
+          1,
+          2
+        ],
+        "wrong_colour_region": [
+          1,
+          2
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 68,
+      "truth": [
+        4,
+        18
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          4
+        ],
+        "path_without_video": [
+          1,
+          4
+        ],
+        "automatic_visible": [
+          4,
+          18
+        ],
+        "automatic_occluded": [
+          1,
+          4
+        ],
+        "wrong_colour_region": [
+          1,
+          4
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          4
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 70,
+      "truth": [
+        4,
+        20
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          6
+        ],
+        "path_without_video": [
+          1,
+          6
+        ],
+        "automatic_visible": [
+          4,
+          20
+        ],
+        "automatic_occluded": [
+          1,
+          6
+        ],
+        "wrong_colour_region": [
+          1,
+          6
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          6
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 72,
+      "truth": [
+        3,
+        17
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          8
+        ],
+        "path_without_video": [
+          1,
+          8
+        ],
+        "automatic_visible": [
+          3,
+          17
+        ],
+        "automatic_occluded": [
+          1,
+          8
+        ],
+        "wrong_colour_region": [
+          1,
+          8
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          8
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 74,
+      "truth": [
+        3,
+        19
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          10
+        ],
+        "path_without_video": [
+          1,
+          10
+        ],
+        "automatic_visible": [
+          3,
+          19
+        ],
+        "automatic_occluded": [
+          1,
+          10
+        ],
+        "wrong_colour_region": [
+          1,
+          10
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          10
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 0,
+      "midi": 76,
+      "truth": [
+        3,
+        21
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          12
+        ],
+        "path_without_video": [
+          1,
+          12
+        ],
+        "automatic_visible": [
+          3,
+          21
+        ],
+        "automatic_occluded": [
+          1,
+          12
+        ],
+        "wrong_colour_region": [
+          1,
+          12
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          12
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 54,
+      "truth": [
+        6,
+        12
+      ],
+      "predictions": {
+        "audio_draft": [
+          4,
+          2
+        ],
+        "path_without_video": [
+          4,
+          2
+        ],
+        "automatic_visible": [
+          6,
+          12
+        ],
+        "automatic_occluded": [
+          4,
+          2
+        ],
+        "wrong_colour_region": [
+          4,
+          2
+        ],
+        "correct_draft_conflicting_region": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 56,
+      "truth": [
+        6,
+        14
+      ],
+      "predictions": {
+        "audio_draft": [
+          4,
+          4
+        ],
+        "path_without_video": [
+          4,
+          4
+        ],
+        "automatic_visible": [
+          6,
+          14
+        ],
+        "automatic_occluded": [
+          4,
+          4
+        ],
+        "wrong_colour_region": [
+          4,
+          4
+        ],
+        "correct_draft_conflicting_region": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 58,
+      "truth": [
+        6,
+        16
+      ],
+      "predictions": {
+        "audio_draft": [
+          3,
+          1
+        ],
+        "path_without_video": [
+          3,
+          1
+        ],
+        "automatic_visible": [
+          6,
+          16
+        ],
+        "automatic_occluded": [
+          3,
+          1
+        ],
+        "wrong_colour_region": [
+          3,
+          1
+        ],
+        "correct_draft_conflicting_region": [
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 60,
+      "truth": [
+        6,
+        18
+      ],
+      "predictions": {
+        "audio_draft": [
+          3,
+          3
+        ],
+        "path_without_video": [
+          3,
+          3
+        ],
+        "automatic_visible": [
+          6,
+          18
+        ],
+        "automatic_occluded": [
+          3,
+          3
+        ],
+        "wrong_colour_region": [
+          3,
+          3
+        ],
+        "correct_draft_conflicting_region": [
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 62,
+      "truth": [
+        5,
+        15
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          1
+        ],
+        "path_without_video": [
+          2,
+          1
+        ],
+        "automatic_visible": [
+          5,
+          15
+        ],
+        "automatic_occluded": [
+          2,
+          1
+        ],
+        "wrong_colour_region": [
+          2,
+          1
+        ],
+        "correct_draft_conflicting_region": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 64,
+      "truth": [
+        5,
+        17
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          3
+        ],
+        "path_without_video": [
+          2,
+          3
+        ],
+        "automatic_visible": [
+          5,
+          17
+        ],
+        "automatic_occluded": [
+          2,
+          3
+        ],
+        "wrong_colour_region": [
+          2,
+          3
+        ],
+        "correct_draft_conflicting_region": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 66,
+      "truth": [
+        5,
+        19
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          0
+        ],
+        "path_without_video": [
+          1,
+          0
+        ],
+        "automatic_visible": [
+          1,
+          0
+        ],
+        "automatic_occluded": [
+          1,
+          0
+        ],
+        "wrong_colour_region": [
+          1,
+          0
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 68,
+      "truth": [
+        4,
+        16
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          2
+        ],
+        "path_without_video": [
+          1,
+          2
+        ],
+        "automatic_visible": [
+          4,
+          16
+        ],
+        "automatic_occluded": [
+          1,
+          2
+        ],
+        "wrong_colour_region": [
+          1,
+          2
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 70,
+      "truth": [
+        4,
+        18
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          4
+        ],
+        "path_without_video": [
+          1,
+          4
+        ],
+        "automatic_visible": [
+          4,
+          18
+        ],
+        "automatic_occluded": [
+          1,
+          4
+        ],
+        "wrong_colour_region": [
+          1,
+          4
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          4
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 72,
+      "truth": [
+        3,
+        15
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          6
+        ],
+        "path_without_video": [
+          1,
+          6
+        ],
+        "automatic_visible": [
+          3,
+          15
+        ],
+        "automatic_occluded": [
+          1,
+          6
+        ],
+        "wrong_colour_region": [
+          1,
+          6
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          6
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 74,
+      "truth": [
+        3,
+        17
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          8
+        ],
+        "path_without_video": [
+          1,
+          8
+        ],
+        "automatic_visible": [
+          3,
+          17
+        ],
+        "automatic_occluded": [
+          1,
+          8
+        ],
+        "wrong_colour_region": [
+          1,
+          8
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          8
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 76,
+      "truth": [
+        3,
+        19
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          10
+        ],
+        "path_without_video": [
+          1,
+          10
+        ],
+        "automatic_visible": [
+          3,
+          19
+        ],
+        "automatic_occluded": [
+          1,
+          10
+        ],
+        "wrong_colour_region": [
+          1,
+          10
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          10
+        ]
+      }
+    },
+    {
+      "strings": 6,
+      "capo": 2,
+      "midi": 78,
+      "truth": [
+        2,
+        17
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          12
+        ],
+        "path_without_video": [
+          1,
+          12
+        ],
+        "automatic_visible": [
+          2,
+          17
+        ],
+        "automatic_occluded": [
+          1,
+          12
+        ],
+        "wrong_colour_region": [
+          1,
+          12
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          12
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 40,
+      "truth": [
+        4,
+        12
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          2
+        ],
+        "path_without_video": [
+          2,
+          2
+        ],
+        "automatic_visible": [
+          4,
+          12
+        ],
+        "automatic_occluded": [
+          2,
+          2
+        ],
+        "wrong_colour_region": [
+          2,
+          2
+        ],
+        "correct_draft_conflicting_region": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 42,
+      "truth": [
+        4,
+        14
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          4
+        ],
+        "path_without_video": [
+          2,
+          4
+        ],
+        "automatic_visible": [
+          4,
+          14
+        ],
+        "automatic_occluded": [
+          2,
+          4
+        ],
+        "wrong_colour_region": [
+          2,
+          4
+        ],
+        "correct_draft_conflicting_region": [
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 44,
+      "truth": [
+        4,
+        16
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          1
+        ],
+        "path_without_video": [
+          1,
+          1
+        ],
+        "automatic_visible": [
+          4,
+          16
+        ],
+        "automatic_occluded": [
+          1,
+          1
+        ],
+        "wrong_colour_region": [
+          1,
+          1
+        ],
+        "correct_draft_conflicting_region": [
+          4,
+          16
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 46,
+      "truth": [
+        4,
+        18
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          3
+        ],
+        "path_without_video": [
+          1,
+          3
+        ],
+        "automatic_visible": [
+          4,
+          18
+        ],
+        "automatic_occluded": [
+          1,
+          3
+        ],
+        "wrong_colour_region": [
+          1,
+          3
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 48,
+      "truth": [
+        4,
+        20
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          5
+        ],
+        "path_without_video": [
+          1,
+          5
+        ],
+        "automatic_visible": [
+          4,
+          20
+        ],
+        "automatic_occluded": [
+          1,
+          5
+        ],
+        "wrong_colour_region": [
+          1,
+          5
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          5
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 50,
+      "truth": [
+        3,
+        17
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          7
+        ],
+        "path_without_video": [
+          1,
+          7
+        ],
+        "automatic_visible": [
+          3,
+          17
+        ],
+        "automatic_occluded": [
+          1,
+          7
+        ],
+        "wrong_colour_region": [
+          1,
+          7
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          7
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 52,
+      "truth": [
+        3,
+        19
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          9
+        ],
+        "path_without_video": [
+          1,
+          9
+        ],
+        "automatic_visible": [
+          3,
+          19
+        ],
+        "automatic_occluded": [
+          1,
+          9
+        ],
+        "wrong_colour_region": [
+          1,
+          9
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          9
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 0,
+      "midi": 54,
+      "truth": [
+        3,
+        21
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          11
+        ],
+        "path_without_video": [
+          1,
+          11
+        ],
+        "automatic_visible": [
+          3,
+          21
+        ],
+        "automatic_occluded": [
+          1,
+          11
+        ],
+        "wrong_colour_region": [
+          1,
+          11
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          11
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 42,
+      "truth": [
+        4,
+        12
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          2
+        ],
+        "path_without_video": [
+          2,
+          2
+        ],
+        "automatic_visible": [
+          4,
+          12
+        ],
+        "automatic_occluded": [
+          2,
+          2
+        ],
+        "wrong_colour_region": [
+          2,
+          2
+        ],
+        "correct_draft_conflicting_region": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 44,
+      "truth": [
+        4,
+        14
+      ],
+      "predictions": {
+        "audio_draft": [
+          2,
+          4
+        ],
+        "path_without_video": [
+          2,
+          4
+        ],
+        "automatic_visible": [
+          4,
+          14
+        ],
+        "automatic_occluded": [
+          2,
+          4
+        ],
+        "wrong_colour_region": [
+          2,
+          4
+        ],
+        "correct_draft_conflicting_region": [
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 46,
+      "truth": [
+        4,
+        16
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          1
+        ],
+        "path_without_video": [
+          1,
+          1
+        ],
+        "automatic_visible": [
+          4,
+          16
+        ],
+        "automatic_occluded": [
+          1,
+          1
+        ],
+        "wrong_colour_region": [
+          1,
+          1
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 48,
+      "truth": [
+        4,
+        18
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          3
+        ],
+        "path_without_video": [
+          1,
+          3
+        ],
+        "automatic_visible": [
+          4,
+          18
+        ],
+        "automatic_occluded": [
+          1,
+          3
+        ],
+        "wrong_colour_region": [
+          1,
+          3
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 50,
+      "truth": [
+        3,
+        15
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          5
+        ],
+        "path_without_video": [
+          1,
+          5
+        ],
+        "automatic_visible": [
+          3,
+          15
+        ],
+        "automatic_occluded": [
+          1,
+          5
+        ],
+        "wrong_colour_region": [
+          1,
+          5
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          5
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 52,
+      "truth": [
+        3,
+        17
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          7
+        ],
+        "path_without_video": [
+          1,
+          7
+        ],
+        "automatic_visible": [
+          3,
+          17
+        ],
+        "automatic_occluded": [
+          1,
+          7
+        ],
+        "wrong_colour_region": [
+          1,
+          7
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          7
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 54,
+      "truth": [
+        3,
+        19
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          9
+        ],
+        "path_without_video": [
+          1,
+          9
+        ],
+        "automatic_visible": [
+          3,
+          19
+        ],
+        "automatic_occluded": [
+          1,
+          9
+        ],
+        "wrong_colour_region": [
+          1,
+          9
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          9
+        ]
+      }
+    },
+    {
+      "strings": 4,
+      "capo": 2,
+      "midi": 56,
+      "truth": [
+        2,
+        16
+      ],
+      "predictions": {
+        "audio_draft": [
+          1,
+          11
+        ],
+        "path_without_video": [
+          1,
+          11
+        ],
+        "automatic_visible": [
+          2,
+          16
+        ],
+        "automatic_occluded": [
+          1,
+          11
+        ],
+        "wrong_colour_region": [
+          1,
+          11
+        ],
+        "correct_draft_conflicting_region": [
+          1,
+          11
+        ]
+      }
+    }
+  ],
+  "contact_confirmed": 0,
+  "warning": "Wrong-colour-region control can mislead the ranking. No strong automatic fingering authority; default audio+draft."
+}

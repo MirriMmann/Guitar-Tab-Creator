@@ -1,0 +1,508 @@
+{
+  "algorithm": "visible-hand-range-6.11.2",
+  "scope": "Five previously viewed development videos; geometry reused from stage4 developer marks. No independent hand/contact trajectory labels. No actual proposals accepted.",
+  "bass_note": "Same standard tuning and melody, pick vs fingers; recognition disagreement is not a tuning change.",
+  "cases": [
+    {
+      "name": "first-easy-two-notes",
+      "source_sha256": "14fb48633805bc2aa1e5390bd5a5d007c6136cfb5bbb06e0f4e1f318e2cc71da",
+      "draft_sha256": "5f37129da046f4ebf2fb23b5027c9d45f95738ad99c6af3d9b5d1429f7e8794e",
+      "tracking": {
+        "frames": 98,
+        "valid_frames": 98,
+        "coverage": 1.0,
+        "lost_frames": 0,
+        "source_frames": 382,
+        "source_frames_in_range": 382,
+        "valid_duration_us": 6436600,
+        "range_duration_us": 6436600,
+        "time_coverage": 1.0
+      },
+      "hand_summary": {
+        "frames": 98,
+        "visible_frames": 2,
+        "contact_confirmed_frames": 0
+      },
+      "matched": 2,
+      "visual_segments": 0,
+      "audio_gates_unchanged": true,
+      "all_pitch_alternatives_preserved": true,
+      "project_unchanged": true,
+      "originals_unchanged": true,
+      "new_fingering_proposals": 0,
+      "new_actionable_fingering_proposals": 0,
+      "unknown_reasons": [
+        "Несколько несвязанных областей похожего цвета",
+        "Нужны три последовательных наблюдения руки",
+        "Область слишком широка или мала; цвет грифа может быть похож на кожу",
+        "Рука выходит за размеченные лады"
+      ],
+      "pitch_choices": [
+        {
+          "before_midi": 64,
+          "target_midi": 63,
+          "choices": [
+            {
+              "midi": 63,
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "midi": 63,
+              "string": 2,
+              "fret": 5
+            },
+            {
+              "midi": 63,
+              "string": 3,
+              "fret": 9
+            },
+            {
+              "midi": 63,
+              "string": 4,
+              "fret": 14
+            },
+            {
+              "midi": 63,
+              "string": 5,
+              "fret": 19
+            },
+            {
+              "midi": 63,
+              "string": 6,
+              "fret": 24
+            },
+            {
+              "midi": 51,
+              "string": 4,
+              "fret": 2
+            },
+            {
+              "midi": 51,
+              "string": 5,
+              "fret": 7
+            },
+            {
+              "midi": 51,
+              "string": 6,
+              "fret": 12
+            },
+            {
+              "midi": 44,
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "midi": 44,
+              "string": 6,
+              "fret": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "second-medium-temp-test",
+      "source_sha256": "76f972d04c6ccbf8ecacd80d06d00a81a1caf0a91af94b6c0fa26012854b0b32",
+      "draft_sha256": "86f6c77f59c67036cefd5e1f28ffef2b4e33ac0cc6319fecad77bb5411b890c7",
+      "tracking": {
+        "frames": 127,
+        "valid_frames": 127,
+        "coverage": 1.0,
+        "lost_frames": 0,
+        "source_frames": 503,
+        "source_frames_in_range": 503,
+        "valid_duration_us": 8438463,
+        "range_duration_us": 8452063,
+        "time_coverage": 0.9983909253870918
+      },
+      "hand_summary": {
+        "frames": 127,
+        "visible_frames": 0,
+        "contact_confirmed_frames": 0
+      },
+      "matched": 11,
+      "visual_segments": 0,
+      "audio_gates_unchanged": true,
+      "all_pitch_alternatives_preserved": true,
+      "project_unchanged": true,
+      "originals_unchanged": true,
+      "new_fingering_proposals": 0,
+      "new_actionable_fingering_proposals": 0,
+      "unknown_reasons": [
+        "Несколько несвязанных областей похожего цвета",
+        "Область слишком широка или мала; цвет грифа может быть похож на кожу"
+      ],
+      "pitch_choices": [
+        {
+          "before_midi": 75,
+          "target_midi": 74,
+          "choices": [
+            {
+              "midi": 74,
+              "string": 1,
+              "fret": 11
+            },
+            {
+              "midi": 74,
+              "string": 2,
+              "fret": 16
+            },
+            {
+              "midi": 74,
+              "string": 3,
+              "fret": 20
+            },
+            {
+              "midi": 62,
+              "string": 4,
+              "fret": 13
+            },
+            {
+              "midi": 62,
+              "string": 3,
+              "fret": 8
+            },
+            {
+              "midi": 62,
+              "string": 5,
+              "fret": 18
+            },
+            {
+              "midi": 62,
+              "string": 2,
+              "fret": 4
+            },
+            {
+              "midi": 62,
+              "string": 6,
+              "fret": 23
+            }
+          ]
+        },
+        {
+          "before_midi": 75,
+          "target_midi": 63,
+          "choices": [
+            {
+              "midi": 63,
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "midi": 63,
+              "string": 4,
+              "fret": 14
+            },
+            {
+              "midi": 63,
+              "string": 3,
+              "fret": 9
+            },
+            {
+              "midi": 63,
+              "string": 2,
+              "fret": 5
+            },
+            {
+              "midi": 63,
+              "string": 5,
+              "fret": 19
+            },
+            {
+              "midi": 63,
+              "string": 6,
+              "fret": 24
+            },
+            {
+              "midi": 51,
+              "string": 6,
+              "fret": 12
+            },
+            {
+              "midi": 51,
+              "string": 5,
+              "fret": 7
+            },
+            {
+              "midi": 51,
+              "string": 4,
+              "fret": 2
+            }
+          ]
+        }
+      ],
+      "user_reference": {
+        "string": 1,
+        "physical_frets": [
+          12,
+          11,
+          10,
+          0
+        ],
+        "scope": "User-confirmed note/string set; no per-frame hand or onset annotation."
+      },
+      "open_first_available": true
+    },
+    {
+      "name": "third-hard-full-melody",
+      "source_sha256": "cdc50ab46c709b650ad56c4c9841c39149c0ea6cb9f0eabba34f457e7a5f0976",
+      "draft_sha256": "287b604257c1faa9916fe7da3ee96407dd0b74aed1134f9609d860e38480fdcf",
+      "tracking": {
+        "frames": 242,
+        "valid_frames": 242,
+        "coverage": 1.0,
+        "lost_frames": 0,
+        "source_frames": 955,
+        "source_frames_in_range": 955,
+        "valid_duration_us": 16049944,
+        "range_duration_us": 16049944,
+        "time_coverage": 1.0
+      },
+      "hand_summary": {
+        "frames": 242,
+        "visible_frames": 89,
+        "contact_confirmed_frames": 0
+      },
+      "matched": 16,
+      "visual_segments": 4,
+      "audio_gates_unchanged": true,
+      "all_pitch_alternatives_preserved": true,
+      "project_unchanged": true,
+      "originals_unchanged": true,
+      "new_fingering_proposals": 0,
+      "new_actionable_fingering_proposals": 0,
+      "unknown_reasons": [
+        "Несколько несвязанных областей похожего цвета",
+        "Нужны три последовательных наблюдения руки",
+        "Рука выходит за размеченные лады",
+        "Слишком широкий диапазон ладов для полезного ограничения"
+      ],
+      "pitch_choices": [
+        {
+          "before_midi": 76,
+          "target_midi": 75,
+          "choices": [
+            {
+              "midi": 75,
+              "string": 1,
+              "fret": 12
+            },
+            {
+              "midi": 75,
+              "string": 2,
+              "fret": 17
+            },
+            {
+              "midi": 75,
+              "string": 3,
+              "fret": 21
+            }
+          ]
+        },
+        {
+          "before_midi": 76,
+          "target_midi": 75,
+          "choices": [
+            {
+              "midi": 75,
+              "string": 1,
+              "fret": 12
+            },
+            {
+              "midi": 75,
+              "string": 2,
+              "fret": 17
+            },
+            {
+              "midi": 75,
+              "string": 3,
+              "fret": 21
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bass-finger-full-melody",
+      "source_sha256": "6502a0baba67abc43d720579c96e09bab9371d211acf6d2e46c7ec851ec8c944",
+      "draft_sha256": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+      "tracking": {
+        "frames": 149,
+        "valid_frames": 149,
+        "coverage": 1.0,
+        "lost_frames": 0,
+        "source_frames": 583,
+        "source_frames_in_range": 583,
+        "valid_duration_us": 9846167,
+        "range_duration_us": 9848267,
+        "time_coverage": 0.9997867645140003
+      },
+      "hand_summary": {
+        "frames": 149,
+        "visible_frames": 0,
+        "contact_confirmed_frames": 0
+      },
+      "matched": 12,
+      "visual_segments": 0,
+      "audio_gates_unchanged": true,
+      "all_pitch_alternatives_preserved": true,
+      "project_unchanged": true,
+      "originals_unchanged": true,
+      "new_fingering_proposals": 0,
+      "new_actionable_fingering_proposals": 0,
+      "unknown_reasons": [
+        "Область слишком широка или мала; цвет грифа может быть похож на кожу"
+      ],
+      "pitch_choices": [
+        {
+          "before_midi": 41,
+          "target_midi": 38,
+          "choices": []
+        },
+        {
+          "before_midi": 41,
+          "target_midi": 39,
+          "choices": []
+        },
+        {
+          "before_midi": 42,
+          "target_midi": 40,
+          "choices": []
+        },
+        {
+          "before_midi": 42,
+          "target_midi": 43,
+          "choices": []
+        },
+        {
+          "before_midi": 42,
+          "target_midi": 43,
+          "choices": []
+        },
+        {
+          "before_midi": 41,
+          "target_midi": 40,
+          "choices": []
+        },
+        {
+          "before_midi": 40,
+          "target_midi": 38,
+          "choices": []
+        },
+        {
+          "before_midi": 47,
+          "target_midi": 45,
+          "choices": []
+        },
+        {
+          "before_midi": 40,
+          "target_midi": 38,
+          "choices": []
+        },
+        {
+          "before_midi": 47,
+          "target_midi": 45,
+          "choices": []
+        },
+        {
+          "before_midi": 40,
+          "target_midi": 39,
+          "choices": []
+        },
+        {
+          "before_midi": 41,
+          "target_midi": 40,
+          "choices": []
+        }
+      ]
+    },
+    {
+      "name": "bass-pick-full-melody",
+      "source_sha256": "7c539ea8cd3ccee2aab1ca0d3c712b117c593f6ba1281c69ae108eefe4555a05",
+      "draft_sha256": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+      "tracking": {
+        "frames": 131,
+        "valid_frames": 131,
+        "coverage": 1.0,
+        "lost_frames": 0,
+        "source_frames": 515,
+        "source_frames_in_range": 515,
+        "valid_duration_us": 8707347,
+        "range_duration_us": 8707347,
+        "time_coverage": 1.0
+      },
+      "hand_summary": {
+        "frames": 131,
+        "visible_frames": 0,
+        "contact_confirmed_frames": 0
+      },
+      "matched": 15,
+      "visual_segments": 0,
+      "audio_gates_unchanged": true,
+      "all_pitch_alternatives_preserved": true,
+      "project_unchanged": true,
+      "originals_unchanged": true,
+      "new_fingering_proposals": 0,
+      "new_actionable_fingering_proposals": 0,
+      "unknown_reasons": [
+        "Область слишком широка или мала; цвет грифа может быть похож на кожу"
+      ],
+      "pitch_choices": [
+        {
+          "before_midi": 33,
+          "target_midi": 40,
+          "choices": [
+            {
+              "midi": 40,
+              "string": 3,
+              "fret": 7
+            },
+            {
+              "midi": 40,
+              "string": 2,
+              "fret": 2
+            },
+            {
+              "midi": 40,
+              "string": 4,
+              "fret": 12
+            }
+          ]
+        },
+        {
+          "before_midi": 41,
+          "target_midi": 40,
+          "choices": [
+            {
+              "midi": 40,
+              "string": 3,
+              "fret": 7
+            },
+            {
+              "midi": 40,
+              "string": 4,
+              "fret": 12
+            },
+            {
+              "midi": 40,
+              "string": 2,
+              "fret": 2
+            }
+          ]
+        },
+        {
+          "before_midi": 40,
+          "target_midi": 28,
+          "choices": [
+            {
+              "midi": 28,
+              "string": 4,
+              "fret": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

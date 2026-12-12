@@ -60,3 +60,53 @@ test('paired manual hand fusion, alternative paths, stale protection and explici
   await page.getByLabel('Фильтр предложений').selectOption('all');await expect(proposal).toContainText('ПРИНЯТО ВРУЧНУЮ');
   await page.screenshot({path:resolve(folder,'fusion-review.png'),fullPage:true});
 });
+
+
+test('automatic hand analysis is explicit, preserves baseline candidates and reports unknown contact',async({page})=>{
+  const python=resolve(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
+  const automatic=resolve(folder,'automatic-joint.mp4');
+  const clip=spawnSync(python,['-m','scripts.fusion_fixture',automatic,'--automatic-hand'],{encoding:'utf8',windowsHide:true});expect(clip.status,clip.stderr).toBe(0);
+  await page.goto('/');await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(automatic);
+  await expect(page.locator('.mediaStrip')).toContainText('automatic-joint.mp4',{timeout:120000});
+  await page.getByRole('button',{name:'Гриф',exact:true}).click();
+  await page.getByRole('button',{name:'Разметить текущий кадр',exact:true}).click();
+  const svg=page.getByLabel('Разметка ладов на кадре'),box=(await svg.boundingBox())!;
+  for(const f of [0,12]){
+    await page.getByLabel('Номер размечаемого лада',{exact:true}).fill(String(f));
+    for(const y of [0,1]){const x=1-2**(-f/12),d=matrix[2][0]*x+matrix[2][1]*y+matrix[2][2];await svg.click({position:{x:(matrix[0][0]*x+matrix[0][1]*y+matrix[0][2])/d*box.width,y:(matrix[1][0]*x+matrix[1][1]*y+matrix[1][2])/d*box.height}});}
+  }
+  await page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true}).click();
+  await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
+  await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:120000});
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await expect(page.getByLabel('Источники анализа')).toHaveValue('off');
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  const proposal=page.locator('.proposalCard[data-kind=pitch]');
+  await expect(proposal).toContainText('F♯4 → E4',{timeout:120000});
+  const baselineOptions=await proposal.getByLabel('Аппликатура предложения').locator('option').allTextContents();
+  await page.getByLabel('Источники анализа').selectOption('auto');
+  await expect(page.locator('.handRanges')).toHaveCount(0);
+  await expect(page.getByText('Экспериментальная область руки по цвету.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  await expect(page.locator('.fingeringPaths')).toContainText('Контакт пальца не подтверждён',{timeout:120000});
+  await expect(page.locator('.analysisSummary')).toContainText('из кэша');
+  expect((await proposal.getByLabel('Аппликатура предложения').locator('option').allTextContents()).sort()).toEqual(baselineOptions.sort());
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  const fingering=page.locator('.proposalCard[data-kind=fingering]').first();
+  await fingering.getByLabel('Аппликатура предложения').selectOption('0');
+  await expect(fingering).toContainText('АППЛИКАТУРА НЕ ПОДТВЕРЖДЕНА');
+  await expect(fingering.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  await fingering.getByLabel('Подтверждение аппликатуры',{exact:true}).check();
+  await expect(fingering.getByRole('button',{name:'Принять',exact:true})).toBeEnabled();
+  const after=await (await page.request.get(`/api/v1/projects/${pid}`)).json();expect(after).toEqual(before);
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  await expect(page.locator('.fingeringPaths')).toContainText('кадров · из кэша',{timeout:120000});
+  await page.reload();await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  await expect(page.locator('.fingeringPaths')).toContainText('Контакт пальца не подтверждён');
+  await expect(page.locator('.analysisSummary').first()).toContainText('Источники результата: звук + видео · автоматическая область');
+  await page.screenshot({path:resolve(folder,'automatic-review.png'),fullPage:true});
+});

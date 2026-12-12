@@ -68,7 +68,7 @@ def cache_folders(folder):
             raise ValueError("Очистка папки медиа со ссылкой запрещена")
         if not asset.is_dir():
             continue
-        for name in ("analysis-cache", "vision-cache"):
+        for name in ("analysis-cache", "vision-cache", "auto-hand-cache"):
             path = asset / name
             if linked(path):
                 raise ValueError("Очистка кэша со ссылкой запрещена")

@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 from .alignment import ALIGNMENT_VERSION, compare_draft
 from .audio import AudioConfig, analyze_asset, check_cancel, midi_frequency
+from .automatic_hand import analyze_hand
 from .domain import events_with_time, rational_value, validate_anchors
 from .fusion import combine, fusion_stale
 from .gp import call_worker
@@ -108,9 +109,14 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
     fusion = None
     baseline = None
     if tracking is not None:
-        progress("fusion", "Поиск вариантов аппликатуры с ручной областью руки", 0, None)
+        automatic = (
+            analyze_hand(directory, state, tracking, cancel, progress) if config.fusion == "auto" else None
+        )
+        progress("fusion", "Поиск вариантов аппликатуры с областью руки", 0, None)
         baseline = deepcopy(comparison)
-        fusion = combine(state, features, comparison, config, tracking, cancel, start_us, end_us)
+        fusion = combine(state, features, comparison, config, tracking, cancel, start_us, end_us, automatic)
+        if automatic is not None:
+            comparison["warnings"] += automatic["warnings"]
     technique_report = None
     if getattr(config, "techniques", False):
         progress("techniques", "Измерение кривых высоты и кандидатов техник", 0, None)

@@ -370,7 +370,7 @@ def sample_video_pts(asset, start_us, end_us, config, key_pts):
     return sorted(selected)
 
 
-def iter_video(source, asset, start_us, end_us, config, key_pts, cancel):
+def iter_video(source, asset, start_us, end_us, config, key_pts, cancel, pixel_format="gray"):
     """Stream selected original PTS, retaining exact keyframes and bounded memory."""
     with av.open(str(source)) as container:
         stream = container.streams.video[0]
@@ -397,7 +397,7 @@ def iter_video(source, asset, start_us, end_us, config, key_pts, cancel):
             selected.remove(indexed_pts)
             width = min(config.max_width, frame.width)
             height = max(2, round(frame.height * width / frame.width))
-            image = frame.reformat(width=width, height=height, format="gray").to_ndarray()
+            image = frame.reformat(width=width, height=height, format=pixel_format).to_ndarray()
             yield indexed_pts, image
 
 

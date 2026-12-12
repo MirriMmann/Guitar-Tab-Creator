@@ -12,10 +12,19 @@ from scripts.vision_fixture import create_fixture
 from tab_refiner.media import binaries
 
 
-def create(path):
+def create(path, automatic=False):
     path = Path(path)
     silent = path.with_name("silent.mp4")
-    truth = create_fixture(silent)
+    if automatic:
+        from scripts.automatic_hand_fixture import create as create_colour
+
+        truth = create_colour(silent)
+        from scripts.vision_fixture import board_frame
+
+        for i, frame in enumerate(truth["truth"]):
+            frame["matrix"] = board_frame(i)[1].tolist()
+    else:
+        truth = create_fixture(silent)
     audio = path.with_suffix(".wav")
     samples = np.zeros(round(3.5 * 44100), dtype=np.float32)
     for i, midi in enumerate((64, 67, 69, 71)):
@@ -56,4 +65,4 @@ def create(path):
 
 
 if __name__ == "__main__":
-    create(sys.argv[1])
+    create(sys.argv[1], automatic="--automatic-hand" in sys.argv[2:])
