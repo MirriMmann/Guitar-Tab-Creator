@@ -47,3 +47,11 @@ Test-only baseline ccc7d862f24f60fc22efd7f87fb5b9a61f43ab57, CI 48976689290; two
 imports, select another sound, suppress all result interactions, switch back,
 verify project unchanged and existing review available. RED and GREEN must
 be verified from exact revision logs. No UI MCP available.
+
+## Frame keyboard regression
+Codex finding 4898703493: the unconditional button guard in the global
+keyboard handler blocked frame arrows after clicking a button. Restrict
+that guard to native Space activation; editable controls, dialogs and
+handled waveform events remain excluded. Undo/save behavior unchanged.
+New real PTS browser regression at 20fps checks both directions after
+focused frame controls. Test baseline 68c17e07f99ba74aff087318b23202c83ce70bbd. Exact-head CI required.

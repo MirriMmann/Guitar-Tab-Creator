@@ -123,7 +123,7 @@ function App(){
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();void command(e.shiftKey?'redo':'undo');return;}
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();setNotice('Все подтверждённые правки уже сохранены локально.');return;}
     // Preserve native button activation and local waveform keyboard navigation.
-    if(target.closest('button'))return;
+    if(e.code==='Space'&&target.closest('button'))return;
     if(e.code==='Space'){e.preventDefault();void togglePlay();}
     if(e.key==='ArrowRight'){e.preventDefault();step(1);}if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}
   };window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);});
