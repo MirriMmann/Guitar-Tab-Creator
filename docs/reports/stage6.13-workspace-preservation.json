@@ -1,0 +1,9 @@
+{
+  "checked_at_utc": "2026-12-12T17:48:42.190973+00:00",
+  "port": 8765,
+  "project_count_before": 4,
+  "project_count_after": 4,
+  "same_library": true,
+  "all_project_states_unchanged": true,
+  "method": "Read-only public API comparison of all states; all mutations tested in separate library on 8766."
+}

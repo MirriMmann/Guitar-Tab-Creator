@@ -1,0 +1,335 @@
+{
+  "stage": "6.13",
+  "scope": "Local reference-assisted workflow in default audio+draft mode; not formal independent musical acceptance.",
+  "cases": [
+    {
+      "name": "first-easy-two-notes",
+      "hashes": {
+        "draft": "5f37129da046f4ebf2fb23b5027c9d45f95738ad99c6af3d9b5d1429f7e8794e",
+        "video": "14fb48633805bc2aa1e5390bd5a5d007c6136cfb5bbb06e0f4e1f318e2cc71da",
+        "reference": "9ac00ddb772a5bfc3a76588b3cc460f30d201215fc5f0455a238a27a2a7d26fe"
+      },
+      "draft_notes": 2,
+      "reference_notes": 6,
+      "scope": "Two attacks confirmed by user; repeated reference notes are sustain.",
+      "decisions": [
+        {
+          "index": 1,
+          "method": "reference-assisted proposal",
+          "actionable": true,
+          "manual_reviewable": true
+        }
+      ],
+      "analysis_matches": 2,
+      "analysis_proposals": 4,
+      "analysis_non_mutating": true,
+      "reanalysis_preserves_edits": true,
+      "undo_redo": true,
+      "reopen": true,
+      "invalid_bars_blocked": true,
+      "explicit_structural_rhythm_repair": true,
+      "rhythm_not_independently_validated": true,
+      "gp_midi_json_export": true,
+      "alphatab_reimport": true,
+      "backup_restore_history": true,
+      "archive_original_hashes": true,
+      "source_hashes_unchanged": true,
+      "page_errors": [],
+      "timings_ms": {
+        "media_import_to_ready": 53367,
+        "first_analysis": 53769,
+        "workflow_to_verified_restore": 154471
+      },
+      "rhythm_algorithm": "rhythm-grid-5.2",
+      "alignment_coverage": {
+        "matched": 2,
+        "unmatched": 0,
+        "observations": 2,
+        "draft_groups": 2,
+        "fraction": 1.0
+      },
+      "input_bar_diagnostics": {
+        "draft": 1,
+        "reference": 1
+      },
+      "media": {
+        "duration_us": 6436600,
+        "width": 1920,
+        "height": 1080,
+        "nominal_rate": "60/1",
+        "frames": 382
+      }
+    },
+    {
+      "name": "second-medium-temp-test",
+      "hashes": {
+        "draft": "86f6c77f59c67036cefd5e1f28ffef2b4e33ac0cc6319fecad77bb5411b890c7",
+        "video": "76f972d04c6ccbf8ecacd80d06d00a81a1caf0a91af94b6c0fa26012854b0b32",
+        "reference": "9dc95fe1c9852b492f130d1b09f4aa4b0116ad8165d752ec159756eb348d4494"
+      },
+      "draft_notes": 11,
+      "reference_notes": 15,
+      "scope": "Second and final draft events only; no asserted 11-to-15 full alignment.",
+      "decisions": [
+        {
+          "index": 1,
+          "method": "reference-assisted proposal",
+          "actionable": true,
+          "manual_reviewable": true
+        },
+        {
+          "index": 10,
+          "method": "reference-assisted proposal",
+          "actionable": false,
+          "manual_reviewable": true
+        }
+      ],
+      "analysis_matches": 11,
+      "analysis_proposals": 15,
+      "analysis_non_mutating": true,
+      "reanalysis_preserves_edits": true,
+      "undo_redo": true,
+      "reopen": true,
+      "invalid_bars_blocked": true,
+      "explicit_structural_rhythm_repair": true,
+      "rhythm_not_independently_validated": true,
+      "gp_midi_json_export": true,
+      "alphatab_reimport": true,
+      "backup_restore_history": true,
+      "archive_original_hashes": true,
+      "source_hashes_unchanged": true,
+      "page_errors": [],
+      "timings_ms": {
+        "media_import_to_ready": 25098,
+        "first_analysis": 21912,
+        "workflow_to_verified_restore": 94444
+      },
+      "rhythm_algorithm": "rhythm-grid-5.2",
+      "alignment_coverage": {
+        "matched": 11,
+        "unmatched": 0,
+        "observations": 12,
+        "draft_groups": 11,
+        "fraction": 1.0
+      },
+      "input_bar_diagnostics": {
+        "draft": 1,
+        "reference": 1
+      },
+      "media": {
+        "duration_us": 8452063,
+        "width": 1920,
+        "height": 1080,
+        "nominal_rate": "60/1",
+        "frames": 503
+      }
+    },
+    {
+      "name": "third-hard-full-melody",
+      "hashes": {
+        "draft": "287b604257c1faa9916fe7da3ee96407dd0b74aed1134f9609d860e38480fdcf",
+        "video": "cdc50ab46c709b650ad56c4c9841c39149c0ea6cb9f0eabba34f457e7a5f0976",
+        "reference": "3757b783630c46ccab226da580e27b319947867ae9faf485ad3865bddce60f37"
+      },
+      "draft_notes": 17,
+      "reference_notes": 44,
+      "scope": "Leading phrase positions only; no asserted 17-to-44 full alignment.",
+      "decisions": [
+        {
+          "index": 0,
+          "method": "reference-assisted proposal",
+          "actionable": true,
+          "manual_reviewable": true
+        },
+        {
+          "index": 6,
+          "method": "reference-assisted manual editor",
+          "candidate_available": false
+        }
+      ],
+      "analysis_matches": 16,
+      "analysis_proposals": 40,
+      "analysis_non_mutating": true,
+      "reanalysis_preserves_edits": true,
+      "undo_redo": true,
+      "reopen": true,
+      "invalid_bars_blocked": true,
+      "explicit_structural_rhythm_repair": true,
+      "rhythm_not_independently_validated": true,
+      "gp_midi_json_export": true,
+      "alphatab_reimport": true,
+      "backup_restore_history": true,
+      "archive_original_hashes": true,
+      "source_hashes_unchanged": true,
+      "page_errors": [],
+      "timings_ms": {
+        "media_import_to_ready": 38594,
+        "first_analysis": 37522,
+        "workflow_to_verified_restore": 124828
+      },
+      "rhythm_algorithm": "rhythm-grid-5.2",
+      "alignment_coverage": {
+        "matched": 16,
+        "unmatched": 1,
+        "observations": 36,
+        "draft_groups": 17,
+        "fraction": 0.9412
+      },
+      "input_bar_diagnostics": {
+        "draft": 1,
+        "reference": 2
+      },
+      "media": {
+        "duration_us": 16049944,
+        "width": 1920,
+        "height": 1080,
+        "nominal_rate": "60/1",
+        "frames": 955
+      }
+    },
+    {
+      "name": "bass-finger-full-melody",
+      "hashes": {
+        "draft": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+        "video": "6502a0baba67abc43d720579c96e09bab9371d211acf6d2e46c7ec851ec8c944",
+        "reference": "cd5a82cf9c809031c14f6523aa47522328a975e6ae3b17316aaa14d84e440886"
+      },
+      "draft_notes": 23,
+      "reference_notes": 23,
+      "scope": "Same 23-event written structure; both changed events checked.",
+      "decisions": [
+        {
+          "index": 0,
+          "method": "reference-assisted manual editor",
+          "candidate_available": false
+        },
+        {
+          "index": 1,
+          "method": "reference-assisted manual editor",
+          "candidate_available": false
+        }
+      ],
+      "analysis_matches": 12,
+      "analysis_proposals": 35,
+      "analysis_non_mutating": true,
+      "reanalysis_preserves_edits": true,
+      "undo_redo": true,
+      "reopen": true,
+      "invalid_bars_blocked": true,
+      "explicit_structural_rhythm_repair": true,
+      "rhythm_not_independently_validated": true,
+      "gp_midi_json_export": true,
+      "alphatab_reimport": true,
+      "backup_restore_history": true,
+      "archive_original_hashes": true,
+      "source_hashes_unchanged": true,
+      "page_errors": [],
+      "timings_ms": {
+        "media_import_to_ready": 28047,
+        "first_analysis": 25698,
+        "workflow_to_verified_restore": 97037
+      },
+      "rhythm_algorithm": "rhythm-grid-5.2",
+      "alignment_coverage": {
+        "matched": 12,
+        "unmatched": 6,
+        "observations": 16,
+        "draft_groups": 18,
+        "fraction": 0.6667
+      },
+      "input_bar_diagnostics": {
+        "draft": 1,
+        "reference": 1
+      },
+      "bass_primary_pitch_vs_written_reference": {
+        "scope": "Same ordered written structure, original GP beat clock; development comparison, not independent audio truth.",
+        "pitch_proposals": 12,
+        "primary_disagreements": 12,
+        "actionable_disagreements": 0
+      },
+      "media": {
+        "duration_us": 9848267,
+        "width": 1920,
+        "height": 1080,
+        "nominal_rate": "60/1",
+        "frames": 583
+      }
+    },
+    {
+      "name": "bass-pick-full-melody",
+      "hashes": {
+        "draft": "5e4a116f3d8eabcdd6364448a4722a24ffe3d3173b5745c92322b42dc3f22487",
+        "video": "7c539ea8cd3ccee2aab1ca0d3c712b117c593f6ba1281c69ae108eefe4555a05",
+        "reference": "cd5a82cf9c809031c14f6523aa47522328a975e6ae3b17316aaa14d84e440886"
+      },
+      "draft_notes": 23,
+      "reference_notes": 23,
+      "scope": "Same 23-event written structure; both changed events checked.",
+      "decisions": [
+        {
+          "index": 0,
+          "method": "reference-assisted proposal",
+          "actionable": true,
+          "manual_reviewable": true
+        },
+        {
+          "index": 1,
+          "method": "reference-assisted proposal",
+          "actionable": true,
+          "manual_reviewable": true
+        }
+      ],
+      "analysis_matches": 15,
+      "analysis_proposals": 28,
+      "analysis_non_mutating": true,
+      "reanalysis_preserves_edits": true,
+      "undo_redo": true,
+      "reopen": true,
+      "invalid_bars_blocked": true,
+      "explicit_structural_rhythm_repair": true,
+      "rhythm_not_independently_validated": true,
+      "gp_midi_json_export": true,
+      "alphatab_reimport": true,
+      "backup_restore_history": true,
+      "archive_original_hashes": true,
+      "source_hashes_unchanged": true,
+      "page_errors": [],
+      "timings_ms": {
+        "media_import_to_ready": 26581,
+        "first_analysis": 29074,
+        "workflow_to_verified_restore": 100957
+      },
+      "rhythm_algorithm": "rhythm-grid-5.2",
+      "alignment_coverage": {
+        "matched": 15,
+        "unmatched": 3,
+        "observations": 22,
+        "draft_groups": 18,
+        "fraction": 0.8333
+      },
+      "input_bar_diagnostics": {
+        "draft": 1,
+        "reference": 1
+      },
+      "bass_primary_pitch_vs_written_reference": {
+        "scope": "Same ordered written structure, original GP beat clock; development comparison, not independent audio truth.",
+        "pitch_proposals": 3,
+        "primary_disagreements": 1,
+        "actionable_disagreements": 0
+      },
+      "media": {
+        "duration_us": 8707347,
+        "width": 1920,
+        "height": 1080,
+        "nominal_rate": "60/1",
+        "frames": 515
+      }
+    }
+  ],
+  "targeted_decisions": 9,
+  "proposal_decisions": 6,
+  "manual_editor_decisions": 3,
+  "timing_scope": "Current Windows host with 8GB RAM and Playwright tracing. Includes UI/polling and worker startup; not the specification 60-second/16GB benchmark.",
+  "source_material_contents_committed": false,
+  "independent_gp7_listening_and_mobile_acceptance": false
+}
