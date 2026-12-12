@@ -96,7 +96,9 @@ export function Waveform({asset,project,time,onSeek,onRange}: {asset:Asset|undef
       onPointerUp={e=>{
         const a=start.current;if(!a||a.pointer!==e.pointerId)return;start.current=null;
         const b=pointerTime(e);
-        if(Math.abs(a.x-e.clientX)>6&&Math.abs(a.time-b)>.12)onRange(Math.min(a.time,b),Math.max(a.time,b));
+        // Gesture intent is measured in pixels, independent of waveform zoom.
+        // Require a nonempty interval at the server's microsecond precision.
+        if(Math.abs(a.x-e.clientX)>6&&Math.round(a.time*1e6)!==Math.round(b*1e6))onRange(Math.min(a.time,b),Math.max(a.time,b));
         else onSeek(b);
       }}/>
     <div className="wavePrecision" role="group" aria-label="Сдвиг курсора">

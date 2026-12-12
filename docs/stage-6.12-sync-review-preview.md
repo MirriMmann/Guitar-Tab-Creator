@@ -111,3 +111,16 @@ patched viewport tests are pending; DOM geometry is not a substitute for
 manual visual usability acceptance. Serena/interactive browser unavailable;
 source inspection and hosted CI used. This is a targeted layout fix, not
 acceptance of a redesigned workspace.
+
+## Fifth review: scale-independent waveform drag (P2)
+Finding: https://github.com/MirriMmann/Guitar-Tab-Creator/pull/1#discussion_r4898116837
+A fixed 120ms threshold made drag selection impossible in a 93.75ms window
+(3s recording at 32x). Use the existing >6 CSS pixel intent threshold and
+require distinct rounded microsecond boundaries, so short jitter still seeks
+and a collapsed interval never creates an invalid range command. All other
+pointer and keyboard handlers, explicit range semantics and backend gates
+remain unchanged. Test-only baseline 6ab199e70bdb4edde96393c6610d9b1a369dcdeb; the real browser fixture
+checks a reverse drag at 32x, jitter, persisted short range, unchanged score
+and anchors, and undo. New exact-head CI required. P1 was reproduced on
+48962795003 and fixed-head CI 48962860632 passed on both OSes with 19 UI tests.
+No changes to the underlying waveform peak resolution or DSP range support.
