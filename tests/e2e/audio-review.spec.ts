@@ -663,3 +663,38 @@ test('manual-only review is neither blocked nor automatically actionable in guid
   await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeEnabled();
   expect(await (await page.request.get(`/api/v1/projects/${pid}`)).json()).toEqual(before);
 });
+
+
+test('saved analysis requires its own recording before review or evidence navigation',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  for(const name of ['ui-audio.wav','ui-octave-audio.wav']){
+    await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,name));
+    await expect.poll(async()=>(await read()).assets.some((a:{name:string;status:string})=>a.name===name&&a.status==='ready'),{timeout:120000}).toBe(true);
+  }
+  const chooseSound=async(name:string)=>{
+    await page.getByRole('button',{name:'Файлы',exact:true}).click();
+    await page.locator('.assetCard').filter({hasText:name}).getByRole('button',{name:'Звук',exact:true}).click();
+    await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+    await expect(page.locator('.audioReview')).toContainText(name);
+  };
+  await chooseSound('ui-audio.wav');
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  const proposal=page.locator('.proposalCard[data-kind=pitch]');
+  await expect(proposal).toContainText('F♯4 → E4',{timeout:120000});
+  const before=await read();
+  await chooseSound('ui-octave-audio.wav');
+  const warning=page.getByRole('status').filter({hasText:'Анализ относится к другой записи'});
+  await expect(warning).toContainText('ui-audio.wav');
+  await expect(page.locator('.proposalCard')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Свидетельства выбранной ноты'})).toHaveCount(0);
+  expect(await read()).toEqual(before);
+  await chooseSound('ui-audio.wav');
+  await expect(proposal).toContainText('F♯4 → E4');
+  await proposal.getByLabel('Аппликатура предложения').selectOption('0');
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeEnabled();
+  expect(await read()).toEqual(before);
+});
