@@ -23,6 +23,7 @@ export type Project = {
     diagnostics: { track: number; bar: number; message: string }[]; bar_count: number };
   assets: Asset[]; anchors: {beat: Rational; time_us: number}[];
   range: {start_us: number; end_us: number};
+  range_auto?: boolean;
   vision?: {calibrations: import('./NeckGeometry').Calibration[];hand_ranges?:import('./HandRanges').HandRange[]};
 };
 export type Job = { id: string; status: string; stage: string; message: string; kind?:string; asset_id?:string;project_id?:string;tracking_id?:string;cache_hit?:boolean;analysis_id?:string;completed_units?:number;total_units?:number|null };
