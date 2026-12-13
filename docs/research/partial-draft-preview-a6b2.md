@@ -219,3 +219,52 @@ buffering unchanged; local authenticated single-user trust model;
 receipt validation cost, TTL lazy cleanup, independent processes,
 damaged receipt and ambiguous deletion probes, real-user experience
 and recognition generalization. No production promotion.
+
+## A6b2b2 — exact original playback, RED contract
+
+Unified API 3a682ee27e3b0a2af7b22014e8595d3e492b4657 passed
+Workstation 49082879013: 250 Python tests on each OS, 32 E2E; adapter
+49082878991 passed. Separate media research branch; no promotion.
+
+Observed MediaJobs.start registers a queued job and submits work;
+start_asset currently writes source, adds a preparing asset through
+Projects.change, then starts the job. Those are separate effects.
+Failure between asset registration and job registration must not
+produce another asset on retry. MediaJobs.run computes source hash
+and prepares audio.wav/peaks, updates history via media_ready, and
+records the completed revision. Restart marks queued/running jobs
+interrupted. Existing revision synchronization remains mandatory.
+
+Decision: keep explicit commit response unchanged; a separate
+authenticated POST /api/v1/projects/{id}/research/original-media
+prepares/retries the exact immutable WAV, no request body or paths.
+GET same route projects read-only status: not_applicable, not_prepared,
+preparing, ready, unavailable. Report asset identity where present.
+Future UI may call commit then this operation from one explicit user
+gesture, but failure of media must not imply failed project publication.
+No new recognizer or automatic score changes. A restored draft may
+use its own project identity, not the old preview identity.
+
+Plan deterministic UUID5 derived from project UUID and a fixed namespace
+label, check declared origin, exact verified WAV, no links/junctions,
+bounded copy to asset directory, source hash and explicit origin marker.
+Never infer source identity from a ready asset's name. Under the project
+lock, check existing asset/associated active jobs before new registration.
+If asset exists but job absent/failed/interrupted, explicit retry should
+reuse its ID and source, not add another asset. A ready response must
+require actual prepared media and matching origin; do not mistake
+failed/interrupted jobs for readiness. Retain original evidence on
+failure. Define orphan file recovery and undo/redo semantics explicitly:
+do not silently reattach after user undo. Avoid modifying legacy
+media API or job authority. No cross-process guarantee.
+
+Five test scenarios in this test-only commit: real FFmpeg playback
+and replay after restart; injected preparation failure then retry;
+injected failure before job registration after asset is recorded and
+restart; damaged evidence and unauthorized/substitution requests;
+ordinary project rejection. Expected RED: missing routes. Tests use
+actual recognition, GP, database and filesystem; failure injections
+only at media processing/registration boundaries. Additional checks
+required for occupied paths, unrelated media, undo/redo, actual job
+submission interruption, post-registration lost response, source
+tampering and malformed history. No UI change or implementation yet.

@@ -1,11 +1,14 @@
 """Audio-first preview must be bounded, local and not create a project."""
 
 import base64
+import hashlib
 import io
+import time
 import wave
 from uuid import UUID, uuid4
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from tab_refiner.api import create_app
@@ -163,3 +166,182 @@ def test_research_unknown_preview_and_discard_have_no_publication_effect(tmp_pat
         assert client.get(url).json()["status"] == "unavailable"
         assert client.post(url + "/commit").status_code == 422
         assert client.get("/api/v1/projects").json() == []
+
+
+def commit_recording(client, wav):
+    response = client.post(RESEARCH + "/preview?bpm=120&tuning=standard",
+                           content=wav, headers={"Content-Type": "audio/wav"})
+    assert response.status_code == 200, response.text
+    identifier = response.json()["preview_id"]
+    response = client.post(RESEARCH + "/" + identifier + "/commit")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "committed"
+    return identifier
+
+
+def original_media_url(identifier):
+    return "/api/v1/projects/" + identifier + "/research/original-media"
+
+
+def await_original_media(client, url, target):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        response = client.get(url)
+        assert response.status_code == 200, response.text
+        state = response.json()
+        if state["status"] == target:
+            return state
+        if state["status"] in ("unavailable", "ready"):
+            pytest.fail(f"Unexpected terminal media status: {state}")
+        time.sleep(.05)
+    pytest.fail(f"Original media did not reach {target}: {state}")
+
+
+def test_original_media_is_exact_saved_wav_and_replay_is_idempotent(tmp_path):
+    root = tmp_path / "library"
+    app = create_app(root)
+    wav = recording()
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        identifier = commit_recording(client, wav)
+        url = original_media_url(identifier)
+        project_url = "/api/v1/projects/" + identifier
+        original = client.get(project_url).json()
+        assert client.get(url).json()["status"] == "not_prepared"
+        assert client.get(project_url).json() == original
+        response = client.post(url)
+        assert response.status_code == 200, response.text
+        asset_id = response.json()["asset_id"]
+        assert str(UUID(asset_id)) == asset_id
+        duplicate = client.post(url)
+        assert duplicate.status_code == 200, duplicate.text
+        assert duplicate.json()["asset_id"] == asset_id
+        ready = await_original_media(client, url, "ready")
+        assert ready["asset_id"] == asset_id
+        assert client.post(url).json() == ready
+        state = client.get(project_url).json()
+        assert len(state["assets"]) == 1
+        asset = state["assets"][0]
+        assert asset["id"] == asset_id and asset["status"] == "ready"
+        assert asset["source_sha256"] == hashlib.sha256(wav).hexdigest()
+        assert asset["has_audio"] is True and asset["has_video"] is False
+        assert client.get(project_url + "/assets/" + asset_id + "/file/source").content == wav
+        assert client.get(project_url + "/assets/" + asset_id + "/file/audio").status_code == 200
+        assert (root / identifier / "evidence/original.wav").read_bytes() == wav
+        assert state["draft_evidence"] == original["draft_evidence"]
+        assert state["score"] == original["score"]
+        assert len(client.get(project_url + "/jobs").json()) == 1
+    restarted = create_app(root)
+    with TestClient(restarted, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {restarted.state.token}"}) as client:
+        assert client.get(url).json() == ready
+        assert client.post(url).json() == ready
+        assert len(client.get(project_url + "/jobs").json()) == 1
+
+
+def test_failed_media_processing_preserves_score_and_retry_reuses_asset(tmp_path, monkeypatch):
+    from tab_refiner import api
+
+    root = tmp_path / "library"
+    app = create_app(root)
+    wav = recording()
+    actual = api.prepare_media
+
+    def fail(*args, **kwargs):
+        raise ValueError("injected media preparation failure")
+
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        identifier = commit_recording(client, wav)
+        url = original_media_url(identifier)
+        project_url = "/api/v1/projects/" + identifier
+        original = client.get(project_url).json()
+        monkeypatch.setattr(api, "prepare_media", fail)
+        response = client.post(url)
+        assert response.status_code == 200, response.text
+        asset_id = response.json()["asset_id"]
+        failed = await_original_media(client, url, "unavailable")
+        assert failed["asset_id"] == asset_id
+        state = client.get(project_url).json()
+        assert state["score"] == original["score"]
+        assert state["draft_evidence"] == original["draft_evidence"]
+        assert (root / identifier / "evidence/original.wav").read_bytes() == wav
+        assert len(state["assets"]) == 1
+        monkeypatch.setattr(api, "prepare_media", actual)
+        response = client.post(url)
+        assert response.status_code == 200, response.text
+        assert response.json()["asset_id"] == asset_id
+        assert await_original_media(client, url, "ready")["asset_id"] == asset_id
+        assert len(client.get(project_url).json()["assets"]) == 1
+        jobs = client.get(project_url + "/jobs").json()
+        assert len(jobs) == 2
+        assert {j["status"] for j in jobs} == {"failed", "completed"}
+
+
+def test_registration_gap_after_restart_does_not_duplicate_original_asset(tmp_path, monkeypatch):
+    root = tmp_path / "library"
+    app = create_app(root)
+    wav = recording()
+
+    def fail_start(*args, **kwargs):
+        raise OSError("injected job registration failure")
+
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        identifier = commit_recording(client, wav)
+        url = original_media_url(identifier)
+        project_url = "/api/v1/projects/" + identifier
+        monkeypatch.setattr(app.state.jobs, "start", fail_start)
+        response = client.post(url)
+        assert response.status_code in (200, 500), response.text
+        assets = client.get(project_url).json()["assets"]
+        assert len(assets) == 1
+        asset_id = assets[0]["id"]
+        assert client.get(project_url + "/jobs").json() == []
+        assert (root / identifier / "evidence/original.wav").read_bytes() == wav
+    restarted = create_app(root)
+    with TestClient(restarted, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {restarted.state.token}"}) as client:
+        assert client.get(url).json()["status"] == "unavailable"
+        response = client.post(url)
+        assert response.status_code == 200, response.text
+        assert response.json()["asset_id"] == asset_id
+        assert await_original_media(client, url, "ready")["asset_id"] == asset_id
+        assert len(client.get(project_url).json()["assets"]) == 1
+        assert len(client.get(project_url + "/jobs").json()) == 1
+
+
+def test_original_media_refuses_damaged_evidence_and_client_substitution(tmp_path):
+    root = tmp_path / "library"
+    app = create_app(root)
+    auth = {"Authorization": f"Bearer {app.state.token}"}
+    wav = recording()
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        client.headers.update(auth)
+        identifier = commit_recording(client, wav)
+        url = original_media_url(identifier)
+        project_url = "/api/v1/projects/" + identifier
+        original = client.get(project_url).json()
+        assert client.post(url, headers={"Origin": "https://example.com"}).status_code == 403
+        assert client.post(url, content=wav, headers={"Content-Type": "audio/wav"}).status_code == 422
+        client.headers.pop("Authorization")
+        assert client.get(url).status_code == 401
+        assert client.post(url).status_code == 401
+        client.headers.update(auth)
+        (root / identifier / "evidence/original.wav").write_bytes(b"damaged")
+        assert client.get(url).json()["status"] == "unavailable"
+        assert client.post(url).status_code == 422
+        assert client.get(project_url).json() == original
+        assert client.get(project_url + "/jobs").json() == []
+
+
+def test_ordinary_project_cannot_use_original_media_route(tmp_path):
+    app = create_app(tmp_path / "library")
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        project = client.post("/api/v1/example").json()
+        identifier = project["id"]
+        url = original_media_url(identifier)
+        assert client.get(url).json()["status"] == "not_applicable"
+        assert client.post(url).status_code == 422
+        assert client.get("/api/v1/projects/" + identifier).json()["assets"] == []
