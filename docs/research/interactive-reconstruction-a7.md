@@ -1,0 +1,82 @@
+# A7 — Interactive Reconstruction: initial review queue (A7.1)
+
+Status: test-only research contract. Parent 1146fc0710c4c2fd1bcf246e899c6dd205e28d15.
+A6b2b3 Workstation 49086863381 was still running at branch creation:
+Ubuntu pytest and build successful, adapter successful, browser and
+Windows checks pending. Do not promote A7 before the parent is GREEN.
+
+## Product hypothesis
+
+A musician should spend less time finding questionable passages, not
+merely receive more diagnostic data. A7.1 exposes a bounded, deterministic
+list of existing observations that deserve attention in the initial
+draft. This is a navigation aid, not an accuracy estimate, an automatic
+correction engine, or evidence of reduced editing time.
+
+Existing sources: research_draft_free.candidates labels observations
+ordinary/uncertain/unplayable from heuristic measurements;
+research_partial_grid.partial_grid preserves all observations and
+exclusions (including retained competitor source ID); audio_draft.make_grid
+records shortened durations. research_partial_storage.validate_draft_bundle
+revalidates exact stored original GP/WAV/ledger. No established stable
+mapping from initial observation IDs to edited score event IDs.
+
+## Contract
+
+Read-only authenticated GET
+/api/v1/projects/{project_id}/research/initial-review?offset=0&limit=50.
+Validate original bundle before projection. Limit 1..100, offset 0..2400.
+Reject invalid query bounds. Use existing local session boundary.
+Return status available with scope initial_draft, provisional true,
+write_authority false, counts observations/retained/excluded/review_items,
+offset and next_offset (null at end), and items. No raw ledger, paths,
+hashes, current event IDs or executable edit proposals.
+
+Exactly one review item for each excluded observation (original reason,
+retained competitor only if present) and each retained observation
+with uncertain review_priority or shortened duration. Reasons for retained
+items ordered uncertain_observation, duration_shortened; both flags if both
+apply. Ordinary retained observations without these flags are not queued.
+Their omission is not confirmation. Order excluded before retained,
+then onset_us, then source_id. Excluded reasons do not silently become
+pitch corrections. Each item contains only source_id, onset_us, offset_us,
+measured_midi, measured_alternatives, disposition, reasons,
+retained_source_id. Preserve original observed times, not current score
+or media-alignment times. Initial scope remains unchanged after score edits.
+No state changes, jobs, confirmation, or persisted review decisions.
+A damaged bundle yields unavailable with scope/provisional/authority
+and no counts or items (not a verified empty list); ordinary project
+not_applicable and write_authority false. Missing project uses existing
+error behavior. Existing store connection/migration behavior unchanged.
+
+## Verification
+
+Three tests in test_audio_draft_storage_a6b.py. Synthetic observation
+fixture deliberately has a collision, shortened duration, uncertainty,
+unplayable pitch and ordinary note; uses actual A5 derivation, GP adapter,
+canonical ledger, SQLite project and HTTP. WAV is silent by design:
+this validates projection and persistence, not recognition. Independent
+literal expectations for both pages and ordering; repeat reads and rename
+preserve historical results, no jobs or score changes; damaged ledger
+and ordinary project distinct; session/origin and pagination bounds.
+Expected RED: new route missing. No production code in this commit.
+
+## Next UI slice (not implemented)
+
+Score remains primary. A small review summary, one suggested next
+passage and expandable chronological detail. Clear initial-draft label;
+seek only after verifying the exact original media and its current time
+mapping. Never claim the highlighted observation is the selected
+current note. Keyboard accessible navigation, explicit text reasons,
+no confidence percentages. A musician may decide no correction needed.
+Future work: current-score linkage, explicit decisions/review history,
+unrecognized gaps, repeated-phrase reasoning, playback mapping, tests
+with both flags and max-size queues, stale-response tests, real musician
+pilot. Avoid a new engine until observed benefit justifies it.
+
+Pilot hypothesis (not measured): at least 30% reduction in active
+time to a musician-accepted playable tab compared with existing
+workflow; paired counterbalanced tasks with at least 8 musicians,
+same reference/quality criterion, report per-person times, edit errors
+and failures. This is a proposed pilot criterion, not validated sample
+size or demonstrated user benefit. No production promotion.

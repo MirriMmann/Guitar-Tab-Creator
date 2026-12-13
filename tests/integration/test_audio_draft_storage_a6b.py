@@ -14,7 +14,9 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 
+from tab_refiner.api import create_app
 from tab_refiner.audio_draft import render_gp
 from tab_refiner.backup import export_backup, restore_backup
 from tab_refiner.gp import import_gp
@@ -478,3 +480,119 @@ def test_restored_copy_is_not_a_publication_receipt(store, package, tmp_path):
     with pytest.raises(ValueError):
         restarted.commit(restored["id"])
     assert {p["id"] for p in store.list()} == {identifier, restored["id"]}
+
+
+@pytest.fixture(scope="module")
+def review_package(package):
+    tuning = [64, 59, 55, 50, 45, 40]
+    # Deliberately synthetic observations: a/b collide, a is shortened by c,
+    # c has uncertain pitch, d is unplayable, e needs no special review.
+    rows = [
+        {"id": identity, "midi": midi, "onset_us": start, "offset_us": end,
+         "periodicity": periodicity, "spread_cents": spread, "frames": 15,
+         "alternatives": alternatives}
+        for identity, midi, start, end, periodicity, spread, alternatives in [
+            ("a", 64, 0, 250000, .99, 10., []),
+            ("b", 65, 1000, 80000, .94, 20., []),
+            ("c", 67, 125000, 250000, .95, 20., [66]),
+            ("d", 35, 375000, 437500, .99, 10., []),
+            ("e", 69, 500000, 625000, .99, 10., []),
+        ]
+    ]
+    report = partial_grid(candidates(rows, tuning, 24, 0), tuning, 24, 0, 120, 0)
+    gp = base64.b64decode(render_gp(report["grid"])["data"], validate=True)
+    wav = package[0]
+    return wav, gp, encode_ledger(report, wav, gp)
+
+
+def test_initial_review_queue_prioritizes_excluded_and_preserves_exact_source_evidence(store, review_package):
+    initial = create_draft_project(store, *review_package, "Review")
+    identifier = initial["id"]
+    folder = store.directory(identifier)
+    app = create_app(store.root)
+    url = "/api/v1/projects/" + identifier + "/research/initial-review"
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        response = client.get(url + "?offset=0&limit=2")
+        assert response.status_code == 200, response.text
+        first = response.json()
+        assert first == {
+            "status": "available", "scope": "initial_draft",
+            "provisional": True, "write_authority": False,
+            "observations": 5, "retained": 3, "excluded": 2,
+            "review_items": 4, "offset": 0, "next_offset": 2,
+            "items": [
+                {"source_id": "b", "onset_us": 1000, "offset_us": 80000,
+                 "measured_midi": 65, "measured_alternatives": [],
+                 "disposition": "excluded", "reasons": ["attack_collision"],
+                 "retained_source_id": "a"},
+                {"source_id": "d", "onset_us": 375000, "offset_us": 437500,
+                 "measured_midi": 35, "measured_alternatives": [],
+                 "disposition": "excluded", "reasons": ["unplayable_pitch"],
+                 "retained_source_id": None},
+            ],
+        }
+        second = client.get(url + "?offset=2&limit=2").json()
+        assert second == {
+            **{k: v for k, v in first.items() if k not in ("items", "offset", "next_offset")},
+            "offset": 2, "next_offset": None,
+            "items": [
+                {"source_id": "a", "onset_us": 0, "offset_us": 250000,
+                 "measured_midi": 64, "measured_alternatives": [],
+                 "disposition": "retained", "reasons": ["duration_shortened"],
+                 "retained_source_id": None},
+                {"source_id": "c", "onset_us": 125000, "offset_us": 250000,
+                 "measured_midi": 67, "measured_alternatives": [66],
+                 "disposition": "retained", "reasons": ["uncertain_observation"],
+                 "retained_source_id": None},
+            ],
+        }
+        assert client.get(url + "?offset=0&limit=2").json() == first
+        all_items = client.get(url).json()
+        assert all_items["items"] == first["items"] + second["items"]
+        assert all_items["next_offset"] is None
+        assert store.get(identifier) == initial
+        assert store.jobs(identifier) == []
+        assert tuple((folder / name).read_bytes() for name in (WAV, GP, LEDGER)) == review_package
+        # Initial observations remain historical, not links to current event IDs.
+        edited = store.change(identifier, 0, str(uuid4()), {"kind": "rename"},
+                              lambda state: {**state, "name": "Edited"}, "Rename")
+        assert client.get(url).json() == all_items
+        assert store.get(identifier) == edited
+        assert client.get(url + "?offset=4").json()["items"] == []
+        for query in ("?limit=0", "?limit=101", "?offset=-1", "?offset=2401"):
+            assert client.get(url + query).status_code == 422
+
+
+def test_initial_review_distinguishes_unavailable_evidence_from_empty_review(store, package):
+    state = create_draft_project(store, *package, "Broken evidence")
+    identifier = state["id"]
+    app = create_app(store.root)
+    url = "/api/v1/projects/" + identifier + "/research/initial-review"
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        assert client.get(url).status_code == 200
+        (store.directory(identifier) / LEDGER).write_bytes(b"damaged")
+        response = client.get(url)
+        assert response.status_code == 200, response.text
+        assert response.json() == {
+            "status": "unavailable", "scope": "initial_draft",
+            "provisional": True, "write_authority": False,
+        }
+        assert store.get(identifier) == state
+        assert store.jobs(identifier) == []
+
+
+def test_initial_review_is_session_bound_and_not_applicable_to_ordinary_score(store, package):
+    state = store.create(import_gp(package[1]), package[1], "Ordinary", "ordinary.gp")
+    identifier = state["id"]
+    app = create_app(store.root)
+    url = "/api/v1/projects/" + identifier + "/research/initial-review"
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        assert client.get(url).status_code == 401
+        auth = {"Authorization": f"Bearer {app.state.token}"}
+        assert client.get(url, headers={**auth, "Origin": "https://example.com"}).status_code == 403
+        response = client.get(url, headers=auth)
+        assert response.status_code == 200, response.text
+        assert response.json() == {"status": "not_applicable", "write_authority": False}
+        assert store.get(identifier) == state
