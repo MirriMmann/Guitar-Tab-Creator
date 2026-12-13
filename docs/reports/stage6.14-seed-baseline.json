@@ -1,0 +1,651 @@
+{
+  "schema_version": "multimodal-report-6.14.v1",
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "protocol_sha256": "0c0eedc61b72cdab97fe37e5a6f7d7729cb210d829918a47255a42801f2c8624",
+  "mode": "audio_only",
+  "algorithm": "audio-baseline-2.4",
+  "clips_total": 5,
+  "clips_evaluable": 5,
+  "clips_partial": 0,
+  "corpus": {
+    "source_recordings": 5,
+    "sessions": 1,
+    "source_duration_us": 49494221,
+    "labelled_fragments": 5,
+    "labelled_duration_us": 20476600,
+    "attack_labels": 38,
+    "fingering_labels": 37,
+    "hand_samples": 13,
+    "hand_ranges": 12,
+    "clear_contacts": 0,
+    "held_out_fragments": 0,
+    "independent_fragments": 0,
+    "full_recording_fragments": 1,
+    "meets_initial_corpus_size": false
+  },
+  "input_diagnostics": {
+    "invalid_durations": 0,
+    "affected_clips": 0
+  },
+  "independent_acceptance": "not_assessed",
+  "annotation_provenance": {
+    "developer_reviewed": 5
+  },
+  "summary": {
+    "clips": 5,
+    "onset": {
+      "matched": 29,
+      "predicted": 35,
+      "references": 38,
+      "precision": 0.8285714285714286,
+      "recall": 0.7631578947368421,
+      "f1": 0.7945205479452054
+    },
+    "pitch_onset": {
+      "matched": 28,
+      "predicted": 35,
+      "references": 38,
+      "precision": 0.8,
+      "recall": 0.7368421052631579,
+      "f1": 0.7671232876712328
+    },
+    "candidate_recall": 0.7631578947368421,
+    "octave_errors": 0,
+    "pitch_coverage": 0.7631578947368421,
+    "fingering": {
+      "correct": 0,
+      "compared": 0,
+      "labelled": 37,
+      "accuracy": null,
+      "coverage": 0.0
+    },
+    "duration": {
+      "correct": 0,
+      "compared": 0,
+      "accuracy": null
+    },
+    "strong_notes": {
+      "pitch": {
+        "correct": 0,
+        "wrong": 0,
+        "unverifiable": 0,
+        "precision": null,
+        "wilson95": null
+      },
+      "fingering": {
+        "correct": 0,
+        "wrong": 0,
+        "unverifiable": 0,
+        "precision": null,
+        "wilson95": null
+      }
+    },
+    "manual_review": {
+      "measured_clips": 0,
+      "decisions": null,
+      "elapsed_us": null,
+      "decisions_per_recorded_minute": null,
+      "review_seconds_per_recorded_minute": null
+    }
+  },
+  "by_condition": [
+    {
+      "instrument": "bass",
+      "playing": "fingers",
+      "condition": "solo-user-recording",
+      "clips": 1,
+      "onset": {
+        "matched": 1,
+        "predicted": 1,
+        "references": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pitch_onset": {
+        "matched": 1,
+        "predicted": 1,
+        "references": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "candidate_recall": 1.0,
+      "octave_errors": 0,
+      "pitch_coverage": 1.0,
+      "fingering": {
+        "correct": 0,
+        "compared": 0,
+        "labelled": 0,
+        "accuracy": null,
+        "coverage": null
+      },
+      "duration": {
+        "correct": 0,
+        "compared": 0,
+        "accuracy": null
+      },
+      "strong_notes": {
+        "pitch": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        },
+        "fingering": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        }
+      },
+      "manual_review": {
+        "measured_clips": 0,
+        "decisions": null,
+        "elapsed_us": null,
+        "decisions_per_recorded_minute": null,
+        "review_seconds_per_recorded_minute": null
+      }
+    },
+    {
+      "instrument": "bass",
+      "playing": "pick",
+      "condition": "solo-user-recording",
+      "clips": 1,
+      "onset": {
+        "matched": 9,
+        "predicted": 15,
+        "references": 18,
+        "precision": 0.6,
+        "recall": 0.5,
+        "f1": 0.5454545454545454
+      },
+      "pitch_onset": {
+        "matched": 8,
+        "predicted": 15,
+        "references": 18,
+        "precision": 0.5333333333333333,
+        "recall": 0.4444444444444444,
+        "f1": 0.48484848484848486
+      },
+      "candidate_recall": 0.5,
+      "octave_errors": 0,
+      "pitch_coverage": 0.5,
+      "fingering": {
+        "correct": 0,
+        "compared": 0,
+        "labelled": 18,
+        "accuracy": null,
+        "coverage": 0.0
+      },
+      "duration": {
+        "correct": 0,
+        "compared": 0,
+        "accuracy": null
+      },
+      "strong_notes": {
+        "pitch": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        },
+        "fingering": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        }
+      },
+      "manual_review": {
+        "measured_clips": 0,
+        "decisions": null,
+        "elapsed_us": null,
+        "decisions_per_recorded_minute": null,
+        "review_seconds_per_recorded_minute": null
+      }
+    },
+    {
+      "instrument": "guitar",
+      "playing": "unknown",
+      "condition": "solo-user-recording",
+      "clips": 3,
+      "onset": {
+        "matched": 19,
+        "predicted": 19,
+        "references": 19,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pitch_onset": {
+        "matched": 19,
+        "predicted": 19,
+        "references": 19,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "candidate_recall": 1.0,
+      "octave_errors": 0,
+      "pitch_coverage": 1.0,
+      "fingering": {
+        "correct": 0,
+        "compared": 0,
+        "labelled": 19,
+        "accuracy": null,
+        "coverage": 0.0
+      },
+      "duration": {
+        "correct": 0,
+        "compared": 0,
+        "accuracy": null
+      },
+      "strong_notes": {
+        "pitch": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        },
+        "fingering": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        }
+      },
+      "manual_review": {
+        "measured_clips": 0,
+        "decisions": null,
+        "elapsed_us": null,
+        "decisions_per_recorded_minute": null,
+        "review_seconds_per_recorded_minute": null
+      }
+    }
+  ],
+  "by_split": {
+    "development": {
+      "clips": 5,
+      "onset": {
+        "matched": 29,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.8285714285714286,
+        "recall": 0.7631578947368421,
+        "f1": 0.7945205479452054
+      },
+      "pitch_onset": {
+        "matched": 28,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.8,
+        "recall": 0.7368421052631579,
+        "f1": 0.7671232876712328
+      },
+      "candidate_recall": 0.7631578947368421,
+      "octave_errors": 0,
+      "pitch_coverage": 0.7631578947368421,
+      "fingering": {
+        "correct": 0,
+        "compared": 0,
+        "labelled": 37,
+        "accuracy": null,
+        "coverage": 0.0
+      },
+      "duration": {
+        "correct": 0,
+        "compared": 0,
+        "accuracy": null
+      },
+      "strong_notes": {
+        "pitch": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        },
+        "fingering": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        }
+      },
+      "manual_review": {
+        "measured_clips": 0,
+        "decisions": null,
+        "elapsed_us": null,
+        "decisions_per_recorded_minute": null,
+        "review_seconds_per_recorded_minute": null
+      }
+    },
+    "held_out": {
+      "clips": 0,
+      "onset": {
+        "matched": 0,
+        "predicted": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "pitch_onset": {
+        "matched": 0,
+        "predicted": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "candidate_recall": null,
+      "octave_errors": 0,
+      "pitch_coverage": null,
+      "fingering": {
+        "correct": 0,
+        "compared": 0,
+        "labelled": 0,
+        "accuracy": null,
+        "coverage": null
+      },
+      "duration": {
+        "correct": 0,
+        "compared": 0,
+        "accuracy": null
+      },
+      "strong_notes": {
+        "pitch": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        },
+        "fingering": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        }
+      },
+      "manual_review": {
+        "measured_clips": 0,
+        "decisions": null,
+        "elapsed_us": null,
+        "decisions_per_recorded_minute": null,
+        "review_seconds_per_recorded_minute": null
+      }
+    }
+  },
+  "by_provenance": {
+    "developer_reviewed": {
+      "clips": 5,
+      "onset": {
+        "matched": 29,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.8285714285714286,
+        "recall": 0.7631578947368421,
+        "f1": 0.7945205479452054
+      },
+      "pitch_onset": {
+        "matched": 28,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.8,
+        "recall": 0.7368421052631579,
+        "f1": 0.7671232876712328
+      },
+      "candidate_recall": 0.7631578947368421,
+      "octave_errors": 0,
+      "pitch_coverage": 0.7631578947368421,
+      "fingering": {
+        "correct": 0,
+        "compared": 0,
+        "labelled": 37,
+        "accuracy": null,
+        "coverage": 0.0
+      },
+      "duration": {
+        "correct": 0,
+        "compared": 0,
+        "accuracy": null
+      },
+      "strong_notes": {
+        "pitch": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        },
+        "fingering": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        }
+      },
+      "manual_review": {
+        "measured_clips": 0,
+        "decisions": null,
+        "elapsed_us": null,
+        "decisions_per_recorded_minute": null,
+        "review_seconds_per_recorded_minute": null
+      }
+    },
+    "independent": {
+      "clips": 0,
+      "onset": {
+        "matched": 0,
+        "predicted": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "pitch_onset": {
+        "matched": 0,
+        "predicted": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "candidate_recall": null,
+      "octave_errors": 0,
+      "pitch_coverage": null,
+      "fingering": {
+        "correct": 0,
+        "compared": 0,
+        "labelled": 0,
+        "accuracy": null,
+        "coverage": null
+      },
+      "duration": {
+        "correct": 0,
+        "compared": 0,
+        "accuracy": null
+      },
+      "strong_notes": {
+        "pitch": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        },
+        "fingering": {
+          "correct": 0,
+          "wrong": 0,
+          "unverifiable": 0,
+          "precision": null,
+          "wilson95": null
+        }
+      },
+      "manual_review": {
+        "measured_clips": 0,
+        "decisions": null,
+        "elapsed_us": null,
+        "decisions_per_recorded_minute": null,
+        "review_seconds_per_recorded_minute": null
+      }
+    }
+  },
+  "scope": "Developer-reviewed seed fragments from five recordings, not full video transcriptions, held-out accuracy or a user time-saving study.",
+  "cases": [
+    {
+      "id": "bass-finger-full-melody",
+      "range_us": [
+        1800000,
+        2250000
+      ],
+      "full_recording": false,
+      "onset": {
+        "matched": 1,
+        "predicted": 1,
+        "references": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pitch_onset": {
+        "matched": 1,
+        "predicted": 1,
+        "references": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "candidate_recall": 1.0
+    },
+    {
+      "id": "bass-pick-full-melody",
+      "range_us": [
+        1600000,
+        8000000
+      ],
+      "full_recording": false,
+      "onset": {
+        "matched": 9,
+        "predicted": 15,
+        "references": 18,
+        "precision": 0.6,
+        "recall": 0.5,
+        "f1": 0.5454545454545454
+      },
+      "pitch_onset": {
+        "matched": 8,
+        "predicted": 15,
+        "references": 18,
+        "precision": 0.5333333333333333,
+        "recall": 0.4444444444444444,
+        "f1": 0.48484848484848486
+      },
+      "candidate_recall": 0.5
+    },
+    {
+      "id": "first-easy-two-notes",
+      "range_us": [
+        0,
+        6436600
+      ],
+      "full_recording": true,
+      "onset": {
+        "matched": 2,
+        "predicted": 2,
+        "references": 2,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pitch_onset": {
+        "matched": 2,
+        "predicted": 2,
+        "references": 2,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "candidate_recall": 1.0
+    },
+    {
+      "id": "second-medium-temp-test",
+      "range_us": [
+        1700000,
+        7300000
+      ],
+      "full_recording": false,
+      "onset": {
+        "matched": 11,
+        "predicted": 11,
+        "references": 11,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pitch_onset": {
+        "matched": 11,
+        "predicted": 11,
+        "references": 11,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "candidate_recall": 1.0
+    },
+    {
+      "id": "third-hard-full-melody",
+      "range_us": [
+        450000,
+        2040000
+      ],
+      "full_recording": false,
+      "onset": {
+        "matched": 6,
+        "predicted": 6,
+        "references": 6,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pitch_onset": {
+        "matched": 6,
+        "predicted": 6,
+        "references": 6,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "candidate_recall": 1.0
+    }
+  ],
+  "checks": {
+    "focused_python_passed": 38,
+    "evaluation_tests": 34,
+    "existing_a3_tests": 4,
+    "ruff_check": "passed",
+    "ruff_format_check": "passed",
+    "source_hashes_verified_before_and_after_baseline": 5,
+    "score_replay_byte_identical": true,
+    "full_python_and_ui": "not rerun; product code unchanged from 68d02a9",
+    "previous_commit_ci": "68d02a9 Workstation 49119197638 and adapter 49119197805 success; not a claim about the next commit CI"
+  },
+  "limitations": [
+    "One development session; no held-out or independently reviewed fragment.",
+    "Only 20.4766 seconds annotated from 49.494221 seconds of source; corpus size target not met.",
+    "Bass-finger seed covers one clear attack only; later retriggers and GP-versus-source pitch conflict are not accepted automatically.",
+    "No measured note offsets, clear visual contacts, strong-answer calibration or actual user review times.",
+    "Zero invalid durations here reflects selected ranges; the two previously recorded full-baseline issues remain unresolved."
+  ]
+}

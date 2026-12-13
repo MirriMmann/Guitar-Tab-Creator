@@ -381,3 +381,36 @@ def test_source_identity_is_rechecked_after_decode(tmp_path, monkeypatch):
 def test_frozen_onset_and_pitch_tolerances(onset, midi, matched):
     report = score([{"id": "p", "onset_us": onset, "midi": midi}])
     assert report["summary"]["pitch_onset"]["matched"] == matched
+
+
+def test_corpus_counts_unique_recordings_and_nonoverlapping_labelled_fragments():
+    from benchmarks.multimodal_evaluation import corpus_summary
+
+    first = clip(end_us=1_000_000)
+    second = clip(id="second-half", start_us=1_000_000)
+    second["notes"][0].update(onset_us=1_100_000, offset_us=1_600_000)
+    dataset = Dataset.model_validate({"clips": [first, second]})
+    summary = corpus_summary(dataset)
+    assert summary["source_recordings"] == 1
+    assert summary["source_duration_us"] == 2_000_000
+    assert summary["labelled_fragments"] == 2
+    assert summary["labelled_duration_us"] == 2_000_000
+    assert summary["attack_labels"] == 2
+    assert summary["full_recording_fragments"] == 0
+    assert summary["held_out_fragments"] == 0
+    assert not summary["meets_initial_corpus_size"]
+
+
+def test_corpus_size_alone_never_grants_independent_acceptance():
+    references = []
+    for i in range(30):
+        row = clip(id=f"recording-{i}", end_us=20_000_000)
+        row["source"] = {"relative_path": f"own-{i}.mp4", "sha256": f"{i:064x}", "duration_us": 20_000_000}
+        references.append(row)
+    dataset = Dataset.model_validate({"clips": references})
+    report = evaluate(dataset, predictions(clips=[]), DATASET_SHA)
+    assert report["corpus"]["meets_initial_corpus_size"]
+    assert report["corpus"]["held_out_fragments"] == 0
+    assert report["corpus"]["independent_fragments"] == 0
+    assert report["independent_acceptance"] == "not_assessed"
+    assert report["summary"]["pitch_onset"]["recall"] == 0

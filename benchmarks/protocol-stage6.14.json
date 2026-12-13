@@ -1,5 +1,5 @@
 {
-  "version": "stage6.14.v1",
+  "version": "stage6.14.v1.1",
   "scope": "Real attack annotations and multimodal evaluation, local/offline; not a recognition change",
   "timing": "Integer microseconds on the original recording timeline, not GP beats; attacks once, tied sustain separate",
   "onset_tolerance_us": 50000,
@@ -52,5 +52,8 @@
   ],
   "baseline": "Existing audio-baseline-2.4, mono-clean and all source channels; labelled pitches and GP do not enter extraction; no strong statuses fabricated",
   "acceptance": "Targets cannot be declared met by a tiny development clip, empty denominator or synthetic test. Next stages must compare same frozen annotations.",
-  "invalid_duration_policy": "Retain the measured onset/pitch; publish raw non-positive span as duration_issues; mark predicted end unknown, never repair DSP in the evaluator."
+  "invalid_duration_policy": "Retain the measured onset/pitch; publish raw non-positive span as duration_issues; mark predicted end unknown, never repair DSP in the evaluator.",
+  "seed_scope": "Five developer-reviewed bounded fragments, one from each existing recording; selected before the new predictions. Not five complete video transcriptions or a held-out corpus.",
+  "field_provenance": "GP supplies reviewed pitch/fingering only where raw audio/frames are consistent. Onsets manually read from source-time waveform. Conflicting bass pitch is documented separately; instrument tuning is never auto-changed. Contact stays unknown unless directly verified.",
+  "corpus_accounting": "Report unique source count/duration separately from labelled fragment count/duration, contacts and held-out/independent counts. Meeting size alone never grants acceptance."
 }

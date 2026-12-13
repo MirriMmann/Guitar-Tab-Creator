@@ -440,6 +440,33 @@ def summarize(rows):
     return result
 
 
+def corpus_summary(dataset):
+    """Count unique source material separately from labelled, non-overlapping seeds."""
+    sources = {c.source.sha256: c.source.duration_us for c in dataset.clips}
+    eligible = [c for c in dataset.clips if c.annotation == "complete"]
+    notes = [n for c in eligible for n in c.notes if n.kind == "attack"]
+    hands = [h for c in eligible for h in c.hands]
+    duration = sum(c.end_us - c.start_us for c in eligible)
+    return {
+        "source_recordings": len(sources),
+        "sessions": len({c.session_id for c in dataset.clips}),
+        "source_duration_us": sum(sources.values()),
+        "labelled_fragments": len(eligible),
+        "labelled_duration_us": duration,
+        "attack_labels": len(notes),
+        "fingering_labels": sum(n.string is not None for n in notes),
+        "hand_samples": len(hands),
+        "hand_ranges": sum(h.min_fret is not None for h in hands),
+        "clear_contacts": sum(h.contact == "clear" for h in hands),
+        "held_out_fragments": sum(c.split == "held_out" for c in eligible),
+        "independent_fragments": sum(c.provenance == "independent" for c in eligible),
+        "full_recording_fragments": sum(
+            c.start_us == 0 and c.end_us == c.source.duration_us for c in eligible
+        ),
+        "meets_initial_corpus_size": len(eligible) >= 30 and duration >= 600_000_000,
+    }
+
+
 def evaluate(dataset, predictions, dataset_sha256):
     if predictions.dataset_sha256 != dataset_sha256:
         raise ValueError("prediction file belongs to another annotation revision")
@@ -475,6 +502,7 @@ def evaluate(dataset, predictions, dataset_sha256):
         "mode": predictions.mode,
         "algorithm": predictions.algorithm,
         "clips_total": len(dataset.clips),
+        "corpus": corpus_summary(dataset),
         "clips_evaluable": len(eligible),
         "clips_partial": len(dataset.clips) - len(eligible),
         "clips_missing_predictions": sum(c.id not in received for c in eligible),

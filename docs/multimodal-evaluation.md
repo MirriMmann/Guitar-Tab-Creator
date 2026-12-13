@@ -47,3 +47,18 @@ Baseline использует существующий `audio-baseline-2.4`, п�
 - Метрики разделены по инструменту, способу игры, условию, split и происхождению разметки. Пустые знаменатели дают null, а не идеальную точность.
 
 Два правильных ответа на одном знакомом видео не подтверждают цели MVP. Корпус §20 (не менее 30 фрагментов, 10–20 минут), независимая проверка, покадровый f0, точность руки/контакта и точность предлагаемых исправлений остаются отдельной работой. Приватные разметки, предсказания и медиа храните в игнорируемых `.local/` и `real-test/`.
+
+
+## Готовый локальный seed 6.14
+
+На машине проекта сохранён `real-test/annotations/stage6.14/dataset-reviewed-3.json`: пять ограниченных разработческих фрагментов, 38 атак и 13 отметок руки. SHA256 `9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb`. Это не полные транскрипции пяти видео. Приватная проверочная запись — `evidence-receipt.json` рядом с разметкой; публичный итог — `docs/reports/stage6.14-seed-baseline.json`.
+
+```powershell
+npm run benchmark:multimodal -- validate --dataset real-test/annotations/stage6.14/dataset-reviewed-3.json --media-root real-test
+npm run benchmark:multimodal -- baseline --dataset real-test/annotations/stage6.14/dataset-reviewed-3.json --media-root real-test --output .local/my-evaluation/new-seed-predictions.json
+npm run benchmark:multimodal -- score --dataset real-test/annotations/stage6.14/dataset-reviewed-3.json --media-root real-test --predictions .local/my-evaluation/new-seed-predictions.json --output .local/my-evaluation/new-seed-report.json
+```
+
+Для сравнения будущих алгоритмов используйте **тот же файл разметки**, диапазоны и source hashes. Новый файл отчёта создаётся только по свободному пути. При исправлении эталона сохраните его отдельной версией и пересчитайте оба сравниваемых режима; результаты разных составов не являются A/B.
+
+Блок corpus отличает длительность всех уникальных источников от длительности фактически размеченных фрагментов, показывает число контактов, независимых и held-out примеров. `meets_initial_corpus_size` — только проверка количества/длительности §20, она не меняет `independent_acceptance`. В текущем seed требуемый размер корпуса не достигнут.
