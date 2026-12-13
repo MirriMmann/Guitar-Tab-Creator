@@ -689,3 +689,75 @@ def test_review_decisions_refuse_nonqueued_stale_or_unverified_evidence(store, r
         assert response.status_code == 422, response.text
         assert store.get(identifier) == changed
         assert store.jobs(identifier) == []
+
+
+@pytest.mark.parametrize("fault", ["foreign_source", "ordinary_source", "wrong_ledger", "invalid_decision", "history_only"])
+def test_restore_refuses_invalid_review_decisions_even_with_matching_manifest(
+    store, review_package, tmp_path, fault
+):
+    initial = create_draft_project(store, *review_package, "Restore decisions")
+    identifier = initial["id"]
+    metadata = {
+        "schema": "initial-review-decisions-a7.v1",
+        "ledger_sha256": initial["draft_evidence"]["ledger_sha256"],
+        "items": {"b": "reviewed"},
+    }
+    # Seed a valid state through the trusted internal transaction, independently
+    # of the new command implementation. Only the archive is subsequently altered.
+    state = store.change(identifier, initial["revision"], str(uuid4()),
+                         {"kind": "fixture"}, lambda s: {**s, "initial_review_decisions": metadata}, "Fixture")
+    archive = export_backup(store, identifier, tmp_path / "valid.gtrproject")
+    restored = restore_backup(store, archive)
+    assert restored["initial_review_decisions"] == metadata
+    bad = tmp_path / "tampered.gtrproject"
+    dbfile = tmp_path / "tampered.sqlite"
+    with zipfile.ZipFile(archive) as source:
+        manifest = json.loads(source.read("manifest.json"))
+        dbfile.write_bytes(source.read("project.sqlite"))
+        with closing(sqlite3.connect(dbfile)) as db, db:
+            for table in ("project", "history"):
+                if fault == "history_only" and table == "project":
+                    continue
+                key = "id" if table == "project" else "ordinal"
+                for row_id, encoded in db.execute(f"SELECT {key},state FROM {table}").fetchall():
+                    record = json.loads(encoded)
+                    if "initial_review_decisions" not in record:
+                        continue
+                    decisions = record["initial_review_decisions"]
+                    if fault == "wrong_ledger":
+                        decisions["ledger_sha256"] = "0" * 64
+                    elif fault == "invalid_decision":
+                        decisions["items"]["b"] = True
+                    elif fault == "ordinary_source":
+                        decisions["items"]["e"] = "reviewed"
+                    else:
+                        decisions["items"]["foreign"] = "reviewed"
+                    db.execute(f"UPDATE {table} SET state=? WHERE {key}=?", (json.dumps(record), row_id))
+        data = dbfile.read_bytes()
+        manifest["files"]["project.sqlite"] = {"size": len(data), "sha256": sha(data)}
+        with zipfile.ZipFile(bad, "w") as target:
+            for item in source.infolist():
+                if item.filename != "manifest.json":
+                    target.writestr(item.filename, data if item.filename == "project.sqlite" else source.read(item))
+            target.writestr("manifest.json", json.dumps(manifest))
+    before = set(store.root.iterdir())
+    with pytest.raises(ValueError):
+        restore_backup(store, bad)
+    assert set(store.root.iterdir()) == before
+    assert store.get(identifier) == state
+
+
+def test_ordinary_project_cannot_receive_initial_review_decisions(store, package):
+    state = store.create(import_gp(package[1]), package[1], "Ordinary", "ordinary.gp")
+    identifier = state["id"]
+    app = create_app(store.root)
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        response = client.post("/api/v1/projects/" + identifier + "/commands", json={
+            "kind": "initial_review_decision", "expected_revision": state["revision"],
+            "idempotency_key": str(uuid4()),
+            "payload": {"source_id": "b", "decision": "reviewed", "ledger_sha256": sha(package[2])},
+        })
+        assert response.status_code == 422, response.text
+    assert store.get(identifier) == state
+    assert store.jobs(identifier) == []

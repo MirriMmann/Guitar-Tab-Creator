@@ -270,3 +270,31 @@ damaged evidence with unchanged state. Expected RED: unknown command.
 Future probes: malformed restored metadata, ordinary project write,
 undo to absent state, same-key different payload, conflicting edits,
 large history cost and actual UI recovery. No production changes.
+
+### A7.3a restore admission probes
+
+A7.2 Workstation 49090276916 failed Windows test_worker.py::
+test_blocked_work_cancels_within_two_seconds (observed 2.25s vs <2s;
+257 other Python tests passed). Ubuntu pytest/build passed, E2E was
+cancelled by matrix failure. Candidate changed only review UI/docs;
+worker cancellation code is unchanged. Inspection of worker.py:
+spawn startup is synchronous, cancellation grace 0.8s, cleanup join
+0.1s, Windows taskkill timeout 0.5s, two further joins of 0.2s.
+These are potential contributors, not measured root cause. Do not
+relax the test or claim flakiness from one failure. Same-SHA repeat
+49090677647 and A7.3 initial RED 49090687982 still running at review.
+
+Extend the A7.3 RED contract with five parameterized restore cases:
+foreign source, ordinary unqueued source, wrong ledger hash, invalid
+boolean decision, and corrupt history-only decisions. Seed a valid
+metadata state via trusted internal transaction, verify valid restore,
+then mutate a separate backup and recompute its archive checksum.
+Reject publication, preserve existing projects. This exercises semantic
+validation rather than merely checksum mismatch. Also assert ordinary
+projects cannot receive decisions via the authenticated command.
+No new production code, unchanged prior tests and authority gates.
+These checks do not prove authenticity against a coherent rewrite of
+the entire ledger and database, nor protect against hostile local disk
+access. No claim of audit or ARA seal. Full GREEN of A7.2 remains a
+promotion prerequisite. UI should represent review marks as attention
+status only, never a correctness badge.
