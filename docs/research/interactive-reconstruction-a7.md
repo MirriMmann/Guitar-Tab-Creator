@@ -105,3 +105,48 @@ a historical queue, not a diagnosis of the present score. Full ledger
 validation on every page costs time and holds the store lock; latency,
 resource use and multi-process behavior remain unmeasured. No change to
 existing recognition, draft construction or UI. Candidate CI pending.
+
+## A7.2a — initial review navigation, browser RED contract
+
+Branch from A7.1 candidate 2dfd83e4334038e69a9fd8e7693c36c3c0916649.
+At branch creation Workstation 49087476270 pytest and build passed
+on both OS, adapter passed; E2E pending. No promotion before full GREEN.
+
+Use existing workspace with a collapsed, explicitly labeled initial
+observation panel, opened by "Наблюдения исходного черновика".
+Lazy GET initial-review, one item at a time (page limit 1 is sufficient);
+show counts, disposition, measured pitch/alternatives, reason and
+original timestamp. Show explicit historical scope, not linked to
+current note, no claim of complete recognition or correct tab.
+Previous/next and refresh controls, no persistent review completion
+or acceptance action. Distinguish unavailable from an available empty
+queue. No new theme, use accessible region and text status, explicit
+button names and existing focus styles.
+
+Seek only if the server original-media status is ready, its asset ID
+matches the current ready marked asset and the current selected sound,
+project revision is not pending, and the observation is within the
+source duration. Do not silently switch to another recording or apply
+an edit. Require finite positive scale, finite offset and valid media
+time; refuse negative/out-of-range mapped target, nonzero/unverified
+audio start if source mapping is uncertain. Project time is
+(offset_us + scale * original_onset_us) / 1e6 for the exact original
+WAV; reuse existing seek, which inverts this mapping for prepared
+audio. Pause existing playback before seeking; no autoplay. Do not
+change current selected note, range, anchors, history or score. Do
+not treat navigation as user confirmation. Guard against stale
+responses on project/revision changes and refresh media state.
+If another source selected, ask user to select original explicitly.
+
+Three new browser tests in audio-draft.spec.ts: actual API summary
+with real recognized WAV; deterministic presentation fixture with
+real media and actual alignment command (0.625s -> 1.000s and
+1.125s -> 1.600s), checking actual HTMLAudioElement position,
+unchanged project and selected fret; unavailable media and simulated
+damaged-evidence response, no seek and no fake zero count. Fixture
+is explicitly UI-only, does not test recognition or claim those
+observations were measured. Existing backend tests cover real ledger.
+Expected RED: absent initial-review panel. Tests-only commit.
+Remaining probes: alternate source, stale status race, both reason
+flags, large queues, zero/negative mapping, actual edited note ID,
+keyboard focus, visual/accessibility checks and real user pilot.

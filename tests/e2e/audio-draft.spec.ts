@@ -133,3 +133,112 @@ test('research draft remains editable after media request failure and retries th
   expect(await (await page.request.get('/api/v1/projects/'+id+'/assets/'+state.assets[0].id+'/file/source')).body()).toEqual(buffer);
   expect((await (await page.request.get('/api/v1/projects')).json()).length).toBe(before.length+1);
 });
+
+
+async function openResearchForReview(page:Page){
+  const {buffer}=await prepare(page,true);
+  const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/research/audio-draft/')&&r.url().endsWith('/commit'));
+  await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
+  const {project_id:id}=await (await response).json();
+  expect(typeof id).toBe('string');
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
+  return {id,buffer};
+}
+
+const reviewPath=(id:string)=>'/api/v1/projects/'+id+'/research/initial-review';
+const reviewFixture=[
+  {source_id:'fixture-a',onset_us:625000,offset_us:800000,measured_midi:67,measured_alternatives:[66],disposition:'excluded',reasons:['attack_collision'],retained_source_id:'fixture-b'},
+  {source_id:'fixture-b',onset_us:1125000,offset_us:1400000,measured_midi:69,measured_alternatives:[],disposition:'retained',reasons:['duration_shortened'],retained_source_id:null},
+];
+
+// Presentation-only observations. The source recording, project, alignment,
+// media readiness and seek controls are real. This is not a recognizer test.
+async function installReviewFixture(page:Page,id:string){
+  await page.route('**'+reviewPath(id)+'*',route=>{
+    const query=new URL(route.request().url()).searchParams;
+    const offset=Number(query.get('offset')||0),limit=Number(query.get('limit')||50);
+    const end=offset+limit;
+    return route.fulfill({json:{status:'available',scope:'initial_draft',provisional:true,write_authority:false,
+      observations:4,retained:3,excluded:1,review_items:2,offset,next_offset:end<2?end:null,items:reviewFixture.slice(offset,end)}});
+  });
+}
+
+async function openInitialReview(page:Page){
+  await page.getByRole('button',{name:'Наблюдения исходного черновика',exact:true}).click({timeout:10000});
+  return page.getByRole('region',{name:'Проверка исходного черновика',exact:true});
+}
+
+test('initial review reads real historical evidence without changing project',async({page})=>{
+  const {id}=await openResearchForReview(page);
+  await expect(page.getByRole('region',{name:'Исходная запись черновика'})).toContainText('Запись готова к прослушиванию',{timeout:120000});
+  const url='/api/v1/projects/'+id;
+  const initial=await (await page.request.get(url)).json();
+  const response=await page.request.get(reviewPath(id));
+  expect(response.ok()).toBe(true);
+  const evidence=await response.json();
+  expect(evidence.status).toBe('available');
+  expect(evidence.observations).toBe(3);
+  expect(evidence.retained).toBe(3);
+  expect(evidence.excluded).toBe(0);
+  const review=await openInitialReview(page);
+  await expect(review).toContainText('Наблюдений: 3');
+  await expect(review).toContainText('К проверке: '+evidence.review_items);
+  await expect(review).toContainText('Отсутствие замечаний не подтверждает точность табулатуры.');
+  expect(await (await page.request.get(url)).json()).toEqual(initial);
+});
+
+test('initial review seeks exact original recording time after alignment without selecting or editing a note',async({page})=>{
+  const {id}=await openResearchForReview(page);
+  await expect(page.getByRole('region',{name:'Исходная запись черновика'})).toContainText('Запись готова к прослушиванию',{timeout:120000});
+  const url='/api/v1/projects/'+id;
+  const state=await (await page.request.get(url)).json();
+  const asset=state.assets[0];
+  const changed=await page.request.post(url+'/commands',{data:{kind:'asset_alignment',expected_revision:state.revision,idempotency_key:'a7-alignment-'+id,payload:{id:asset.id,offset_us:250000,scale:1.2}}});
+  expect(changed.ok()).toBe(true);
+  await installReviewFixture(page,id);
+  await page.reload();
+  await expect(page.getByRole('region',{name:'Исходная запись черновика'})).toContainText('Запись готова к прослушиванию',{timeout:120000});
+  const initial=await (await page.request.get(url)).json();
+  const fret=page.getByRole('spinbutton',{name:'Лад',exact:true});
+  await expect(fret).toBeVisible();
+  const selectedFret=await fret.inputValue();
+  const review=await openInitialReview(page);
+  await expect(review).toContainText('Конфликт атак');
+  await expect(review).toContainText('0.625');
+  await expect(review).toContainText('Не связано с текущей нотой');
+  const seek=review.getByRole('button',{name:'Перейти к наблюдению',exact:true});
+  await expect(seek).toBeEnabled();
+  await seek.click();
+  await expect(page.getByRole('slider',{name:/Звуковая волна/})).toHaveAttribute('aria-valuenow','1');
+  await expect.poll(()=>page.locator('audio').evaluate((a:HTMLAudioElement)=>a.currentTime)).toBeCloseTo(.625,2);
+  await expect(fret).toHaveValue(selectedFret);
+  await review.getByRole('button',{name:'Следующее наблюдение',exact:true}).click();
+  await expect(review).toContainText('Сокращённая длительность');
+  await seek.click();
+  await expect(page.getByRole('slider',{name:/Звуковая волна/})).toHaveAttribute('aria-valuenow','1.6');
+  await expect.poll(()=>page.locator('audio').evaluate((a:HTMLAudioElement)=>a.currentTime)).toBeCloseTo(1.125,2);
+  expect(await (await page.request.get(url)).json()).toEqual(initial);
+});
+
+test('initial review refuses seeking when original media is unavailable and distinguishes damaged evidence',async({page})=>{
+  const mediaPattern='**/api/v1/projects/*/research/original-media';
+  await page.route(mediaPattern,route=>route.request().method()==='POST'
+    ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'test original media unavailable'})})
+    :route.continue());
+  const {id}=await openResearchForReview(page);
+  await installReviewFixture(page,id);
+  const review=await openInitialReview(page);
+  await expect(review).toContainText('Конфликт атак');
+  await expect(review.getByRole('button',{name:'Перейти к наблюдению',exact:true})).toBeDisabled();
+  await expect(review).toContainText('Подготовьте исходную запись');
+  const url='/api/v1/projects/'+id;
+  const initial=await (await page.request.get(url)).json();
+  expect(initial.assets).toEqual([]);
+  await page.unroute('**'+reviewPath(id)+'*');
+  await page.route('**'+reviewPath(id)+'*',route=>route.fulfill({json:{status:'unavailable',scope:'initial_draft',provisional:true,write_authority:false}}));
+  await review.getByRole('button',{name:'Обновить наблюдения',exact:true}).click();
+  await expect(review).toContainText('Музыкальные свидетельства недоступны');
+  await expect(review.getByRole('button',{name:'Перейти к наблюдению',exact:true})).toHaveCount(0);
+  await expect(review.getByText('К проверке: 0',{exact:true})).toHaveCount(0);
+  expect(await (await page.request.get(url)).json()).toEqual(initial);
+});
