@@ -128,3 +128,18 @@ two-request workflow; internal storage first instead of new public API.
 Tradeoff: bounded duplication of WAV bytes and extra GP validation.
 These are proposed constraints, not completed implementation or
 independent security review. A6a and product pilot outcomes remain gates.
+
+## A6a observed gate and stabilization integration
+
+A6a at e1933d786b884af04527af71daa8e4dfa8251b18: research CI
+49076905096 passed 27/27 tests and all 24 frozen GuitarSet recordings.
+1724 observations (1634 retained, 90 excluded); every per-track count
+preserved; total ledger bytes 2222881, maximum 149099. Workstation
+49076905124 passed 212 Python tests per OS and 31 browser tests.
+A second Workstation run 49077003286 at the same SHA failed the known
+saved-analysis-own-recording E2E test (30 passed); Windows passed.
+A5 remains research-only; no independent user or generalization claim.
+Integrate the exact four files from the previously verified revision-sync
+fix 66ed6ca22872071c7725256283a12b0bad44c78c, after checking all four
+preimages equal the common A5 base. This is a research-branch-only
+content integration, not an upstream merge. Combined CI pending.
