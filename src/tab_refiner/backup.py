@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 from .migrations import migrate
 from .project import Conflict, utc_now
+from .research_partial_storage import validate_draft_history
 
 MAX_BYTES = 16 * 1024**3
 MAX_FILES = 50000
@@ -197,6 +198,7 @@ def restore_backup(store, source):
                         (json.dumps(state, ensure_ascii=False), row[0]),
                     )
             state = json.loads(db.execute("SELECT state FROM project").fetchone()[0])
+            validate_draft_history(db, staging, state)
             if digest(staging / "original.gp") != state["original"]["sha256"]:
                 raise ValueError("Исходный GP не соответствует проекту")
             for asset in state["assets"]:

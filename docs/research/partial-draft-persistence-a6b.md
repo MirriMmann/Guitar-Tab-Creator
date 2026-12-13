@@ -164,3 +164,37 @@ tests. Subsequent slices must add explicit rename/ID collision,
 SQLite-write failure, history mismatch and interrupted staging recovery
 checks; power-loss durability remains unverified. No actual persistent
 publication implementation yet.
+
+## A6b1 implementation candidate
+
+Combined CI 49077681138 passed 212 Python tests per OS and 32 browser
+tests. RED 49077741987: Ubuntu 212 passed, 16 failed on the stub,
+Windows cancelled. Adapter passed.
+
+Reuse Projects.create inside an isolated .draft-stage-* root, so ordinary
+project initialization is unchanged. Store provenance in the single
+initial project/history rows before visibility, re-read and verify the
+three fixed files against canonical ledger and metadata, close SQLite
+and fsync owned files. Rename the nested UUID directory under the
+original store lock after checking the destination does not exist.
+This lock covers a single Projects instance, not concurrent independent
+processes or a hostile local filesystem actor; no cross-process
+no-replace guarantee claimed. Directory fsync and power-loss guarantees
+are deferred. On prepublication failure remove only the owned stage
+after containment and identity checks; after publication, cleanup
+failure is logged without misreporting the successful create. Abrupt
+process death can leave an orphan stage; it is not automatically
+published or deleted. No recovery scanner yet.
+
+Read-only evidence_status distinguishes not_applicable, available
+(counts only), and unavailable. Revalidates the actual initial files
+rather than current score; ordinary score access is unchanged.
+Restore validates origin consistency across every history row and
+revalidates the package before final publication, even if the archive
+manifest is internally consistent. Existing backup export remains
+unchanged, and may preserve damaged evidence for recovery. No new
+public HTTP API, playback preparation, request replay, schema
+migration or UI. Remaining tests: actual rename/ID collisions,
+SQLite-write failures, corrupted history, interrupted stage recovery,
+cross-process interference, power loss, and worst-case ledger size.
+Candidate has not passed GREEN yet.
