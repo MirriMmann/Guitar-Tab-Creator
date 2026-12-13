@@ -143,3 +143,24 @@ Integrate the exact four files from the previously verified revision-sync
 fix 66ed6ca22872071c7725256283a12b0bad44c78c, after checking all four
 preimages equal the common A5 base. This is a research-branch-only
 content integration, not an upstream merge. Combined CI pending.
+
+## A6b1 RED contract
+
+Internal functions create_draft_project(store, wav, gp, ledger, name)
+and evidence_status(store, project_id). Metadata key draft_evidence
+contains schema partial-draft-origin-a6b.v1, provisional=true, and
+audio_sha256/gp_sha256/ledger_sha256. Status available reports counts
+only; unavailable omits counts; not_applicable denotes ordinary GP.
+All statuses have write_authority=false. No public endpoint.
+Test-only stub and 16 parameterized scenarios exercise actual GP
+rendering, SQLite, bytes, restart, ordinary project, edit/undo/redo,
+cache cleanup, backup/restore, missing and changed evidence, and
+prepublication filesystem failures. The injected Path.write_bytes
+failure is after the real write; publication implementation must use
+that bounded write seam for these three files. Restore tests deliberately
+recompute the outer archive manifest to demonstrate that it cannot
+substitute for the immutable origin binding. Do not weaken existing
+tests. Subsequent slices must add explicit rename/ID collision,
+SQLite-write failure, history mismatch and interrupted staging recovery
+checks; power-loss durability remains unverified. No actual persistent
+publication implementation yet.

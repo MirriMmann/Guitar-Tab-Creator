@@ -1,0 +1,204 @@
+"""A6b1: actual project storage, publication, recovery and backup invariants."""
+
+import base64
+import hashlib
+import io
+import json
+import wave
+import zipfile
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from tab_refiner.audio_draft import render_gp
+from tab_refiner.backup import export_backup, restore_backup
+from tab_refiner.gp import import_gp
+from tab_refiner.maintenance import CleanupRequest, clean_storage
+from tab_refiner.project import Projects
+from tab_refiner.research_draft_free import candidates
+from tab_refiner.research_partial_grid import partial_grid
+from tab_refiner.research_partial_ledger import encode_ledger
+from tab_refiner.research_partial_storage import create_draft_project, evidence_status
+
+WAV = "evidence/original.wav"
+LEDGER = "evidence/partial-draft-ledger.json"
+GP = "original.gp"
+
+
+@pytest.fixture(scope="module")
+def package():
+    tuning = [64, 59, 55, 50, 45, 40]
+    rows = [
+        {"id": identity, "midi": midi, "onset_us": start, "offset_us": end,
+         "periodicity": .99, "spread_cents": 10., "frames": 15, "alternatives": []}
+        for identity, midi, start, end in [("a", 64, 0, 125000), ("b", 35, 250000, 375000)]
+    ]
+    report = partial_grid(candidates(rows, tuning, 24, 0), tuning, 24, 0, 120, 0)
+    gp = base64.b64decode(render_gp(report["grid"])["data"], validate=True)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as source:
+        source.setnchannels(1)
+        source.setsampwidth(2)
+        source.setframerate(44100)
+        source.writeframes(bytes(88200))
+    wav = buffer.getvalue()
+    # Synthetic WAV verifies storage, not acoustic recognition.
+    return wav, gp, encode_ledger(report, wav, gp)
+
+
+@pytest.fixture
+def store(tmp_path):
+    return Projects(tmp_path / "projects")
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_publication_and_reopen_preserve_exact_initial_bundle(store, package):
+    wav, gp, ledger = package
+    state = create_draft_project(store, wav, gp, ledger, "Phrase")
+    identifier = state["id"]
+    assert state["revision"] == 0 and not state["can_undo"]
+    assert state["assets"] == [] and store.jobs(identifier) == []
+    assert state["draft_evidence"] == {
+        "schema": "partial-draft-origin-a6b.v1", "provisional": True,
+        "audio_sha256": sha(wav), "gp_sha256": sha(gp), "ledger_sha256": sha(ledger),
+    }
+    assert [p["id"] for p in store.list()] == [identifier]
+    folder = store.directory(identifier)
+    assert (folder / GP).read_bytes() == gp
+    assert (folder / WAV).read_bytes() == wav
+    assert (folder / LEDGER).read_bytes() == ledger
+    reopened = Projects(store.root)
+    assert reopened.get(identifier) == state
+    assert evidence_status(reopened, identifier) == {
+        "status": "available", "observations": 2, "retained": 1, "excluded": 1,
+        "provisional": True, "write_authority": False,
+    }
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_invalid_package_never_publishes(store, package, index):
+    bad = list(package)
+    bad[index] += b"altered"
+    before = set(store.root.iterdir())
+    with pytest.raises(ValueError):
+        create_draft_project(store, *bad, "Invalid")
+    assert store.list() == []
+    assert set(store.root.iterdir()) == before
+
+
+@pytest.mark.parametrize("filename", ["original.gp", "original.wav", "partial-draft-ledger.json"])
+def test_failed_file_write_never_exposes_partial_project(store, package, monkeypatch, filename):
+    existing = store.create(import_gp(package[1]), package[1], "Keep", "keep.gp")
+    before = set(store.root.iterdir())
+    write = Path.write_bytes
+    reached = []
+
+    def fail_after_write(path, data):
+        count = write(path, data)
+        if path.name == filename:
+            reached.append(path)
+            assert [p["id"] for p in store.list()] == [existing["id"]]
+            raise OSError("injected disk write failure")
+        return count
+
+    monkeypatch.setattr(Path, "write_bytes", fail_after_write)
+    with pytest.raises(OSError, match="injected"):
+        create_draft_project(store, *package, "Broken")
+    assert len(reached) == 1
+    assert store.get(existing["id"]) == existing
+    assert set(store.root.iterdir()) == before
+
+
+def test_successful_publication_never_exposes_partial_files(store, package, monkeypatch):
+    write = Path.write_bytes
+    observed = []
+
+    def observe_write(path, data):
+        count = write(path, data)
+        if path.name in ("original.gp", "original.wav", "partial-draft-ledger.json"):
+            observed.append(path.name)
+            assert store.list() == []
+        return count
+
+    monkeypatch.setattr(Path, "write_bytes", observe_write)
+    state = create_draft_project(store, *package, "Complete")
+    assert set(observed) == {"original.gp", "original.wav", "partial-draft-ledger.json"}
+    assert [p["id"] for p in store.list()] == [state["id"]]
+
+
+def test_edit_undo_redo_and_cache_cleanup_preserve_evidence(store, package):
+    state = create_draft_project(store, *package, "Phrase")
+    identifier = state["id"]
+    metadata = state["draft_evidence"]
+    for kind in ("rename", "undo", "redo"):
+        state = store.change(identifier, state["revision"], str(uuid4()), {"kind": kind},
+                             lambda s: {**s, "name": "Edited"}, kind)
+        assert state["draft_evidence"] == metadata
+    clean_storage(store, CleanupRequest(action="cache"))
+    folder = store.directory(identifier)
+    assert (folder / WAV).read_bytes() == package[0]
+    assert (folder / LEDGER).read_bytes() == package[2]
+    assert evidence_status(store, identifier)["status"] == "available"
+
+
+@pytest.mark.parametrize("relative", [WAV, GP, LEDGER])
+def test_missing_or_changed_evidence_is_not_a_confirmed_empty_ledger(store, package, relative):
+    state = create_draft_project(store, *package, "Phrase")
+    identifier = state["id"]
+    target = store.directory(identifier) / relative
+    target.write_bytes(b"changed")
+    assert evidence_status(store, identifier) == {
+        "status": "unavailable", "provisional": True, "write_authority": False,
+    }
+    assert store.get(identifier)["score"] == state["score"]
+    target.unlink()
+    assert evidence_status(store, identifier)["status"] == "unavailable"
+    assert store.get(identifier)["score"] == state["score"]
+
+
+def test_ordinary_project_has_no_draft_evidence(store, package):
+    state = store.create(import_gp(package[1]), package[1], "Ordinary", "ordinary.gp")
+    assert "draft_evidence" not in state
+    assert evidence_status(store, state["id"]) == {"status": "not_applicable", "write_authority": False}
+
+
+def test_backup_restore_keeps_original_evidence_and_independent_identity(store, package, tmp_path):
+    state = create_draft_project(store, *package, "Phrase")
+    path = export_backup(store, state["id"], tmp_path / "draft.gtrproject")
+    restored = restore_backup(store, path)
+    assert restored["id"] != state["id"]
+    assert restored["draft_evidence"] == state["draft_evidence"]
+    folder = store.directory(restored["id"])
+    for relative, data in zip((WAV, GP, LEDGER), package, strict=True):
+        assert (folder / relative).read_bytes() == data
+    assert evidence_status(store, restored["id"]) == evidence_status(store, state["id"])
+
+
+@pytest.mark.parametrize("fault", ["missing", "changed"])
+def test_restore_refuses_declared_evidence_even_with_updated_archive_manifest(store, package, tmp_path, fault):
+    state = create_draft_project(store, *package, "Phrase")
+    path = export_backup(store, state["id"], tmp_path / "good.gtrproject")
+    bad = tmp_path / "bad.gtrproject"
+    with zipfile.ZipFile(path) as source, zipfile.ZipFile(bad, "w") as target:
+        manifest = json.loads(source.read("manifest.json"))
+        for item in source.infolist():
+            if item.filename == "manifest.json":
+                continue
+            data = source.read(item)
+            if item.filename == LEDGER:
+                if fault == "missing":
+                    del manifest["files"][LEDGER]
+                    continue
+                data = b"{}"
+                manifest["files"][LEDGER] = {"sha256": sha(data), "size": len(data)}
+            target.writestr(item.filename, data)
+        target.writestr("manifest.json", json.dumps(manifest))
+    before = set(store.root.iterdir())
+    with pytest.raises(ValueError):
+        restore_backup(store, bad)
+    assert set(store.root.iterdir()) == before
+    assert store.get(state["id"]) == state
