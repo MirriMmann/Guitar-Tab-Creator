@@ -4,19 +4,33 @@ import { Score, type TabApi } from './Score';
 import {Workspace} from './Workspace';
 import { Waveform } from './Waveform';
 import { AudioReview } from './AudioReview';
+import {AudioDraft} from './AudioDraft';
+import {OriginalRecording} from './OriginalRecording';
+import {InitialReview,reviewTarget} from './InitialReview';
 import {RhythmPanel} from './RhythmPanel';
 import {StorageTools} from './StorageTools';
 import {GeometryOverlay,NeckPanel,useNeckTracking} from './NeckGeometry';
 import { API, api, assetUrl, beatTime, jsonPost, pitch, seconds, timeBeat, value } from './types';
-import type { Asset, Event as NoteEvent, Job, Project, Track } from './types';
+import type { Asset, DraftReceipt, Event as NoteEvent, Job, OriginalMediaStatus, Project, Track } from './types';
 import './style.css';
 
 type LocalFile={relative_path:string;name:string;bytes:number;type:string};
 const supportedGP=/\.(gp|gp3|gp4|gp5|gpx)$/i;
+// A completed media job identifies the minimum project snapshot that includes its result.
+function completedMediaRevision(id:string,jobs:Job[]):number{
+  return jobs.reduce((revision,j)=>j.project_id===id&&(!j.kind||j.kind==='media')&&j.status==='completed'&&typeof j.project_revision==='number'&&Number.isSafeInteger(j.project_revision)?Math.max(revision,j.project_revision):revision,0);
+}
 function App(){
   const [project,setProject]=useState<Project|null>(null),[projects,setProjects]=useState<{id:string;name:string;revision:number}[]>([]);
   const [catalog,setCatalog]=useState<LocalFile[]>([]),[selected,setSelected]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [originalCheck,setOriginalCheck]=useState(0);
+  const researchAction=useRef(false);
+  const [mediaRevisions,setMediaRevisions]=useState<Record<string,number>>({});
+  const rememberMediaRevision=useCallback((id:string,jobs:Job[])=>{
+    const revision=completedMediaRevision(id,jobs);
+    setMediaRevisions(previous=>revision>(previous[id]||0)?{...previous,[id]:revision}:previous);
+  },[]);
   const [time,setTime]=useState(0),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1),[loop,setLoop]=useState(false);
   const [job,setJob]=useState<Job|null>(null),[original,setOriginal]=useState(false),[originalJson,setOriginalJson]=useState('');
   const [audioId,setAudioId]=useState(''),[videoId,setVideoId]=useState(''),[soundMode,setSoundMode]=useState('original');
@@ -33,14 +47,17 @@ function App(){
   const event=project?.events.find(e=>e.id===selected);
   const track=project?.score.tracks.find(t=>t.index===project.selected_track);
   const ready=project?.assets.filter(a=>a.status==='ready')||[];
+  const revisionPending=!!project&&project.revision<Math.max(mediaRevisions[project.id]||0,completedMediaRevision(project.id,job?[job]:[]));
   const sound=ready.find(a=>a.id===audioId&&a.has_audio)||ready.find(a=>a.has_audio);
   const picture=ready.find(a=>a.id===videoId&&a.has_video)||ready.find(a=>a.has_video);
+  const reviewContext=useRef({sound,picture,busy,revisionPending,soundMode});
+  reviewContext.current={sound,picture,busy,revisionPending,soundMode};
   const [showGrid,setShowGrid]=useState(true);
   const tracking=useNeckTracking(project,picture,job,setError);
   const events=project?.events.filter(e=>e.track===project.selected_track)||[];
 
   const refresh=useCallback(async(id:string)=>{const p=await api<Project>(`/projects/${id}`);setProject(p);return p;},[]);
-  const openProject=async(id:string)=>{try{setPlaying(false);audio.current?.pause();tabApi?.stop();setBusy(true);const p=await refresh(id);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');setTime(0);setOriginal(false);localStorage.setItem('lastProject',id);const js=await api<Job[]>(`/projects/${id}/jobs`);setJob(js.find(j=>['running','queued'].includes(j.status))||null);const last=js.at(-1);if(last&&['failed','interrupted'].includes(last.status))setError(last.message);}catch(e){setError(String(e));}finally{setBusy(false);}};
+  const openProject=async(id:string)=>{try{setPlaying(false);audio.current?.pause();tabApi?.stop();setBusy(true);const p=await refresh(id);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');setTime(0);setOriginal(false);localStorage.setItem('lastProject',id);const js=await api<Job[]>(`/projects/${id}/jobs`);rememberMediaRevision(id,js);setJob(js.find(j=>['running','queued'].includes(j.status))||null);const last=js.at(-1);if(last&&['failed','interrupted'].includes(last.status))setError(last.message);}catch(e){setError(String(e));}finally{setBusy(false);}};
   useEffect(()=>{api<typeof projects>('/projects').then(setProjects).catch(e=>setError(e.message));api<LocalFile[]>('/local-tests').then(setCatalog).catch(()=>{});const id=localStorage.getItem('lastProject');if(id)void openProject(id);},[]);
   useEffect(()=>{setOriginalJson('');setOriginal(false);setAudioId('');setVideoId('');setPrecise(false);setAnchorBeat('0');setAnchorTime('0');setAnchorEdit(null);setGuidedReview(false);},[project?.id]);
   useEffect(()=>{setAnchorEdit(null);},[project?.id,project?.revision]);
@@ -57,6 +74,87 @@ function App(){
     finally{setBusy(false);}
   };
   const create=async(file?:File)=>{setBusy(true);setError('');try{let p:Project;if(file){const data=new FormData();data.append('file',file);p=await api<Project>('/projects',{method:'POST',body:data});}else p=await api<Project>('/example',{method:'POST'});setProject(p);setSelected(p.events[0]?.id||'');localStorage.setItem('lastProject',p.id);setTime(0);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+  const openAudioDraft=async(gp:File,recording:File)=>{
+    setBusy(true);setError('');
+    try{
+      const data=new FormData();data.append('file',gp);
+      let p=await api<Project>('/projects',{method:'POST',body:data});
+      let nextJob:Job|null=null;
+      let attachmentError='';
+      try{
+        const source=new FormData();source.append('file',recording,/\.wav$/i.test(recording.name)?recording.name:'recording.wav');
+        nextJob=await api<Job>(`/projects/${p.id}/media`,{method:'POST',body:source});
+        p=await api<Project>(`/projects/${p.id}`);
+      }catch(e){
+        attachmentError='Черновик создан, но прикрепление записи не подтверждено. Проверьте вкладку «Файлы».';
+        try{
+          p=await api<Project>(`/projects/${p.id}`);
+          if(!p.assets.length)attachmentError='Черновик создан, но запись не прикреплена. Добавьте её во вкладке «Файлы».';
+          else{
+            const currentJobs=await api<Job[]>(`/projects/${p.id}/jobs`);
+            nextJob=currentJobs.find(j=>['queued','running'].includes(j.status))||nextJob;
+          }
+        }catch{/* The created GP is retained even if the status request fails. */}
+      }
+      audio.current?.pause();video.current?.pause();tabApi?.stop();setPlaying(false);
+      setOriginal(false);setProject(p);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');
+      setJob(nextJob);setTime(0);setPage('notes');setSoundMode('original');localStorage.setItem('lastProject',p.id);
+      if(attachmentError)setError(attachmentError);
+    }finally{setBusy(false);}
+  };
+  // Fetch jobs before the snapshot so a completed media revision cannot be hidden.
+  const readResearchProject=async(id:string)=>{
+    const js=await api<Job[]>('/projects/'+id+'/jobs');
+    rememberMediaRevision(id,js);
+    const p=await api<Project>('/projects/'+id);
+    const currentJob=js.find(j=>['queued','running'].includes(j.status))||null;
+    return {p,currentJob};
+  };
+  const openResearchDraft=async(id:string,checkFirst:boolean)=>{
+    if(researchAction.current)throw Error('Дождитесь завершения сохранения');
+    researchAction.current=true;setBusy(true);setError('');
+    try{
+      const route='/research/audio-draft/'+encodeURIComponent(id);
+      let receipt:DraftReceipt|undefined;
+      if(checkFirst)receipt=await api<DraftReceipt>(route);
+      if(!receipt||receipt.status==='prepared'){
+        try{receipt=await api<DraftReceipt>(route+'/commit',{method:'POST'});}
+        catch{receipt=await api<DraftReceipt>(route);}
+      }
+      if(receipt.status!=='committed'||receipt.preview_id!==id||receipt.project_id!==id){
+        throw Error(receipt.status==='unavailable'?'Черновик недоступен. Проверьте список проектов перед повторной подготовкой.':'Сохранение не подтверждено. Проверьте эту же операцию повторно.');
+      }
+      const initial=await api<Project>('/projects/'+id);
+      if(initial.id!==id||initial.draft_evidence?.provisional!==true)throw Error('Не удалось проверить сохранённый проект');
+      localStorage.setItem('lastProject',id);
+      let p=initial,nextJob:Job|null=null,attachmentError='';
+      try{await api('/projects/'+id+'/research/original-media',{method:'POST'});}
+      catch{attachmentError='Проект сохранён. Подготовка записи не подтверждена; проверьте её состояние.';}
+      try{const current=await readResearchProject(id);p=current.p;nextJob=current.currentJob;}
+      catch{attachmentError='Проект сохранён. Не удалось обновить состояние записи.';}
+      audio.current?.pause();video.current?.pause();tabApi?.stop();setPlaying(false);
+      setOriginal(false);setProject(p);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');
+      setJob(nextJob);setTime(0);setPage('notes');setSoundMode('original');
+      if(attachmentError)setError(attachmentError);
+    }finally{researchAction.current=false;setBusy(false);}
+  };
+  const updateOriginalRecording=async(prepare:boolean)=>{
+    const id=projectRef.current?.id;
+    if(!id||researchAction.current)return;
+    researchAction.current=true;setBusy(true);setError('');
+    try{
+      if(prepare){
+        try{await api('/projects/'+id+'/research/original-media',{method:'POST'});}
+        catch(e){setError('Проект сохранён. '+(e as Error).message);}
+      }
+      const {p,currentJob}=await readResearchProject(id);
+      if(projectRef.current?.id===id){
+        setProject(current=>current?.id===id&&p.revision>=current.revision?p:current);
+        setJob(currentJob);
+      }
+    }catch(e){setError((e as Error).message);}
+    finally{researchAction.current=false;setBusy(false);setOriginalCheck(x=>x+1);}
+  };
   const restored=(p:Project)=>{audio.current?.pause();video.current?.pause();tabApi?.stop();setProject(p);setSelected(p.events.find(e=>e.track===p.selected_track)?.id||'');setTime(0);setPlaying(false);setOriginal(false);localStorage.setItem('lastProject',p.id);setNotice('Проект восстановлен отдельной копией. История сохранена.');};
   const storageChanged=(deleted:string[])=>{
     if(deleted.includes(localStorage.getItem('lastProject')||''))localStorage.removeItem('lastProject');
@@ -69,16 +167,56 @@ function App(){
   };
   const importMedia=async(file?:File,local?:LocalFile)=>{if(!project)return;setError('');setBusy(true);try{let result:Job;if(local)result=await api<Job>(`/projects/${project.id}/media/local`,jsonPost({relative_path:local.relative_path}));else{const data=new FormData();data.append('file',file!);result=await api<Job>(`/projects/${project.id}/media`,{method:'POST',body:data});}setJob(result);await refresh(project.id);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
   useEffect(()=>{if(!job||!project||!['queued','running'].includes(job.status))return;
-    const stream=new EventSource(`${API}/projects/${project.id}/jobs/${job.id}/events`);
-    stream.onmessage=e=>{const update=JSON.parse(e.data) as Job;setJob(update);if(!['running','queued'].includes(update.status)){stream.close();void refresh(project.id);if(update.status==='completed')setNotice(update.kind==='vision'?'Трекинг готов. Проверьте сетку.':update.kind==='analysis'?'Аудиосверка готова. Проверьте предложения.':'Медиа готовы. Выберите ноту и поставьте точки синхронизации.');else setError(update.message);}};
-    stream.onerror=()=>{stream.close();setError('Соединение с подготовкой прервано. Откройте проект повторно, чтобы проверить состояние.');};return()=>stream.close();
-  },[job?.id,project?.id]);
+    const id=project.id;let disposed=false;
+    const stream=new EventSource(`${API}/projects/${id}/jobs/${job.id}/events`);
+    stream.onmessage=e=>{
+      if(disposed)return;
+      const update=JSON.parse(e.data) as Job;rememberMediaRevision(id,[update]);setJob(update);
+      if(!['running','queued'].includes(update.status)){
+        stream.close();
+        void api<Project>(`/projects/${id}`).then(p=>{
+          if(disposed||projectRef.current?.id!==id)return;
+          setProject(current=>current?.id===id&&p.revision>=current.revision?p:current);
+          if(update.status==='completed'){
+            if(p.revision<completedMediaRevision(id,[update]))setError('Данные проекта ещё обновляются. Нажмите «Обновить проект» перед анализом.');
+            else setNotice(update.kind==='vision'?'Трекинг готов. Проверьте сетку.':update.kind==='analysis'?'Аудиосверка готова. Проверьте предложения.':'Медиа готовы. Выберите ноту и поставьте точки синхронизации.');
+          }else setError(update.message);
+        }).catch(e=>{if(!disposed&&projectRef.current?.id===id)setError(`Не удалось обновить проект: ${(e as Error).message}. Нажмите «Обновить проект».`);});
+      }
+    };
+    stream.onerror=()=>{stream.close();if(!disposed)setError('Соединение с подготовкой прервано. Откройте проект повторно, чтобы проверить состояние.');};return()=>{disposed=true;stream.close();};
+  },[job?.id,project?.id,rememberMediaRevision]);
 
   const seek=(target:number)=>{
     const p=projectRef.current;if(!p)return;const t=Math.max(0,target);setPrecise(false);setTime(t);timeRef.current=t;
     if(audio.current&&sound){audio.current.currentTime=Math.max(0,(t*1e6-sound.offset_us)/sound.scale/1e6-(sound.audio_start_us||0)/1e6);}
     if(video.current&&picture)video.current.currentTime=Math.max(0,(t*1e6-picture.offset_us)/picture.scale/1e6);
     if(apiRef.current)apiRef.current.tickPosition=Math.max(0,timeBeat(t,p)*960);
+  };
+  const seekInitialObservation=async(onset:number,assetId:string,signal:AbortSignal)=>{
+    const p=projectRef.current,source=sound,context=reviewContext.current;
+    const target=reviewTarget(source,onset);
+    const unavailable=()=>Error('Исходная запись или привязка изменилась. Обновите проект и наблюдения.');
+    if(!p||!source||source.id!==assetId||target===null||context.busy||context.revisionPending||context.soundMode==='tab'||signal.aborted)throw unavailable();
+    const route='/projects/'+p.id;
+    // These reads do not grant score-edit authority. Recheck at the actual gesture.
+    const verified=await api<OriginalMediaStatus>(route+'/research/original-media',{signal});
+    const latest=await api<Project>(route,{signal});
+    const now=reviewContext.current,current=projectRef.current;
+    const latestAsset=latest.assets.find(a=>a.id===assetId);
+    const element=audio.current;
+    const expectedUrl=new URL(assetUrl(p,source,'audio'),window.location.href).href;
+    if(signal.aborted||current?.id!==p.id||current.revision!==p.revision||
+      latest.id!==p.id||latest.revision!==p.revision||verified.status!=='ready'||verified.asset_id!==assetId||
+      now.busy||now.revisionPending||now.soundMode==='tab'||now.sound!==source||now.picture!==picture||
+      !latestAsset||latestAsset.offset_us!==source.offset_us||latestAsset.scale!==source.scale||
+      latestAsset.duration_us!==source.duration_us||reviewTarget(latestAsset,onset)!==target||
+      !element||element.currentSrc!==expectedUrl||!Number.isFinite(element.duration)||onset/1e6>=element.duration){
+      throw unavailable();
+    }
+    element.pause();video.current?.pause();apiRef.current?.pause();
+    playingRef.current=false;setPlaying(false);
+    seek(target);
   };
   const chooseNote=(note:NoteEvent)=>{setAnchorEdit(null);setSelected(note.id);seek(note.onset_us/1e6);setAnchorBeat(String(value(note.beat_position)));setAnchorTime(seconds(note.onset_us));};
   const togglePlay=async()=>{
@@ -175,24 +313,25 @@ function App(){
     await command('range',rangeDraft);
   };
 
-  return <div className="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(!file)return;if(supportedGP.test(file.name))void create(file);else if(project)void importMedia(file);}}>
-    <header className="header"><button className="brand" onClick={()=>{audio.current?.pause();tabApi?.stop();setPlaying(false);setProject(null);void api<typeof projects>('/projects').then(setProjects);}} aria-label="Все проекты"><span className="brandmark">≋</span><span>GUITAR TAB <b>REFINER</b><small>ЛОКАЛЬНОЕ РАБОЧЕЕ МЕСТО</small></span></button>
+  return <div className="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(busy)return;const file=e.dataTransfer.files[0];if(!file)return;if(supportedGP.test(file.name))void create(file);else if(project)void importMedia(file);}}>
+    <header className="header"><button className="brand" disabled={busy} onClick={()=>{audio.current?.pause();tabApi?.stop();setPlaying(false);setProject(null);void api<typeof projects>('/projects').then(setProjects);}} aria-label="Все проекты"><span className="brandmark">≋</span><span>GUITAR TAB <b>REFINER</b><small>ЛОКАЛЬНОЕ РАБОЧЕЕ МЕСТО</small></span></button>
       {project?<><div className="projectTitle"><span className="eyebrow">ПРОЕКТ</span><strong>{project.name}</strong></div><span className="saveStatus"><i/>{busy?'Сохранение…':`Сохранено · рев. ${project.revision}`}</span><div className="historyButtons"><button disabled={busy||!project.can_undo} onClick={()=>void command('undo')} title="Отменить · Ctrl+Z" aria-label="Отменить">↶</button><button disabled={busy||!project.can_redo} onClick={()=>void command('redo')} title="Повторить · Ctrl+Shift+Z" aria-label="Повторить">↷</button></div><details className="exportMenu" ref={exportMenu}><summary className="primary">Экспорт ↗</summary><div><button disabled={busy} onClick={()=>void exportFile('gp')}>Guitar Pro · .gp</button><button disabled={busy} onClick={()=>void exportFile('midi')}>MIDI · .mid</button><button disabled={busy} onClick={()=>void exportFile('json')}>Отчёт · .json</button><small>Вся партитура. Перед GP проверяется сохранение музыкальных данных.</small></div></details></>:<span className="localBadge"><i/> Без облака и нейросетей</span>}
     </header>
     {error&&<div className="banner error" role="alert"><span>{error}</span><button onClick={()=>setError('')} aria-label="Закрыть ошибку">×</button></div>}
     {notice&&<div className="banner notice" role="status">{notice}</div>}
     <input ref={gpInput} className="hidden" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" onChange={e=>{if(e.target.files?.[0])void create(e.target.files[0]);e.target.value='';}}/>
     <input ref={mediaInput} className="hidden" type="file" accept="video/*,audio/*,.mkv,.flac" onChange={e=>{if(e.target.files?.[0])void importMedia(e.target.files[0]);e.target.value='';}}/>
-    {!project?<main className="home"><div className="intro"><span className="eyebrow accent">ТАБУЛАТУРА ПО ЗАПИСИ</span><h1>От черновика<br/>к точной партии<span>.</span></h1><p>Открой табулатуру и запись исполнения.<br/>Сопоставь ноты, проверь спорные места и сохрани исправления.</p><div className="introActions"><button className="primary large" disabled={busy} onClick={()=>gpInput.current?.click()}>Открыть Guitar Pro ↗</button><button className="secondary large" disabled={busy} onClick={()=>void create()}>Учебный проект</button></div><small>Перетащи .gp, .gp5 или .gpx в это окно. Исходные файлы сохраняются отдельно от правок.</small><div className="workflow"><span><b>01</b> Таб и запись</span><span><b>02</b> Синхронизация</span><span><b>03</b> Правка и экспорт</span></div></div><section className="projectLibrary"><StorageTools disabled={busy} onRestored={restored} onError={setError} onStorageChanged={storageChanged}/><div className="panelTitle"><h2>Твои проекты</h2><span>{projects.length}</span></div>{projects.length?projects.map(p=><button className="projectCard" key={p.id} onClick={()=>void openProject(p.id)}><span className="fileIcon">♬</span><span><strong>{p.name}</strong><small>Локальный проект · ревизия {p.revision}</small></span><span>↗</span></button>):<div className="emptyLibrary"><span>⌁</span><h3>Здесь будут твои партии</h3><p>Проекты сохраняются автоматически.<br/>Можно вернуться к работе после закрытия приложения.</p></div>}<div className="privacyNote"><span>●</span><p>Твои записи остаются на этом компьютере. Предложения применяются после вашего подтверждения.</p></div></section></main>:<>
+    {!project?<main className="home"><div className="intro"><span className="eyebrow accent">ТАБУЛАТУРА ПО ЗАПИСИ</span><h1>От записи<br/>к своей партии<span>.</span></h1><p>Создай предварительную табулатуру из записи или открой готовый Guitar Pro для сверки и правок.</p><AudioDraft disabled={busy} onOpen={openAudioDraft} onResearchOpen={openResearchDraft}/><div className="introActions"><button className="secondary large" disabled={busy} onClick={()=>gpInput.current?.click()}>Открыть Guitar Pro ↗</button><button className="secondary large" disabled={busy} onClick={()=>void create()}>Учебный проект</button></div><small>Перетащи .gp, .gp5 или .gpx в это окно. Исходные файлы сохраняются отдельно от правок.</small><div className="workflow"><span><b>01</b> Таб и запись</span><span><b>02</b> Синхронизация</span><span><b>03</b> Правка и экспорт</span></div></div><section className="projectLibrary"><StorageTools disabled={busy} onRestored={restored} onError={setError} onStorageChanged={storageChanged}/><div className="panelTitle"><h2>Твои проекты</h2><span>{projects.length}</span></div>{projects.length?projects.map(p=><button className="projectCard" key={p.id} disabled={busy} onClick={()=>void openProject(p.id)}><span className="fileIcon">♬</span><span><strong>{p.name}</strong><small>Локальный проект · ревизия {p.revision}</small></span><span>↗</span></button>):<div className="emptyLibrary"><span>⌁</span><h3>Здесь будут твои партии</h3><p>Проекты сохраняются автоматически.<br/>Можно вернуться к работе после закрытия приложения.</p></div>}<div className="privacyNote"><span>●</span><p>Твои записи остаются на этом компьютере. Предложения применяются после вашего подтверждения.</p></div></section></main>:<>
       <div className="workspaceBar"><label>Партия <select aria-label="Партия" value={project.selected_track} disabled={busy} onChange={e=>{setOriginalJson('');void command('track',{track:Number(e.target.value)});}}>{project.score.tracks.map(t=><option key={t.index} value={t.index} disabled={!t.editable}>{t.index+1}. {t.name}{!t.editable?' · просмотр':''}</option>)}</select></label><span className="subtle">{project.score.bar_count} тактов · {events.length} нот</span><span className="workspaceHint">Пробел — воспроизведение &nbsp; ← → — кадры</span><button className="secondary" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>＋ Видео / аудио</button></div>
       <Workspace><section className="leftColumn"><section className="panel videoPanel"><div className="panelTitle"><h2>Запись исполнения</h2><div className="inline"><span className="miniTag">{picture?`${picture.width}×${picture.height}`:'МЕДИА'}</span>{picture&&<label className="zoom">Масштаб <select value={zoom} onChange={e=>setZoom(Number(e.target.value))}><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option><option value={3}>3×</option></select></label>}</div></div>
+      {project.draft_evidence&&<OriginalRecording key={project.id} project={project} job={job} busy={busy||!!mediaBusy} revisionPending={revisionPending} checkVersion={originalCheck} onPrepare={()=>void updateOriginalRecording(true)} onRefresh={()=>void updateOriginalRecording(false)}/>}
       <div className="videoViewport" onPointerMove={e=>{if(zoom>1){const r=e.currentTarget.getBoundingClientRect();setOrigin(`${(e.clientX-r.left)/r.width*100}% ${(e.clientY-r.top)/r.height*100}%`);}}}>
-        {picture?<><video ref={video} src={assetUrl(project,picture,'video')} muted playsInline preload="auto" style={{transform:`scale(${zoom})`,transformOrigin:origin}}/>{precise&&!playing&&<img alt="Исходный кадр по PTS" src={`${API}/projects/${project.id}/assets/${picture.id}/frame?time_us=${Math.max(0,Math.round((time*1e6-picture.offset_us)/picture.scale))}`} style={{transform:`scale(${zoom})`,transformOrigin:origin}}/>}<GeometryOverlay result={tracking.result} time={time} asset={picture} visible={showGrid} handRanges={project.vision?.hand_ranges} style={{transform:`scale(${zoom})`,transformOrigin:origin}}/><span className="videoCaption">{precise&&!playing?'ИСХОДНЫЙ КАДР · PTS':'ПРОКСИ ДЛЯ ПРОСМОТРА'}</span></>:<div className="videoEmpty"><span className="playOutline">▷</span><h3>Добавь запись исполнения</h3><p>Видео грифа или отдельную звуковую дорожку</p><button className="secondary" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>Выбрать файл</button></div>}
+        {picture?<><video ref={video} src={assetUrl(project,picture,'video')} muted playsInline preload="auto" style={{transform:`scale(${zoom})`,transformOrigin:origin}}/>{precise&&!playing&&<img alt="Исходный кадр по PTS" src={`${API}/projects/${project.id}/assets/${picture.id}/frame?time_us=${Math.max(0,Math.round((time*1e6-picture.offset_us)/picture.scale))}`} style={{transform:`scale(${zoom})`,transformOrigin:origin}}/>}<GeometryOverlay result={tracking.result} time={time} asset={picture} visible={showGrid} handRanges={project.vision?.hand_ranges} style={{transform:`scale(${zoom})`,transformOrigin:origin}}/><span className="videoCaption">{precise&&!playing?'ИСХОДНЫЙ КАДР · PTS':'ПРОКСИ ДЛЯ ПРОСМОТРА'}</span></>:project.draft_evidence?<div className="videoEmpty"><h3>Аудио исполнения</h3><p>Используйте звуковую волну для сверки с табулатурой.</p></div>:<div className="videoEmpty"><span className="playOutline">▷</span><h3>Добавь запись исполнения</h3><p>Видео грифа или отдельную звуковую дорожку</p><button className="secondary" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>Выбрать файл</button></div>}
       </div><div className="mediaStrip"><span>{picture?.name||sound?.name||'MP4 · MOV · MKV · WAV · FLAC · MP3'}</span>{picture&&<span>{picture.frames_us.length} исходных кадров</span>}</div></section>
       <section className="panel wavePanel"><div className="panelTitle"><h2>Звуковая волна</h2><span className="subtle">Клик — переход · протяжка — участок</span></div><Waveform key={`${project.id}-${sound?.id||'none'}`} asset={sound} project={project} time={time} onSeek={seek} onRange={(a,b)=>void command('range',{start_us:Math.round(a*1e6),end_us:Math.round(b*1e6)})}/><div className="transport"><div className="inline"><button disabled={!picture} onClick={()=>step(-1)} aria-label="Предыдущий кадр">Ⅰ‹</button><button className="play" onClick={()=>void togglePlay()} aria-label={playing?'Пауза':'Воспроизвести'}>{playing?'Ⅱ':'▶'}</button><button disabled={!picture} onClick={()=>step(1)} aria-label="Следующий кадр">›Ⅰ</button><span className="timecode">{time.toFixed(3)}<small> / {((sound?.duration_us||picture?.duration_us||project.range.end_us)/1e6).toFixed(3)} c</small></span></div><div className="inline"><button className={loop?'active':''} onClick={()=>setLoop(!loop)} aria-label="Повтор участка" aria-pressed={loop}>↻</button><select aria-label="Скорость" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[.25,.5,.75,1,1.25,1.5].map(s=><option key={s} value={s}>{s}×</option>)}</select><select aria-label="Источник звучания" value={soundMode} onChange={e=>{audio.current?.pause();video.current?.pause();tabApi?.pause();setPlaying(false);setSoundMode(e.target.value);}}><option value="original">Оригинал</option><option value="tab">Синтез таба</option><option value="both">Оригинал + таб</option></select></div></div><div className="rangeEditor" role="group" aria-label="Редактор участка"><div className="rangeHeading"><span className="eyebrow">УЧАСТОК АНАЛИЗА И ПОВТОРА</span><span className="rangeDuration">Длительность: {rangeValid?((rangeDraft.end_us-rangeDraft.start_us)/1e6).toFixed(3)+' с':'—'}</span></div><div className="rangeFields"><label>От <input inputMode="decimal" aria-label="Начало участка" value={rangeStart} onChange={e=>setRangeStart(e.target.value)}/></label><button disabled={busy} aria-label="Взять левую границу из курсора" onClick={()=>setRangeStart(String(Math.round(timeRef.current*1e6)/1e6))}>От курсора</button><label>До <input inputMode="decimal" aria-label="Конец участка" value={rangeEnd} onChange={e=>setRangeEnd(e.target.value)}/></label><button disabled={busy} aria-label="Взять правую границу из курсора" onClick={()=>setRangeEnd(String(Math.round(timeRef.current*1e6)/1e6))}>До курсора</button></div><div className="rangeActions"><button disabled={busy||!rangeValid} onClick={()=>void saveRange()}>Задать</button><button disabled={busy||!rangeEdited} onClick={resetRange}>Сбросить ввод</button><button disabled={busy} onClick={()=>seek(project.range.start_us/1e6)}>К началу участка</button><button disabled={busy} onClick={()=>seek(project.range.end_us/1e6)}>К концу участка</button></div>{!rangeValid?<small className="analysisWarning" role="status">Укажите границы: 0 ≤ начало &lt; конец ≤ 600 с.</small>:<small className="rangeState" role="status">{rangeChanged?'Границы не сохранены. Нажмите «Задать», чтобы применить их к анализу и повтору.':project.range_auto?'Автоматический участок. «Задать» закрепит текущие границы.':'Границы сохранены. Повтор использует этот участок.'}</small>}</div></section>
-      <section className="panel scorePanel"><div className="panelTitle"><h2>Табулатура <span className="count">{track?.name}</span></h2><div className="scoreActions"><button className="primary" onClick={()=>{setGuidedReview(true);setPage('analysis');}}>Проверить исполнение</button><button className={original?'active':''} onClick={()=>void showOriginal()}>{original?'Показать результат':'Исходный таб'}</button></div></div>{original&&<div className="sourceNotice">Исходная партия · выбор нот доступен, правки применяются к результату</div>}<div className="scoreScroll"><Score scoreJson={original&&originalJson?originalJson:project.score.score_json} track={project.selected_track} onApi={setTabApi} onError={setError} onNote={address=>{const note=project.events.find(e=>e.address===address);if(note)chooseNote(note);}}/></div></section></section>
+      <section className="panel scorePanel"><div className="panelTitle"><h2>Табулатура <span className="count">{track?.name}</span></h2><div className="scoreActions"><button className="primary" onClick={()=>{setGuidedReview(true);setPage('analysis');}}>Проверить исполнение</button><button className={original?'active':''} onClick={()=>void showOriginal()}>{original?'Показать результат':'Исходный таб'}</button></div></div>{original&&<div className="sourceNotice">Исходная партия · выбор нот доступен, правки применяются к результату</div>}{project.draft_evidence&&<InitialReview key={project.id} project={project} sound={sound} busy={busy||!!mediaBusy} revisionPending={revisionPending} soundMode={soundMode} onSeek={seekInitialObservation}/>}<div className="scoreScroll"><Score scoreJson={original&&originalJson?originalJson:project.score.score_json} track={project.selected_track} onApi={setTabApi} onError={setError} onNote={address=>{const note=project.events.find(e=>e.address===address);if(note)chooseNote(note);}}/></div></section></section>
       <aside className="rightColumn" id="review-panel" aria-label="Панель редактирования и проверки"><nav className="tabs"><button className={page==='notes'?'selected':''} onClick={()=>setPage('notes')}>Ноты</button><button className={page==='analysis'?'selected':''} onClick={()=>{setGuidedReview(false);setPage('analysis');}}>Аудиосверка</button><button className={page==='rhythm'?'selected':''} onClick={()=>setPage('rhythm')}>Ритм</button><button className={page==='geometry'?'selected':''} onClick={()=>setPage('geometry')}>Гриф</button><button className={page==='sync'?'selected':''} onClick={()=>setPage('sync')}>Синхронизация</button><button className={page==='media'?'selected':''} onClick={()=>setPage('media')}>Файлы</button></nav>
-        {page==='notes'?<><NoteList key={`${project.id}-${project.selected_track}`} events={events} original={project.original_events} selected={selected} onSelect={chooseNote}/>{event?<NoteEditor stringCount={track?.tuning.length||6} key={`${project.id}-${event.id}-${project.revision}`} note={event} original={project.original_events?.find(e=>e.address===(event.source_address||event.address))} disabled={busy} onApply={patch=>void command('note',{id:event.id,patch})}/>:<div className="emptySmall">Выбери ноту в табе или списке</div>}</>:page==='analysis'?<AudioReview selectedEventId={selected} guided={guidedReview} onExitGuided={()=>setGuidedReview(false)} time={time} project={project} asset={sound} job={job} busy={busy} onJob={setJob} onCommand={command} onSeek={(t,id)=>{if(id)setSelected(id);seek(t);}} onError={setError}/>:page==='rhythm'?<RhythmPanel key={`${project.id}-${project.selected_track}`} project={project} busy={busy} time={time} onCommand={command} onSeek={seek} onError={setError}/>:page==='geometry'?<NeckPanel project={project} asset={picture} time={time} busy={busy} job={job} tracking={tracking} onJob={setJob} onCommand={command} onError={setError} onSeek={seek} showGrid={showGrid} onShowGrid={setShowGrid}/>:page==='sync'?<section className="settingsPanel"><span className="eyebrow accent">ПРИВЯЗКА ТАБА К ЗАПИСИ</span><h3>Опорные точки</h3>{editing&&<p className="anchorEditing" role="status">Редактирование точки {(anchorEdit?.index??0)+1}. Доля сохраняется, меняется только время.</p>}<p>1. Выбери ноту в табулатуре. 2. Найди её атаку на звуковой волне и подставь текущее время. 3. Проверь значения и добавь точку.</p><label>Доля в партии (с нуля)<input aria-label="Доля точки" type="number" min="0" step="any" readOnly={!!editing} value={anchorBeat} onChange={e=>setAnchorBeat(e.target.value)}/></label>{event&&!editing&&<button className="secondary full" disabled={busy} onClick={()=>setAnchorBeat(String(value(event.beat_position)))}>Доля выбранной ноты: {value(event.beat_position)} · {pitch(event.base_midi)}</button>}<label>Время в записи, с<input aria-label="Время точки" type="number" min="0" step="0.001" value={anchorTime} onChange={e=>setAnchorTime(e.target.value)}/></label><button className="secondary full" disabled={busy} onClick={()=>setAnchorTime(timeRef.current.toFixed(3))}>Текущее время</button>{anchorIssue&&<p className="analysisWarning" role="status">{anchorIssue}</p>}<button className="primary full" disabled={busy||!!anchorIssue||unchangedAnchor} onClick={()=>void syncAnchor()}>{editing?'Сохранить время точки':'Добавить точку'}</button>{editing&&<button className="secondary full" disabled={busy} onClick={cancelAnchorEdit}>Отменить редактирование</button>}<div className="anchorSummary"><strong>Сохранённые точки: {project.anchors.length}</strong><small>{project.anchors.length===0?'Нет точек. Начни с надёжно узнаваемой атаки.':project.anchors.length===1?'Одна точка задаёт сдвиг. Добавь вторую в другой части фразы.':'Проверь соответствия в начале, середине и конце фразы; количество точек не гарантирует точность.'}</small><small>На волне точки отмечены бирюзовыми номерами. После изменения точек запусти аудиосверку заново.</small></div><div className="anchorList">{project.anchors.map((a,i)=><div key={i}><span><b>{i+1}.</b> Доля {value(a.beat)} → {seconds(a.time_us)} с</span><button className="anchorSeek" aria-label={`Перейти к точке ${i+1}`} disabled={busy} onClick={()=>seek(a.time_us/1e6)}>Перейти</button><button className="anchorSeek" aria-label={`Редактировать точку ${i+1}`} disabled={busy} onClick={()=>editAnchor(i)}>Изменить</button><button aria-label={`Удалить точку ${i+1}`} disabled={busy||!!editing} onClick={()=>void command('sync',{anchors:project.anchors.filter((_,j)=>j!==i)})}>×</button></div>)}</div><Instrument key={`${project.id}-${project.revision}`} track={track} frets={project.fret_count} disabled={busy} onSave={p=>void command('instrument',p)}/></section>:<section className="settingsPanel"><StorageTools project={project} disabled={busy||!!mediaBusy} onRestored={restored} onError={setError} onStorageChanged={storageChanged}/><span className="eyebrow accent">ИСТОЧНИКИ ПРОЕКТА</span><h3>Видео и звук</h3><p>Подготовленные копии и исходники хранятся в каталоге проекта. Дополнительное аудио можно сдвинуть относительно видео.</p>{ready.map(a=><div className="assetCard" key={a.id}><strong>{a.name}</strong><small>{(a.duration_us/1e6).toFixed(2)} c · {a.has_video?`${a.width}×${a.height}`:`${a.channels} кан.`}</small><div className="inline">{a.has_video&&<button className={picture?.id===a.id?'active':''} onClick={()=>setVideoId(a.id)}>Видео</button>}{a.has_audio&&<button className={sound?.id===a.id?'active':''} onClick={()=>setAudioId(a.id)}>Звук</button>}</div><AssetAlignment asset={a} disabled={busy} onSave={p=>void command('asset_alignment',p)}/></div>)}<button className="secondary full" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>＋ Выбрать медиафайл</button><h4>Локальный набор real-test</h4>{catalog.filter(f=>f.type==='media').map(f=><button className="localFile" key={f.relative_path} disabled={busy||!!mediaBusy} onClick={()=>void importMedia(undefined,f)}><span>▷</span><span>{f.name}<small>{(f.bytes/1024/1024).toFixed(1)} МБ</small></span><span>＋</span></button>)}{!catalog.length&&<small>Добавь записи в real-test. Папка исключена из Git.</small>}</section>}
+        {page==='notes'?<><NoteList key={`${project.id}-${project.selected_track}`} events={events} original={project.original_events} selected={selected} onSelect={chooseNote}/>{event?<NoteEditor stringCount={track?.tuning.length||6} key={`${project.id}-${event.id}-${project.revision}`} note={event} original={project.original_events?.find(e=>e.address===(event.source_address||event.address))} disabled={busy} onApply={patch=>void command('note',{id:event.id,patch})}/>:<div className="emptySmall">Выбери ноту в табе или списке</div>}</>:page==='analysis'?<AudioReview selectedEventId={selected} guided={guidedReview} onExitGuided={()=>setGuidedReview(false)} time={time} project={project} asset={sound} job={job} busy={busy} revisionPending={revisionPending} onJob={setJob} onCommand={command} onSeek={(t,id)=>{if(id)setSelected(id);seek(t);}} onError={setError}/>:page==='rhythm'?<RhythmPanel key={`${project.id}-${project.selected_track}`} project={project} busy={busy} time={time} onCommand={command} onSeek={seek} onError={setError}/>:page==='geometry'?<NeckPanel project={project} asset={picture} time={time} busy={busy} job={job} tracking={tracking} onJob={setJob} onCommand={command} onError={setError} onSeek={seek} showGrid={showGrid} onShowGrid={setShowGrid}/>:page==='sync'?<section className="settingsPanel"><span className="eyebrow accent">ПРИВЯЗКА ТАБА К ЗАПИСИ</span><h3>Опорные точки</h3>{editing&&<p className="anchorEditing" role="status">Редактирование точки {(anchorEdit?.index??0)+1}. Доля сохраняется, меняется только время.</p>}<p>1. Выбери ноту в табулатуре. 2. Найди её атаку на звуковой волне и подставь текущее время. 3. Проверь значения и добавь точку.</p><label>Доля в партии (с нуля)<input aria-label="Доля точки" type="number" min="0" step="any" readOnly={!!editing} value={anchorBeat} onChange={e=>setAnchorBeat(e.target.value)}/></label>{event&&!editing&&<button className="secondary full" disabled={busy} onClick={()=>setAnchorBeat(String(value(event.beat_position)))}>Доля выбранной ноты: {value(event.beat_position)} · {pitch(event.base_midi)}</button>}<label>Время в записи, с<input aria-label="Время точки" type="number" min="0" step="0.001" value={anchorTime} onChange={e=>setAnchorTime(e.target.value)}/></label><button className="secondary full" disabled={busy} onClick={()=>setAnchorTime(timeRef.current.toFixed(3))}>Текущее время</button>{anchorIssue&&<p className="analysisWarning" role="status">{anchorIssue}</p>}<button className="primary full" disabled={busy||!!anchorIssue||unchangedAnchor} onClick={()=>void syncAnchor()}>{editing?'Сохранить время точки':'Добавить точку'}</button>{editing&&<button className="secondary full" disabled={busy} onClick={cancelAnchorEdit}>Отменить редактирование</button>}<div className="anchorSummary"><strong>Сохранённые точки: {project.anchors.length}</strong><small>{project.anchors.length===0?'Нет точек. Начни с надёжно узнаваемой атаки.':project.anchors.length===1?'Одна точка задаёт сдвиг. Добавь вторую в другой части фразы.':'Проверь соответствия в начале, середине и конце фразы; количество точек не гарантирует точность.'}</small><small>На волне точки отмечены бирюзовыми номерами. После изменения точек запусти аудиосверку заново.</small></div><div className="anchorList">{project.anchors.map((a,i)=><div key={i}><span><b>{i+1}.</b> Доля {value(a.beat)} → {seconds(a.time_us)} с</span><button className="anchorSeek" aria-label={`Перейти к точке ${i+1}`} disabled={busy} onClick={()=>seek(a.time_us/1e6)}>Перейти</button><button className="anchorSeek" aria-label={`Редактировать точку ${i+1}`} disabled={busy} onClick={()=>editAnchor(i)}>Изменить</button><button aria-label={`Удалить точку ${i+1}`} disabled={busy||!!editing} onClick={()=>void command('sync',{anchors:project.anchors.filter((_,j)=>j!==i)})}>×</button></div>)}</div><Instrument key={`${project.id}-${project.revision}`} track={track} frets={project.fret_count} disabled={busy} onSave={p=>void command('instrument',p)}/></section>:<section className="settingsPanel"><StorageTools project={project} disabled={busy||!!mediaBusy} onRestored={restored} onError={setError} onStorageChanged={storageChanged}/><span className="eyebrow accent">ИСТОЧНИКИ ПРОЕКТА</span><h3>Видео и звук</h3><p>Подготовленные копии и исходники хранятся в каталоге проекта. Дополнительное аудио можно сдвинуть относительно видео.</p>{ready.map(a=><div className="assetCard" key={a.id}><strong>{a.name}</strong><small>{(a.duration_us/1e6).toFixed(2)} c · {a.has_video?`${a.width}×${a.height}`:`${a.channels} кан.`}</small><div className="inline">{a.has_video&&<button className={picture?.id===a.id?'active':''} onClick={()=>setVideoId(a.id)}>Видео</button>}{a.has_audio&&<button className={sound?.id===a.id?'active':''} onClick={()=>setAudioId(a.id)}>Звук</button>}</div><AssetAlignment asset={a} disabled={busy} onSave={p=>void command('asset_alignment',p)}/></div>)}<button className="secondary full" disabled={busy||!!mediaBusy} onClick={()=>mediaInput.current?.click()}>＋ Выбрать медиафайл</button><h4>Локальный набор real-test</h4>{catalog.filter(f=>f.type==='media').map(f=><button className="localFile" key={f.relative_path} disabled={busy||!!mediaBusy} onClick={()=>void importMedia(undefined,f)}><span>▷</span><span>{f.name}<small>{(f.bytes/1024/1024).toFixed(1)} МБ</small></span><span>＋</span></button>)}{!catalog.length&&<small>Добавь записи в real-test. Папка исключена из Git.</small>}</section>}
         {mediaBusy&&<div className="jobStatus" role="status"><span className="spinner"/><div><strong>{job.kind==='vision'?'Трекинг грифа':job.kind==='analysis'?'Аудиосверка':'Подготовка медиа'}</strong><small>{job.message}{job.total_units?` · ${job.completed_units}/${job.total_units}`:''}</small></div><button onClick={()=>void api(`/projects/${project.id}/jobs/${job.id}/cancel`,{method:'POST'})}>Отмена</button></div>}
         {project.score.diagnostics.filter(d=>d.track===project.selected_track).length>0&&<div className="diagnostics" role="status"><strong>Проверь ритм тактов</strong>{project.score.diagnostics.filter(d=>d.track===project.selected_track).map((d,i)=><p key={i}>{d.message}</p>)}</div>}
       </aside></Workspace><audio ref={audio} src={sound?assetUrl(project,sound,'audio'):undefined} preload="auto"/>

@@ -10,12 +10,14 @@ export type Event = {
 };
 export type Track = { index: number; name: string; tuning: number[]; capo: number; editable: boolean; string_count:number };
 export type Asset = {
+  draft_original_recording?:boolean;
   id: string; name: string; status: string; has_video: boolean; has_audio: boolean;
   width: number; height: number; nominal_rate: string; channels: number; duration_us: number;
   offset_us: number; scale: number; audio_start_us: number; frames_us: number[];
   peaks: number[][]; peak_step_us: number;
 };
 export type Project = {
+  draft_evidence?:{schema:string;provisional:boolean;audio_sha256:string;gp_sha256:string;ledger_sha256:string};
   rhythm_grids?:Record<string,{bpm:number;origin_us:number;beat_times:{beat:Rational;time_us:number}[]}>;
   id: string; name: string; revision: number; can_undo: boolean; can_redo: boolean;
   selected_track: number; fret_count: number; events: Event[]; original_events: Event[];
@@ -26,7 +28,11 @@ export type Project = {
   range_auto?: boolean;
   vision?: {calibrations: import('./NeckGeometry').Calibration[];hand_ranges?:import('./HandRanges').HandRange[]};
 };
-export type Job = { id: string; status: string; stage: string; message: string; kind?:string; asset_id?:string;project_id?:string;tracking_id?:string;cache_hit?:boolean;analysis_id?:string;completed_units?:number;total_units?:number|null };
+export type Job = { id: string; status: string; stage: string; message: string; kind?:string; asset_id?:string;project_id?:string;project_revision?:number;tracking_id?:string;cache_hit?:boolean;analysis_id?:string;completed_units?:number;total_units?:number|null };
+
+export type ResearchPreview={preview_id:string;status:string;observations:number;retained:number;excluded:number;subdivision:number;recognizer:string;provisional:boolean;write_authority:boolean};
+export type DraftReceipt={preview_id:string;status:string;project_id?:string};
+export type OriginalMediaStatus={status:string;asset_id?:string};
 
 export const API = '/api/v1';
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {

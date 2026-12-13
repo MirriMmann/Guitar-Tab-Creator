@@ -170,7 +170,7 @@ def smooth_path(frames):
             frames[i]["midi"] = float(np.median(nearby))
 
 
-def segment_frames(frames, flux, start_us, step_us):
+def segment_frames(frames, flux, start_us, step_us, *, bounded_onset=False):
     """Pitch changes and independently measured flux split observations, not GP notes."""
     if not frames:
         return []
@@ -185,7 +185,7 @@ def segment_frames(frames, flux, start_us, step_us):
         values = [frames[i]["midi"] for i in active]
         midi = float(np.median(values))
         first, last = active[0], active[-1]
-        near = [int(p) for p in peaks if abs(p - first) * step_us < 100000]
+        near = [int(p) for p in peaks if (not bounded_onset or p <= last) and abs(p - first) * step_us < 100000]
         onset = min(near, key=lambda p: abs(p - first)) if near else first
         candidates = {}
         for i in active:

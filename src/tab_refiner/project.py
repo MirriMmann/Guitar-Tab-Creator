@@ -58,8 +58,11 @@ class Projects:
             finally:
                 connection.close()
 
-    def create(self, score: dict, gp_data: bytes, name: str, filename: str) -> dict:
-        project_id = str(uuid4())
+    def create(self, score: dict, gp_data: bytes, name: str, filename: str, *, _project_id=None) -> dict:
+        # Internal preallocated identity for staged publication, never an API parameter.
+        project_id = str(uuid4()) if _project_id is None else _project_id
+        if type(project_id) is not str or str(UUID(project_id)) != project_id:
+            raise ValueError("invalid project identity")
         directory = self.root / project_id
         directory.mkdir()
         (directory / "assets").mkdir()

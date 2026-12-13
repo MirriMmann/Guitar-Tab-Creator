@@ -678,6 +678,46 @@ test('manual-only review is neither blocked nor automatically actionable in guid
 });
 
 
+test('audio review waits for a current snapshot after media preparation',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const endpoint=`/api/v1/projects/${pid}`;
+  const read=async()=>await (await page.request.get(endpoint)).json();
+  for(const name of ['ui-audio.wav','ui-octave-audio.wav']){
+    await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,name));
+    await expect.poll(async()=>(await read()).assets.some((a:{name:string;status:string})=>a.name===name&&a.status==='ready'),{timeout:120000}).toBe(true);
+    await expect.poll(async()=>(await (await page.request.get(`${endpoint}/jobs`)).json()).some((j:{status:string})=>['queued','running'].includes(j.status)),{timeout:120000}).toBe(false);
+    const current=await read();
+    await expect(page.locator('.header')).toContainText(`рев. ${current.revision}`,{timeout:120000});
+  }
+  const current=await read();
+  // Simulate the observed client-side lag: the media job is terminal but the
+  // project snapshot still describes the second recording as preparing.
+  // The backend, original recording and analysis endpoint remain real.
+  const stale={...current,revision:current.revision-1,assets:current.assets.map((a:{name:string;status:string})=>a.name==='ui-octave-audio.wav'?{...a,status:'preparing'}:a)};
+  const pattern=`**${endpoint}`;
+  await page.route(pattern,route=>route.fulfill({json:stale}));
+  const analyze=page.getByRole('button',{name:'Анализировать участок',exact:true});
+  try{
+    await page.reload();
+    await expect(page.locator('.header')).toContainText(`рев. ${stale.revision}`);
+    await expect(page.getByRole('button',{name:'Все проекты'})).toBeEnabled();
+    await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+    await expect(page.locator('.audioReview')).toContainText('ui-audio.wav');
+    await expect(page.locator('.jobStatus')).toHaveCount(0);
+    await expect(analyze).toBeDisabled();
+  }finally{
+    await page.unroute(pattern);
+  }
+  await page.getByRole('button',{name:'Обновить проект',exact:true}).click();
+  await expect(page.locator('.header')).toContainText(`рев. ${current.revision}`);
+  await expect(analyze).toBeEnabled();
+  await analyze.click();
+  await expect(page.locator('.proposalCard[data-kind=pitch]')).toContainText('F♯4 → E4',{timeout:120000});
+});
+
 test('saved analysis requires its own recording before review or evidence navigation',async({page})=>{
   await page.goto('/');
   await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));

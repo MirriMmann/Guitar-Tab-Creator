@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { Settings, LogLevel, model, midi } from '@coderline/alphatab';
 import { exportGp, loadGp, noteAddress, notesOf, settings, toAlphaString, toDomainString } from './adapter.mjs';
 
+import {renderAudioDraft} from './audio-draft.mjs';
+
 const fraction = (ticks) => {
   let a = Math.abs(ticks), b = 960;
   while (b) [a, b] = [b, a % b];
@@ -101,6 +103,7 @@ async function main(request) {
   if (request.action === 'import') {
     return describe(loadGp(Buffer.from(request.data, 'base64'), options));
   }
+  if (request.action === 'audio_draft') return {data: renderAudioDraft(request)};
   const score = model.JsonConverter.jsonToScore(request.score_json, options);
   if (request.action === 'patch') return describe(patchScore(score, request));
   if (request.action === 'instrument') {

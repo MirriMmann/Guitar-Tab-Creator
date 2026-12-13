@@ -15,13 +15,14 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
 from .analysis import AnalysisJobs, export_analysis_reports, load_analysis, review_proposal
+from .audio_draft import MAX_AUDIO_BYTES, audio_draft
 from .backup import export_backup, restore_backup
 from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
 from .fusion import AnalysisConfig, save_hand_range
@@ -30,6 +31,10 @@ from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
 from .performance_model import build_performance_model
 from .project import Conflict, Projects, public_project, utc_now
+from .research_partial_input import prepare_partial_audio
+from .research_partial_media import original_media_status, prepare_original_media
+from .research_partial_preview import DraftPreviews
+from .research_partial_review import apply_initial_review_decision, initial_review
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .runtime import VERSION, data_key, diagnostics
 from .vision import (
@@ -386,6 +391,79 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             503,
         )
 
+    draft_lock = threading.Lock()
+    draft_previews = DraftPreviews(projects)
+
+    def preview_audio_draft(data, bpm, tuning):
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего создания черновика")
+        try:
+            return audio_draft(data, bpm, tuning)
+        finally:
+            draft_lock.release()
+
+    @app.post("/api/v1/audio-draft")
+    async def create_audio_draft(request: Request, bpm: int, tuning: str):
+        if request.headers.get("content-type", "").split(";")[0].strip() != "audio/wav":
+            raise ValueError("Отправьте WAV-запись")
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > MAX_AUDIO_BYTES:
+                return JSONResponse({"detail": "WAV больше 11 МиБ"}, 413)
+            data.extend(chunk)
+        return await run_in_threadpool(preview_audio_draft, bytes(data), bpm, tuning)
+
+    # Experimental audio-first path. The existing strict draft route is unchanged.
+    @app.post("/api/v1/research/audio-draft/preview")
+    async def prepare_research_draft(request: Request, bpm: int, tuning: str):
+        if request.headers.get("content-type", "").split(";")[0].strip() != "audio/wav":
+            raise ValueError("Отправьте WAV-запись")
+        # Admit at most one research upload/recognition operation, not just one
+        # expensive recognizer call. Share the existing legacy processing gate.
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего создания черновика")
+        try:
+            data = bytearray()
+            async for chunk in request.stream():
+                if len(data) + len(chunk) > MAX_AUDIO_BYTES:
+                    return JSONResponse({"detail": "WAV больше 11 МиБ"}, 413)
+                data.extend(chunk)
+            return await run_in_threadpool(prepare_partial_audio, draft_previews, bytes(data), bpm, tuning)
+        finally:
+            draft_lock.release()
+
+    @app.get("/api/v1/research/audio-draft/{preview_id}")
+    def research_draft_status(preview_id: str):
+        return draft_previews.status(preview_id)
+
+    async def require_empty_draft_request(request: Request):
+        if request.query_params:
+            raise ValueError("Операция принимает только идентификатор черновика")
+        async for chunk in request.stream():
+            if chunk:
+                raise ValueError("Пакет черновика формируется только на сервере")
+
+    @app.post("/api/v1/research/audio-draft/{preview_id}/commit")
+    async def commit_research_draft(preview_id: str, request: Request):
+        await require_empty_draft_request(request)
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего создания черновика")
+        try:
+            return await run_in_threadpool(draft_previews.commit, preview_id)
+        finally:
+            draft_lock.release()
+
+    @app.delete("/api/v1/research/audio-draft/{preview_id}", status_code=204)
+    async def discard_research_draft(preview_id: str, request: Request):
+        await require_empty_draft_request(request)
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего создания черновика")
+        try:
+            await run_in_threadpool(draft_previews.discard, preview_id)
+            return Response(status_code=204)
+        finally:
+            draft_lock.release()
+
     @app.get("/api/v1/projects")
     def list_projects():
         return projects.list()
@@ -429,6 +507,8 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 if body.kind == "review"
                 else apply_plan(state, projects.directory(project_id), body.payload)
                 if body.kind == "rhythm_apply"
+                else apply_initial_review_decision(state, projects.directory(project_id), body.payload)
+                if body.kind == "initial_review_decision"
                 else apply_command(state, body)
             ),
             body.kind,
@@ -593,6 +673,23 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 "Импорт медиа",
             )
             return jobs.start(project_id, asset_id, destination)
+
+    @app.get("/api/v1/projects/{project_id}/research/initial-review")
+    def research_initial_review(
+        project_id: str,
+        offset: Annotated[int, Query(ge=0, le=2400)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ):
+        return initial_review(projects, project_id, offset, limit)
+
+    @app.get("/api/v1/projects/{project_id}/research/original-media")
+    def research_original_media_status(project_id: str):
+        return original_media_status(projects, jobs, project_id)
+
+    @app.post("/api/v1/projects/{project_id}/research/original-media")
+    async def research_original_media_prepare(project_id: str, request: Request):
+        await require_empty_draft_request(request)
+        return await run_in_threadpool(prepare_original_media, projects, jobs, project_id)
 
     @app.post("/api/v1/projects/{project_id}/media/local")
     async def add_local_media(project_id: str, body: LocalMedia):
