@@ -103,3 +103,30 @@ Design principles: simple workflow (Experience), persistent usable
 capability (Capability), explicit limits and evidence (Reliability).
 This document records proposed design constraints, not implemented
 behavior, an independent security review or a completed experiment.
+
+## A6a test-first contract
+
+The test-only candidate fixes the JSON envelope keys: schema
+partial-draft-ledger-a6.v1, recognizer, audio_sha256, gp_sha256, report
+(the complete A5 report), write_authority=false. Public research
+functions encode_ledger(report, wav, gp) -> bytes and
+decode_ledger(data, wav, gp) -> dict do not write files.
+Canonical UTF-8 JSON uses sorted keys and compact separators; finite
+numbers only. Bound the encoded ledger at 8 MiB, observations at 2400
+(existing candidates limit), WAV at 11 MiB, GP at 32 MiB (existing
+adapter limits). The 8 MiB ceiling is an engineering choice to be
+verified against the full corpus and worst-case valid reports.
+Limit identity length and nesting before implementation.
+
+The initial GP must be semantically consistent with the report, not
+just have a matching digest: use the existing GP import and semantic
+round-trip checks. A caller who substitutes another valid GP and
+updates its digest must still fail. A hash binds bytes, not the
+authenticity of a report or its derivation from audio; A6a does not
+rerun acoustic recognition. A server-owned derivation is a required
+precondition for future publication. Synthetic WAV in tests is a
+binding fixture, not evidence of recognition accuracy.
+The test-only stub intentionally raises NotImplementedError; no
+implementation or new benchmark result is asserted. Prior stabilization
+GREEN 49020829447 and adapter 49020829535 passed at 66ed6ca22872071c7725256283a12b0bad44c78c,
+on a separate branch, not this A6 candidate.
