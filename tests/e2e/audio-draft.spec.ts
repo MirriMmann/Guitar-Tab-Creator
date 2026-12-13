@@ -193,8 +193,14 @@ test('initial review seeks exact original recording time after alignment without
   const url='/api/v1/projects/'+id;
   const state=await (await page.request.get(url)).json();
   const asset=state.assets[0];
-  const changed=await page.request.post(url+'/commands',{data:{kind:'asset_alignment',expected_revision:state.revision,idempotency_key:'a7-alignment-'+id,payload:{id:asset.id,offset_us:250000,scale:1.2}}});
-  expect(changed.ok()).toBe(true);
+  const changed=await page.request.post(url+'/commands',{
+    headers:{Origin:new URL(page.url()).origin},
+    data:{kind:'asset_alignment',expected_revision:state.revision,idempotency_key:'a7-alignment-'+id,payload:{id:asset.id,offset_us:250000,scale:1.2}},
+  });
+  expect(changed.ok(),`alignment command: ${changed.status()} ${await changed.text()}`).toBe(true);
+  const aligned=await changed.json();
+  const alignedAsset=aligned.assets.find((a:{id:string})=>a.id===asset.id);
+  expect(alignedAsset).toMatchObject({offset_us:250000,scale:1.2});
   await installReviewFixture(page,id);
   await page.reload();
   await expect(page.getByRole('region',{name:'Исходная запись черновика'})).toContainText('Запись готова к прослушиванию',{timeout:120000});

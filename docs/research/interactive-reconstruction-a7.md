@@ -150,3 +150,29 @@ Expected RED: absent initial-review panel. Tests-only commit.
 Remaining probes: alternate source, stale status race, both reason
 flags, large queues, zero/negative mapping, actual edited note ID,
 keyboard focus, visual/accessibility checks and real user pilot.
+
+### RED fixture correction
+
+Workstation 49087929296 at 9b2e5f15036354d12c4cdcc12eca4429e92c953d:
+Ubuntu job 150997638503: 258 Python passed, 35 browser passed,
+3 new browser tests failed. Two failed as intended at the absent
+initial-observation panel. The alignment test failed earlier at
+changed.ok() after page.request.post /commands. The log did not
+print the response status or body. Static inspection of
+api.py local_access identifies the missing Origin header on the
+cookie-authenticated POST as the likely cause; the server requires
+it even for same-host clients. Supply exactly the current page
+origin (configured loopback 127.0.0.1:8766), not an auth bypass,
+and improve failure diagnostics. Assert that the actual alignment
+command returns the intended offset and scale before continuing
+to the unchanged UI and playback assertions. No server or UI
+changes in this correction. Verify all three tests fail for the
+missing panel before implementing it.
+
+The review navigation must additionally revalidate original media
+and current project identity/revision at the seek gesture, not rely
+on an earlier readiness response alone. Do not conflate a changed
+alignment with a changed source timestamp. Fail closed on absent,
+stale or mismatched source; do not seek a different recording.
+This is a static design constraint, not an independently audited
+or verified implementation. No main changes or promotion.
