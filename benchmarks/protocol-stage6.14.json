@@ -1,0 +1,56 @@
+{
+  "version": "stage6.14.v1",
+  "scope": "Real attack annotations and multimodal evaluation, local/offline; not a recognition change",
+  "timing": "Integer microseconds on the original recording timeline, not GP beats; attacks once, tied sustain separate",
+  "onset_tolerance_us": 50000,
+  "pitch_tolerance_cents": 50,
+  "offset_tolerance": "max(50000 us, 20% of labelled active duration)",
+  "truth_eligibility": "Complete fragments only: all intended attacks with MIDI, onset, uncertainty <=50ms; unknown string/contact stays unknown",
+  "independence": "Developer-reviewed and independent labels reported separately. Existing five videos are development only.",
+  "split_unit": "Entire recording session/performance, including crops, alternate speeds and copies; never individual random frames",
+  "corpus_target": {
+    "minimum_fragments": 30,
+    "minimum_duration_seconds": 600,
+    "desired_duration_seconds": [
+      600,
+      1200
+    ]
+  },
+  "strata": [
+    "guitar/bass",
+    "pick/fingers",
+    "clean/distorted/mix",
+    "static/moving neck",
+    "occlusion/blur"
+  ],
+  "frozen_existing_mvp_targets": {
+    "source": "Technical specification section 20 and protocol-stage2.json",
+    "pitch_onset_f1": 0.85,
+    "strong_correction_precision": 0.95,
+    "minimum_strong_corrections": 60,
+    "minimum_strong_error_coverage": 0.2,
+    "median_manual_time_reduction": 0.25
+  },
+  "metrics": [
+    "onset precision/recall/F1",
+    "pitch+onset precision/recall/F1",
+    "candidate recall",
+    "pitch coverage",
+    "octave-error count",
+    "paired string/fret accuracy with compared/labelled counts",
+    "offset accuracy with compared count",
+    "strong NOTE pitch/fingering precision with numerator, wrong count, unverifiable count and Wilson95",
+    "observed completed review decisions and seconds per recorded minute"
+  ],
+  "matching": "One-to-one, maximum cardinality before onset distance; onset and pitch+onset matched separately; unknown not silently correct",
+  "missing_predictions": "Complete reference stays in denominator, zero predictions; partial labels reported as unevaluable, not perfect",
+  "not_implemented": [
+    "framewise f0 evaluation",
+    "hand/contact accuracy evaluation",
+    "proposed correction precision vs original draft",
+    "independent pilot and paired musician time reduction"
+  ],
+  "baseline": "Existing audio-baseline-2.4, mono-clean and all source channels; labelled pitches and GP do not enter extraction; no strong statuses fabricated",
+  "acceptance": "Targets cannot be declared met by a tiny development clip, empty denominator or synthetic test. Next stages must compare same frozen annotations.",
+  "invalid_duration_policy": "Retain the measured onset/pitch; publish raw non-positive span as duration_issues; mark predicted end unknown, never repair DSP in the evaluator."
+}

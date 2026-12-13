@@ -1,0 +1,89 @@
+{
+  "schema_version": "multimodal-report-6.14.v1",
+  "dataset_sha256": "b94ac5a5aca7c362a179d422ebb02e85ad4fcd15f46cc10b1c1a60902806569c",
+  "protocol_sha256": "4e7bd6064dfeb4fb33befd1abb8677086af900b57854430f239a744ef5c508ec",
+  "mode": "audio_only",
+  "algorithm": "audio-baseline-2.4",
+  "clips_total": 5,
+  "clips_evaluable": 1,
+  "clips_partial": 4,
+  "input_diagnostics": {
+    "invalid_durations": 2,
+    "affected_clips": 1
+  },
+  "independent_acceptance": "not_assessed",
+  "annotation_provenance": {
+    "unlabelled": 3,
+    "developer_reviewed": 1,
+    "user_partial": 1
+  },
+  "summary": {
+    "clips": 1,
+    "onset": {
+      "matched": 2,
+      "predicted": 2,
+      "references": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "pitch_onset": {
+      "matched": 2,
+      "predicted": 2,
+      "references": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "candidate_recall": 1.0,
+    "octave_errors": 0,
+    "pitch_coverage": 1.0,
+    "fingering": {
+      "correct": 0,
+      "compared": 0,
+      "labelled": 2,
+      "accuracy": null,
+      "coverage": 0.0
+    },
+    "duration": {
+      "correct": 0,
+      "compared": 0,
+      "accuracy": null
+    },
+    "strong_notes": {
+      "pitch": {
+        "correct": 0,
+        "wrong": 0,
+        "unverifiable": 0,
+        "precision": null,
+        "wilson95": null
+      },
+      "fingering": {
+        "correct": 0,
+        "wrong": 0,
+        "unverifiable": 0,
+        "precision": null,
+        "wilson95": null
+      }
+    },
+    "manual_review": {
+      "measured_clips": 0,
+      "decisions": null,
+      "elapsed_us": null,
+      "decisions_per_recorded_minute": null,
+      "review_seconds_per_recorded_minute": null
+    }
+  },
+  "scope": "One developer-reviewed recording with two user-confirmed pitches and manually read waveform onsets; not independent acceptance. Four incomplete recordings do not enter accuracy metrics.",
+  "checks": {
+    "focused_python_passed": 36,
+    "new_evaluation_tests": 32,
+    "ruff_check": "passed",
+    "ruff_format_check": "passed",
+    "private_catalog_sources_verified": 5,
+    "baseline_extracted_sources": 5,
+    "source_projects_and_media": "read-only; no project storage calls",
+    "browser": "not run; no product UI changes",
+    "full_python": "not rerun; previous merged source had 269 tests"
+  }
+}
