@@ -130,3 +130,24 @@ The test-only stub intentionally raises NotImplementedError; no
 implementation or new benchmark result is asserted. Prior stabilization
 GREEN 49020829447 and adapter 49020829535 passed at 66ed6ca22872071c7725256283a12b0bad44c78c,
 on a separate branch, not this A6 candidate.
+
+## A6a implementation candidate
+
+RED 49074261424: Ubuntu 185 existing tests passed, all 26 new tests
+failed on the stub; Windows cancelled. Adapter 49074261469 passed.
+The candidate reconstructs A5 from its measured fields and compares
+canonical JSON byte-for-byte, then independently checks the ID partition.
+This checks derivation, not whether the supplied acoustic observations
+are true or complete. Strict identity alphabet ASCII alphanumeric plus
+._:-, max 128 characters; JSON depth 12, 500000 visited values/keys,
+max array 2400, object 32 keys, string 256 characters, integer magnitude
+10^12, finite floats. These are v1 research format limits, not claims
+of compatibility with every future recognizer. GP is reimported and
+compared with initial grid ticks, durations, pitch, fingering, tie,
+track tuning/capo, tempo and bar count; a same-musical-content GP may
+legitimately have different bytes, each ledger binds its own digest.
+This is not a full GP equivalence/security proof (e.g. unprojected
+score effects are not compared). WAV format and byte bounds checked;
+no recognition rerun, no claim of measured audio provenance.
+No new API, persistent files, automatic confirmation or UI changes.
+GREEN and corpus checks pending.
