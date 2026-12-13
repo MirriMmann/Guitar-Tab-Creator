@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
@@ -34,6 +34,7 @@ from .project import Conflict, Projects, public_project, utc_now
 from .research_partial_input import prepare_partial_audio
 from .research_partial_media import original_media_status, prepare_original_media
 from .research_partial_preview import DraftPreviews
+from .research_partial_review import initial_review
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .runtime import VERSION, data_key, diagnostics
 from .vision import (
@@ -670,6 +671,14 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 "Импорт медиа",
             )
             return jobs.start(project_id, asset_id, destination)
+
+    @app.get("/api/v1/projects/{project_id}/research/initial-review")
+    def research_initial_review(
+        project_id: str,
+        offset: Annotated[int, Query(ge=0, le=2400)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ):
+        return initial_review(projects, project_id, offset, limit)
 
     @app.get("/api/v1/projects/{project_id}/research/original-media")
     def research_original_media_status(project_id: str):

@@ -80,3 +80,28 @@ workflow; paired counterbalanced tasks with at least 8 musicians,
 same reference/quality criterion, report per-person times, edit errors
 and failures. This is a proposed pilot criterion, not validated sample
 size or demonstrated user benefit. No production promotion.
+
+## A7.1 implementation candidate
+
+Parent A6b2b3 1146fc0710c4c2fd1bcf246e899c6dd205e28d15 completed
+Workstation 49086863381: Ubuntu job 150994215612, Windows job
+150994215934, 255 Python tests per OS and 35 browser tests, adapter
+49086863331 success. A7 RED 96e5cb661d828feb6ecdd9eeb765d1905b799a09,
+Workstation 49087213929 Ubuntu job 150995390771: 255 passed and all
+three new tests failed with missing route (404). Windows cancelled;
+adapter 49087213884 passed.
+
+New research_partial_review.initial_review validates the initial
+bundle under the existing project lock, then projects only allowlisted
+fields from the validated report. One item per excluded observation
+or flagged retained note; preserve measured values and original
+exclusion reason. Sort excluded first, then original onset and ID.
+Pagination bounded both at HTTP and helper boundaries. Ordinary
+projects and unavailable evidence distinct; catch expected validation,
+filesystem and GP runtime failures with a generic unavailable result,
+not a zero count. No edits, new jobs, note confirmation, current-score
+links or new persistence. Existing authentication unchanged. This is
+a historical queue, not a diagnosis of the present score. Full ledger
+validation on every page costs time and holds the store lock; latency,
+resource use and multi-process behavior remain unmeasured. No change to
+existing recognition, draft construction or UI. Candidate CI pending.
