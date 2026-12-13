@@ -32,6 +32,7 @@ from .media import Cancelled, prepare_media, source_frame
 from .performance_model import build_performance_model
 from .project import Conflict, Projects, public_project, utc_now
 from .research_partial_input import prepare_partial_audio
+from .research_partial_media import original_media_status, prepare_original_media
 from .research_partial_preview import DraftPreviews
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .runtime import VERSION, data_key, diagnostics
@@ -669,6 +670,15 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 "Импорт медиа",
             )
             return jobs.start(project_id, asset_id, destination)
+
+    @app.get("/api/v1/projects/{project_id}/research/original-media")
+    def research_original_media_status(project_id: str):
+        return original_media_status(projects, jobs, project_id)
+
+    @app.post("/api/v1/projects/{project_id}/research/original-media")
+    async def research_original_media_prepare(project_id: str, request: Request):
+        await require_empty_draft_request(request)
+        return await run_in_threadpool(prepare_original_media, projects, jobs, project_id)
 
     @app.post("/api/v1/projects/{project_id}/media/local")
     async def add_local_media(project_id: str, body: LocalMedia):

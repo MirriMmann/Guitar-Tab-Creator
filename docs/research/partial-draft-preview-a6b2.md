@@ -268,3 +268,31 @@ only at media processing/registration boundaries. Additional checks
 required for occupied paths, unrelated media, undo/redo, actual job
 submission interruption, post-registration lost response, source
 tampering and malformed history. No UI change or implementation yet.
+
+## A6b2b2 implementation candidate
+
+RED 49083612213: Ubuntu 250 passed, five failed on absent media routes
+(404/missing status), Windows pytest cancelled. Adapter 49083612274
+passed. Implement two experimental routes using existing local access
+and empty-request checks, with no change to preview commit or legacy
+media routes. Under Projects.lock verify initial bundle on explicit
+prepare; bounded exact WAV read and matching origin on status. Fixed
+UUID5 for the first attachment, explicit marker and exact source bytes
+for reuse (including restored copies). Original source remains separate.
+Exclusive directory/file creation, fsync before recording asset, reuse
+existing MediaJobs for FFmpeg. Existing marked asset without active
+job may be retried; an already ready asset with source hash, audio
+file and completed job is not reimported. Non-media jobs block new
+preparation as before. Cancelled worker still unwinding is busy.
+Undo does not silently reattach: history, request key or occupied
+destination block automatic registration. A pre-registration orphan
+is preserved and requires recovery, not automatically adopted.
+No request-body authority, no new score changes, no new media worker.
+Status does not validate full ledger on every poll; it validates
+origin WAV/copy and derived audio file presence, not acoustic fidelity
+or derived audio digest. Full bundle validated on explicit POST.
+No cross-process protection, hard-link/tamper threat beyond cooperative
+local store, or crash durability claim. Existing worker submission gap
+after queued record remains a follow-up probe, as do undo/redo, restored
+asset replay, linked/occupied paths, damaged copies and cancelled
+worker races. Current candidate not yet GREEN. No UI changed.
