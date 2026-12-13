@@ -204,3 +204,32 @@ acceptance, source switching and timing validation remain pending.
 Existing tests and authority boundaries untouched. Do not promote
 until corrected RED is observed, the audio gesture is implemented
 and full CI passes.
+
+### A7.2b audio navigation candidate
+
+Corrected RED e56c2bf620b0268d31ce9ceff03e7d99380ae615,
+Workstation 49089622507 Ubuntu job 151002938942: 258 pytest and
+35 existing E2E passed, all three new E2E fail at missing panel.
+The real alignment fixture now reaches the expected RED, including
+its asserted offset/scale. Windows job 151002939217 and adapter
+49089622548 passed. Read-only slice e66132d945740b3dd773c87f9d8e1760d117adb7
+has passed Ubuntu pytest and build; full UI verification pending
+at this observation.
+
+Enable explicit seek only for a ready marked original asset matching
+server status and currently selected sound, valid original timestamp,
+zero audio start, finite positive scale and nonnegative project time.
+Read media status alongside the historical page; keep evidence usable
+when media is unavailable. At gesture, re-read status and project,
+compare ID/revision, current selection, mapping and loaded audio URL
+and duration. Abort on superseded panel request; block overlapping
+gestures. Pause playback and synchronously reuse existing seek with
+(offset_us + scale * onset_us)/1e6. No automatic source switching,
+autoplay, note selection, score/range/history changes or confirmation.
+No server changes or test changes. Explicit failure instead of guessing.
+The readiness endpoint checks source identity and prepared-file
+presence, not a digest of derived playback. Sequential revalidation
+is not an atomic cross-process guarantee; concurrent external
+changes after the final read remain possible. Media metadata readiness,
+other-source selection, cancellation races and real-user benefit need
+further coverage. Candidate CI pending; no promotion.
