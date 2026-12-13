@@ -90,7 +90,7 @@ test('automatic hand analysis is explicit, preserves baseline candidates and rep
   const baselineOptions=await proposal.getByLabel('Аппликатура предложения').locator('option').allTextContents();
   await page.getByLabel('Источники анализа').selectOption('auto');
   await expect(page.locator('.handRanges')).toHaveCount(0);
-  await expect(page.getByText('Экспериментальная область руки по цвету.',{exact:false})).toBeVisible();
+  await expect(page.getByText('Экспериментальная оценка области руки по цвету и краям грифа.',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   await expect(page.locator('.fingeringPaths')).toContainText('Контакт пальца не подтверждён',{timeout:120000});
   await expect(page.locator('.analysisSummary')).toContainText('из кэша');

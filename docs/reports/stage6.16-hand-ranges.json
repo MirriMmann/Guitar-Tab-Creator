@@ -1,0 +1,280 @@
+{
+  "baseline": "visible-hand-range-6.11.3",
+  "current": "visible-hand-range-6.16.2",
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "scope": "Five development sources on identical tracks, 12 annotated fret ranges. Matching nearest sampled source PTS <=40 ms.",
+  "cases": [
+    {
+      "clip": "bass-finger-full-melody",
+      "tracked_frames": 149,
+      "valid_geometry_frames": 149,
+      "before": {
+        "frames": 149,
+        "visible_frames": 0,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 0,
+        "range_labels": 1,
+        "iou_at_least_half": 0,
+        "mean_iou_including_abstentions": 0.0,
+        "cache_hit": true,
+        "elapsed_s": 0.115,
+        "visible_by_view": {},
+        "visual_segments": 0,
+        "cold_elapsed_s": 14.128
+      },
+      "after": {
+        "frames": 149,
+        "visible_frames": 141,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 1,
+        "range_labels": 1,
+        "iou_at_least_half": 1,
+        "mean_iou_including_abstentions": 0.6667,
+        "cache_hit": false,
+        "elapsed_s": 14.104,
+        "visible_by_view": {
+          "edge": 141
+        },
+        "visual_segments": 12,
+        "cold_elapsed_s": 14.104
+      },
+      "audio_gates_and_options_unchanged": true,
+      "new_video_fingering_actionable": 0,
+      "matched_audio_events": 13
+    },
+    {
+      "clip": "bass-pick-full-melody",
+      "tracked_frames": 131,
+      "valid_geometry_frames": 131,
+      "before": {
+        "frames": 131,
+        "visible_frames": 1,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 0,
+        "range_labels": 4,
+        "iou_at_least_half": 0,
+        "mean_iou_including_abstentions": 0.0,
+        "cache_hit": true,
+        "elapsed_s": 0.137,
+        "visible_by_view": {
+          "strings": 1
+        },
+        "visual_segments": 0,
+        "cold_elapsed_s": 12.166
+      },
+      "after": {
+        "frames": 131,
+        "visible_frames": 120,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 4,
+        "range_labels": 4,
+        "iou_at_least_half": 4,
+        "mean_iou_including_abstentions": 0.7441,
+        "cache_hit": false,
+        "elapsed_s": 12.155,
+        "visible_by_view": {
+          "edge": 119,
+          "strings": 1
+        },
+        "visual_segments": 12,
+        "cold_elapsed_s": 12.155
+      },
+      "audio_gates_and_options_unchanged": true,
+      "new_video_fingering_actionable": 0,
+      "matched_audio_events": 15
+    },
+    {
+      "clip": "first-easy-two-notes",
+      "tracked_frames": 98,
+      "valid_geometry_frames": 98,
+      "before": {
+        "frames": 98,
+        "visible_frames": 7,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 0,
+        "range_labels": 1,
+        "iou_at_least_half": 0,
+        "mean_iou_including_abstentions": 0.0,
+        "cache_hit": true,
+        "elapsed_s": 0.091,
+        "visible_by_view": {
+          "surroundings": 7
+        },
+        "visual_segments": 0,
+        "cold_elapsed_s": 10.124
+      },
+      "after": {
+        "frames": 98,
+        "visible_frames": 7,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 0,
+        "range_labels": 1,
+        "iou_at_least_half": 0,
+        "mean_iou_including_abstentions": 0.0,
+        "cache_hit": false,
+        "elapsed_s": 10.76,
+        "visible_by_view": {
+          "surroundings": 7
+        },
+        "visual_segments": 0,
+        "cold_elapsed_s": 10.76
+      },
+      "audio_gates_and_options_unchanged": true,
+      "new_video_fingering_actionable": 0,
+      "matched_audio_events": 2
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "tracked_frames": 127,
+      "valid_geometry_frames": 127,
+      "before": {
+        "frames": 127,
+        "visible_frames": 93,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 2,
+        "range_labels": 4,
+        "iou_at_least_half": 2,
+        "mean_iou_including_abstentions": 0.3646,
+        "cache_hit": true,
+        "elapsed_s": 0.102,
+        "visible_by_view": {
+          "surroundings": 56,
+          "strings": 37
+        },
+        "visual_segments": 6,
+        "cold_elapsed_s": 10.551
+      },
+      "after": {
+        "frames": 127,
+        "visible_frames": 93,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 2,
+        "range_labels": 4,
+        "iou_at_least_half": 2,
+        "mean_iou_including_abstentions": 0.3646,
+        "cache_hit": false,
+        "elapsed_s": 12.711,
+        "visible_by_view": {
+          "surroundings": 56,
+          "strings": 37
+        },
+        "visual_segments": 6,
+        "cold_elapsed_s": 12.711
+      },
+      "audio_gates_and_options_unchanged": true,
+      "new_video_fingering_actionable": 0,
+      "matched_audio_events": 11
+    },
+    {
+      "clip": "third-hard-full-melody",
+      "tracked_frames": 242,
+      "valid_geometry_frames": 242,
+      "before": {
+        "frames": 242,
+        "visible_frames": 209,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 2,
+        "range_labels": 2,
+        "iou_at_least_half": 2,
+        "mean_iou_including_abstentions": 0.5903,
+        "cache_hit": true,
+        "elapsed_s": 0.236,
+        "visible_by_view": {
+          "strings": 103,
+          "surroundings": 106
+        },
+        "visual_segments": 13,
+        "cold_elapsed_s": 19.68
+      },
+      "after": {
+        "frames": 242,
+        "visible_frames": 210,
+        "contact_confirmed_frames": 0,
+        "reported_at_label": 2,
+        "range_labels": 2,
+        "iou_at_least_half": 2,
+        "mean_iou_including_abstentions": 0.5903,
+        "cache_hit": false,
+        "elapsed_s": 21.373,
+        "visible_by_view": {
+          "strings": 103,
+          "surroundings": 106,
+          "edge": 1
+        },
+        "visual_segments": 13,
+        "cold_elapsed_s": 21.373
+      },
+      "audio_gates_and_options_unchanged": true,
+      "new_video_fingering_actionable": 0,
+      "matched_audio_events": 16
+    }
+  ],
+  "notes": [
+    "Coverage counts include all tracking samples; agreement uses only the 12 frozen ranges with known bounds.",
+    "IoU uses discrete inclusive fret ranges. The nearest sampled frame is accepted at most 40 ms away.",
+    "Baseline cached reports return identical range decisions; cold elapsed measurements are from the initial paired run on the same tracks.",
+    "No accepted contact evidence. No independently labelled absence/hand negatives in real clips."
+  ],
+  "totals": {
+    "before": {
+      "frames": 747,
+      "visible_frames": 310,
+      "range_labels": 12,
+      "reported_at_label": 4,
+      "iou_at_least_half": 4,
+      "visual_segments": 19,
+      "contact_confirmed_frames": 0,
+      "mean_iou_including_abstentions": 0.2199
+    },
+    "after": {
+      "frames": 747,
+      "visible_frames": 571,
+      "range_labels": 12,
+      "reported_at_label": 9,
+      "iou_at_least_half": 9,
+      "visual_segments": 43,
+      "contact_confirmed_frames": 0,
+      "mean_iou_including_abstentions": 0.5235
+    }
+  },
+  "synthetic_ranking_controls": {
+    "audio_draft": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 0
+    },
+    "path_without_video": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 0
+    },
+    "automatic_visible": {
+      "cases": 42,
+      "correct": 40,
+      "visible": 42
+    },
+    "automatic_occluded": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 0
+    },
+    "wrong_colour_region": {
+      "cases": 42,
+      "correct": 0,
+      "visible": 38
+    },
+    "correct_draft_conflicting_region": {
+      "cases": 42,
+      "correct": 4,
+      "visible": 38
+    }
+  },
+  "checks": {
+    "python_passed": 320,
+    "python_warnings": 1,
+    "gp_adapter_passed": 13,
+    "playwright_passed": 2,
+    "ruff": "passed",
+    "web_build": "passed"
+  }
+}

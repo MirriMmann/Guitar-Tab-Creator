@@ -3,7 +3,13 @@ from copy import deepcopy
 import numpy as np
 import pytest
 
-from tab_refiner.automatic_hand import TemporalHand, automatic_range_evidence, detect_hand
+from tab_refiner.automatic_hand import (
+    TemporalHand,
+    automatic_range_evidence,
+    detect_edge_hand,
+    detect_hand,
+    unknown,
+)
 from tab_refiner.fusion import AnalysisConfig, candidate_states, context_fingerprint
 
 
@@ -134,3 +140,97 @@ def test_neighbouring_visible_fingers_form_one_broad_range():
     result = detect_hand(value, 0, 12, np.linspace(0, 1, 6))
     assert result["status"] == "candidate"
     assert result["contact"]["status"] == "unknown"
+
+
+def maple_neck():
+    from tab_refiner.automatic_hand import NECK_MARGIN
+
+    neck = np.full((192, 512, 3), (66, 70, 65), np.uint8)
+    top = round(NECK_MARGIN / (1 + 2 * NECK_MARGIN) * 191)
+    bottom = 192 - top
+    neck[top:bottom] = (151, 177, 195)
+    neck[top:bottom:16] = (92, 108, 117)
+    neck[top:bottom, ::48] = (125, 129, 136)
+    return neck, top, bottom
+
+
+@pytest.mark.parametrize("from_below", [False, True])
+def test_darker_stationary_fingers_cross_light_neck_edge(from_below):
+    neck, top, _ = maple_neck()
+    neck[top - 24 : top + 65, 255:279] = (110, 122, 151)
+    neck[top - 24 : top + 57, 286:308] = (112, 128, 157)
+    if from_below:
+        neck = np.ascontiguousarray(neck[::-1])
+    estimate = detect_edge_hand(neck, 3, 19, np.linspace(0, 1, 4))
+    assert estimate["status"] == "candidate"
+    assert estimate["min_fret"] <= 10 <= estimate["max_fret"]
+    assert estimate["contact"]["status"] == "unknown"
+
+
+@pytest.mark.parametrize("distractor", ["outside", "stain", "wood", "broad"])
+def test_skin_colour_without_a_bounded_crossing_stays_unknown(distractor):
+    neck, top, bottom = maple_neck()
+    if distractor == "outside":
+        neck[: top - 1, 255:310] = (110, 122, 151)
+    if distractor == "stain":
+        neck[top + 12 : bottom - 12, 255:310] = (110, 122, 151)
+    if distractor == "broad":
+        neck[:, 80:420] = (110, 122, 151)
+    estimate = detect_edge_hand(neck, 3, 19, np.linspace(0, 1, 4))
+    assert estimate["status"] == "unknown"
+    assert estimate["weight"] == 0
+
+
+@pytest.mark.parametrize("interruption", ["one_missing_hand", "two_missing_hand", "geometry", "new_position"])
+def test_recovery_requires_fresh_visible_samples_and_never_fills_loss(interruption):
+    estimate = detect_hand(image(), 0, 12, np.linspace(0, 1, 6))
+    temporal = TemporalHand()
+    for i in range(3):
+        visible = temporal.update(estimate, frame(i))
+    assert visible["weight"] == 0.5
+    geometry = {"valid": False, "matrix": None} if interruption == "geometry" else {}
+    missed = temporal.update(unknown("occluded"), frame(3, **geometry))
+    assert missed["weight"] == 0
+    index = 4
+    if interruption == "two_missing_hand":
+        assert temporal.update(unknown("occluded"), frame(index))["weight"] == 0
+        index += 1
+    if interruption == "new_position":
+        estimate = {**estimate, "min_fret": 0, "max_fret": 3}
+    assert temporal.update(estimate, frame(index))["weight"] == 0
+    recovered = temporal.update(estimate, frame(index + 1))
+    if interruption == "one_missing_hand":
+        assert recovered["weight"] == 0.5
+    else:
+        assert recovered["weight"] == 0
+        assert temporal.update(estimate, frame(index + 2))["weight"] == 0.5
+
+
+def test_camera_motion_in_tracked_plane_keeps_physical_fret_range():
+    import cv2
+
+    from tab_refiner.automatic_hand import NECK_MARGIN, observe_hand
+    from tab_refiner.vision import fret_x
+
+    neck, top, _ = maple_neck()
+    neck[top - 24 : top + 65, 255:279] = (110, 122, 151)
+    neck[top - 24 : top + 57, 286:308] = (112, 128, 157)
+    lo, hi = 3, 19
+    sx = 511 / (fret_x(hi) - fret_x(lo))
+    sy = 191 / (1 + 2 * NECK_MARGIN)
+    plane_to_neck = np.array([[sx, 0, -sx * fret_x(lo)], [0, sy, sy * NECK_MARGIN], [0, 0, 1]])
+    calibration = {
+        "frets": [{"fret": f, "role": "fit"} for f in (lo, hi)],
+        "string_positions": np.linspace(0, 1, 4).tolist(),
+    }
+    normalize = np.diag([1 / 720, 1 / 400, 1])
+    ranges = []
+    for angle, translation in [(0, (90, 70)), (9, (125, 105)), (-8, (67, 72))]:
+        affine = cv2.getRotationMatrix2D((256, 96), angle, 0.9)
+        affine[:, 2] += translation
+        camera = cv2.warpAffine(neck, affine, (720, 400))
+        matrix = normalize @ np.vstack([affine, [0, 0, 1]]) @ plane_to_neck
+        result = observe_hand(camera, {"matrix": matrix.tolist()}, calibration)
+        assert result["status"] == "candidate"
+        ranges.append((result["min_fret"], result["max_fret"]))
+    assert ranges == [ranges[0]] * 3

@@ -12,7 +12,8 @@ import numpy as np
 from .audio import check_cancel
 from .vision import TrackingConfig, iter_video, video_asset
 
-ALGORITHM = "visible-hand-range-6.11.3"
+ALGORITHM = "visible-hand-range-6.16.2"
+NECK_MARGIN = 0.6
 CONTACT_REASON = "Перекрытие струны на изображении не доказывает прижатие; контакт не установлен"
 
 
@@ -46,6 +47,42 @@ def detect_hand(rectified, min_fret, max_fret, string_positions):
         & (r > b * 1.05)
         & (r - b > 12)
     ).astype(np.uint8)
+    return hand_from_mask(mask, min_fret, max_fret, string_positions)
+
+
+def detect_edge_hand(rectified, min_fret, max_fret, string_positions):
+    """Look for a local chroma change that crosses a tracked edge of the neck."""
+    rows = len(rectified)
+    top = round(NECK_MARGIN / (1 + 2 * NECK_MARGIN) * (rows - 1))
+    bottom = rows - top
+    lab = cv2.cvtColor(cv2.GaussianBlur(rectified, (5, 5), 0), cv2.COLOR_BGR2LAB).astype(np.float32)
+    light, red, yellow = cv2.split(lab)
+    # Relative red chroma distinguishes fingers from a yellow maple board even
+    # when the board is brighter. Estimate the board separately for each row.
+    chroma = red - 0.35 * (yellow - 128)
+    band = chroma[top:bottom]
+    value = np.median(band, axis=1)
+    spread = np.median(np.abs(band - value[:, None]), axis=1)
+    threshold = np.pad(value + np.maximum(4.0, 3 * spread), (top, rows - bottom), mode="edge")
+    mask = ((chroma >= threshold[:, None]) & (red >= 133) & (light >= 40)).astype(np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 3), np.uint8))
+    _, labels = cv2.connectedComponents(mask)
+    # A similar-coloured patch beside the instrument is insufficient. A connected
+    # region must extend from just outside a neck edge into the string band.
+    above = np.intersect1d(np.unique(labels[top - 10]), np.unique(labels[top + 9]))
+    below = np.intersect1d(np.unique(labels[bottom - 10]), np.unique(labels[bottom + 9]))
+    crossing = np.union1d(above, below)
+    crossing = crossing[crossing > 0]
+    if not len(crossing):
+        return unknown("Не видно области руки, пересекающей край грифа")
+    match = np.isin(labels[top:bottom], crossing).astype(np.uint8)
+    estimate = hand_from_mask(match, min_fret, max_fret, string_positions)
+    if estimate["status"] == "candidate":
+        estimate.update(view="edge", reason="Локальное отличие цвета пересекает край грифа")
+    return estimate
+
+
+def hand_from_mask(mask, min_fret, max_fret, string_positions):
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     area = mask.size
@@ -107,11 +144,16 @@ def detect_hand(rectified, min_fret, max_fret, string_positions):
 
 
 class TemporalHand:
-    """Causal three-frame agreement; losses, gaps and new keys reset all evidence."""
+    """Causal agreement with faster reacquisition after one missing hand sample."""
 
     def __init__(self):
         self.history = deque(maxlen=3)
         self.previous = None
+        self.resume_from = None
+
+    @staticmethod
+    def agrees(left, right):
+        return all(abs(left[key] - right[key]) <= 2 for key in ("min_fret", "max_fret"))
 
     def update(self, estimate, frame):
         previous = self.previous
@@ -121,19 +163,26 @@ class TemporalHand:
             and 0 < frame["source_pts_us"] - previous["source_pts_us"] <= 150000
             and previous["valid_until_us"] >= frame["time_us"]
         )
-        if not continuous or not frame["valid"] or frame["matrix"] is None:
+        geometry_valid = frame["valid"] and frame["matrix"] is not None
+        if not continuous or not geometry_valid:
             self.history.clear()
-        if not frame["valid"] or frame["matrix"] is None or estimate["status"] != "candidate":
+            self.resume_from = None
+        if not geometry_valid or estimate["status"] != "candidate":
+            self.resume_from = (
+                self.history[-1] if continuous and geometry_valid and len(self.history) == 3 else None
+            )
             self.history.clear()
-            return unknown(estimate["reason"] if frame["valid"] else "Потеря геометрии грифа")
-        if self.history and (
-            abs(estimate["min_fret"] - self.history[-1]["min_fret"]) > 2
-            or abs(estimate["max_fret"] - self.history[-1]["max_fret"]) > 2
-        ):
+            return unknown(estimate["reason"] if geometry_valid else "Потеря геометрии грифа")
+        if self.history and not self.agrees(estimate, self.history[-1]):
             self.history.clear()
+            self.resume_from = None
+        if self.resume_from is not None and not self.agrees(estimate, self.resume_from):
+            self.resume_from = None
         self.history.append(estimate)
-        if len(self.history) < 3:
-            return unknown("Нужны три последовательных наблюдения руки")
+        required = 2 if self.resume_from is not None else 3
+        if len(self.history) < required:
+            return unknown("Рука пока не подтверждена в последовательных кадрах")
+        self.resume_from = None
         lo = min(e["min_fret"] for e in self.history)
         hi = max(e["max_fret"] for e in self.history)
         if hi - lo > 8:
@@ -233,10 +282,30 @@ def valid_cache(result, key, frames):
     )
 
 
-def analyze_hand(directory, state, tracking, cancel, progress):
-    """Stream original colour frames; cache depends on source, geometry and detector version."""
+def observe_hand(image, frame, calibration):
     from .fusion import rectify_neck
 
+    fit = [line["fret"] for line in calibration["frets"] if line["role"] == "fit"]
+    lo, hi = min(fit), max(fit)
+    positions = calibration["string_positions"]
+    inputs = (image, frame["matrix"], lo, hi, frame.get("plane_taper", 0), calibration.get("exclusions", []))
+    core = rectify_neck(*inputs)
+    direct = detect_hand(core, lo, hi, positions)
+    if direct["status"] == "candidate":
+        return {**direct, "view": "strings"}
+    # Keep the original wide search on darker boards where a brightness change
+    # remains useful. Light wood and the hand can be similarly bright.
+    if np.median(cv2.cvtColor(core, cv2.COLOR_BGR2GRAY)) < 145:
+        surroundings = rectify_neck(*inputs, vertical_margin=1.5)
+        legacy = detect_hand(surroundings, lo, hi, [(position + 1.5) / 4 for position in positions])
+        if legacy["status"] == "candidate":
+            return {**legacy, "view": "surroundings"}
+    edge = rectify_neck(*inputs, vertical_margin=NECK_MARGIN)
+    return detect_edge_hand(edge, lo, hi, positions)
+
+
+def analyze_hand(directory, state, tracking, cancel, progress):
+    """Stream original colour frames; cache depends on source, geometry and detector version."""
     asset = video_asset(state, tracking["asset_id"])
     source = directory / "assets" / asset["id"] / asset["source_file"]
     stat = source.stat()
@@ -286,28 +355,7 @@ def analyze_hand(directory, state, tracking, cancel, progress):
             continue
         estimate = unknown("Нет валидной геометрии грифа")
         if frame["valid"] and frame["matrix"] is not None and frame.get("calibration_id") in keys:
-            calibration = keys[frame["calibration_id"]]
-            fits = [f["fret"] for f in calibration["frets"] if f["role"] == "fit"]
-            lo, hi = min(fits), max(fits)
-            rectified = rectify_neck(
-                image, frame["matrix"], lo, hi, frame.get("plane_taper", 0), calibration.get("exclusions", [])
-            )
-            estimate = detect_hand(rectified, lo, hi, calibration["string_positions"])
-            estimate["view"] = "strings"
-            if estimate["status"] != "candidate":
-                expanded = rectify_neck(
-                    image,
-                    frame["matrix"],
-                    lo,
-                    hi,
-                    frame.get("plane_taper", 0),
-                    calibration.get("exclusions", []),
-                    vertical_margin=1.5,
-                )
-                estimate = detect_hand(
-                    expanded, lo, hi, [(p + 1.5) / 4 for p in calibration["string_positions"]]
-                )
-                estimate["view"] = "surroundings"
+            estimate = observe_hand(image, frame, keys[frame["calibration_id"]])
         records[pts] = {
             **temporal.update(estimate, frame),
             **{k: frame.get(k) for k in ("time_us", "source_pts_us", "valid_until_us", "calibration_id")},
@@ -335,7 +383,7 @@ def analyze_hand(directory, state, tracking, cancel, progress):
             "contact_confirmed_frames": 0,
         },
         "warnings": [
-            "Цветовой детектор экспериментальный: освещение, цвет кожи и похожий фон могут дать ошибку. Контакт и струна не подтверждаются."
+            "Область руки оценивается по цвету и краям грифа. Освещение, перекрытия и похожий фон могут исказить диапазон."
         ],
     }
     check_cancel(cancel)
