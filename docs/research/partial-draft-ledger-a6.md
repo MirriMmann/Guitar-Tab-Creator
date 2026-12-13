@@ -167,3 +167,24 @@ equivalence cannot be asserted from counts. The current generated GP
 is checked against its own grid. This is regression on a reused corpus,
 not generalization or user evidence. Dedicated CI verifies the 26
 integration tests before evaluating the corpus. Both remain pending.
+
+## First GREEN attempt: failed, diagnosis and correction
+
+Implementation CI 49075179997: Ubuntu 210 passed, one failed
+(test_encoder_refuses_inconsistent_report[altered_evidence]); Windows
+cancelled. The A5 report has intentional shared object references
+between all_observations and excluded. deepcopy preserves that alias,
+so incrementing frames on the exclusion also incremented the original
+observation. The result remained a valid internally consistent A5
+derivation. The original test therefore did not create the corruption
+it claimed to test. No production validation weakened or changed.
+The corrected test detaches the excluded observation, asserts the
+original frames remain 15, then requires rejection. A separate
+serialized-decoder case injects the same inconsistency into JSON.
+Neither test claims authentication: a fully rewritten consistent
+report is not detectable without trusted provenance.
+
+Corpus CI 49075261110 and Workstation 49075260976 stopped at Ruff I001
+on a long benchmark import; the evaluate job was skipped. Apply the
+exact suggested import formatting. No changes to benchmark roster,
+frozen counts, evaluation criteria or implementation. New CI pending.

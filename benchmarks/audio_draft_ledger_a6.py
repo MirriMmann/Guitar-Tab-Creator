@@ -8,7 +8,14 @@ from zipfile import ZipFile
 
 from benchmarks.audio_draft_acceptance_a3 import EXPECTED_SHA256, encode_pcm, track_bpm
 from benchmarks.draft_free_d0 import match
-from benchmarks.phrase_dataset_r11 import checked_read, choose_tracks, members, pcm, read_notes, verified_archives
+from benchmarks.phrase_dataset_r11 import (
+    checked_read,
+    choose_tracks,
+    members,
+    pcm,
+    read_notes,
+    verified_archives,
+)
 from tab_refiner.audio_draft import TUNINGS, read_draft_items, render_gp
 from tab_refiner.gp import import_gp
 from tab_refiner.research_partial_grid import partial_grid

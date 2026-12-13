@@ -102,7 +102,11 @@ def test_encoder_refuses_inconsistent_report(evidence, fault):
     elif fault == "missing_grid_note":
         broken["grid"]["notes"].pop()
     elif fault == "altered_evidence":
-        broken["excluded"][0]["observation"]["frames"] += 1
+        # A5 shares observation objects; detach this copy to corrupt only the exclusion.
+        observation = deepcopy(broken["excluded"][0]["observation"])
+        observation["frames"] += 1
+        broken["excluded"][0]["observation"] = observation
+        assert broken["all_observations"][0]["frames"] == 15
     elif fault == "wrong_competitor":
         broken["excluded"][0]["retained_source_id"] = "d"
     elif fault == "dangling_competitor":
@@ -154,7 +158,7 @@ def test_decoder_rejects_different_original_bytes(evidence):
         decode_ledger(data, wav, gp + b"altered")
 
 
-@pytest.mark.parametrize("fault", ["schema", "authority", "missing", "duplicate_key", "nonfinite"])
+@pytest.mark.parametrize("fault", ["schema", "authority", "missing", "duplicate_key", "nonfinite", "evidence"])
 def test_decoder_revalidates_serialized_data(evidence, fault):
     _, report, wav, gp = evidence
     data = encode_ledger(report, wav, gp)
@@ -169,6 +173,9 @@ def test_decoder_revalidates_serialized_data(evidence, fault):
         data = b'{"schema":"partial-draft-ledger-a6.v1",' + data[1:]
     elif fault == "nonfinite":
         ledger["report"]["all_observations"][0]["periodicity"] = float("inf")
+    elif fault == "evidence":
+        ledger["report"]["excluded"][0]["observation"]["frames"] += 1
+        assert ledger["report"]["all_observations"][0]["frames"] == 15
     with pytest.raises(ValueError):
         decode_ledger(data if fault == "duplicate_key" else canonical(ledger), wav, gp)
 
