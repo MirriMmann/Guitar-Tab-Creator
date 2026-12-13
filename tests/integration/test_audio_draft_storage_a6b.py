@@ -5,8 +5,10 @@ import hashlib
 import io
 import json
 import sqlite3
+import threading
 import wave
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -21,6 +23,7 @@ from tab_refiner.project import Conflict, Projects
 from tab_refiner.research_draft_free import candidates
 from tab_refiner.research_partial_grid import partial_grid
 from tab_refiner.research_partial_ledger import encode_ledger
+from tab_refiner.research_partial_preview import DraftPreviews
 from tab_refiner.research_partial_storage import create_draft_project, evidence_status
 
 WAV = "evidence/original.wav"
@@ -308,3 +311,170 @@ def test_restore_rejects_malformed_or_inconsistent_history_origin(store, package
         restore_backup(store, bad)
     assert set(store.root.iterdir()) == before
     assert store.get(state["id"]) == state
+
+
+class PreviewClock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_preview_is_bounded_summary_without_project_or_file_writes(store, package):
+    previews = DraftPreviews(store, clock=PreviewClock())
+    before = set(store.root.iterdir())
+    result = previews.prepare(*package, "Phrase")
+    identifier = result["preview_id"]
+    assert str(UUID(identifier)) == identifier
+    assert result == {
+        "preview_id": identifier, "status": "prepared",
+        "observations": 2, "retained": 1, "excluded": 1,
+        "subdivision": 32, "recognizer": "short-window-yin-r1",
+        "provisional": True, "write_authority": False,
+    }
+    assert set(store.root.iterdir()) == before and store.list() == []
+    assert previews.status(identifier) == result
+
+
+def test_preview_expiry_is_inclusive_and_releases_slot(store, package):
+    clock = PreviewClock()
+    previews = DraftPreviews(store, clock=clock)
+    identifier = previews.prepare(*package, "Phrase")["preview_id"]
+    clock.now += 899
+    assert previews.status(identifier)["status"] == "prepared"
+    clock.now += 1
+    assert previews.status(identifier)["status"] == "unavailable"
+    with pytest.raises(ValueError):
+        previews.commit(identifier)
+    assert store.list() == []
+    assert previews.prepare(*package, "New")["preview_id"] != identifier
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_invalid_preview_does_not_replace_valid_prepared_package(store, package, index):
+    previews = DraftPreviews(store)
+    identifier = previews.prepare(*package, "Keep")["preview_id"]
+    bad = list(package)
+    bad[index] += b"altered"
+    with pytest.raises(ValueError):
+        previews.prepare(*bad, "Bad")
+    assert previews.status(identifier)["status"] == "prepared"
+    assert store.list() == []
+
+
+def test_commit_and_reopen_replay_same_project_not_a_second_draft(store, package):
+    previews = DraftPreviews(store)
+    identifier = previews.prepare(*package, "Phrase")["preview_id"]
+    expected = {"preview_id": identifier, "status": "committed", "project_id": identifier}
+    assert previews.commit(identifier) == expected
+    assert previews.commit(identifier) == expected
+    assert [p["id"] for p in store.list()] == [identifier]
+    folder = store.directory(identifier)
+    for relative, data in zip((WAV, GP, LEDGER), package, strict=True):
+        assert (folder / relative).read_bytes() == data
+    restarted = DraftPreviews(Projects(store.root))
+    assert restarted.status(identifier) == expected
+    assert restarted.commit(identifier) == expected
+    assert [p["id"] for p in store.list()] == [identifier]
+
+
+def test_restart_cannot_commit_lost_unpublished_preview(store, package):
+    identifier = DraftPreviews(store).prepare(*package, "Phrase")["preview_id"]
+    restarted = DraftPreviews(Projects(store.root))
+    assert restarted.status(identifier)["status"] == "unavailable"
+    with pytest.raises(ValueError):
+        restarted.commit(identifier)
+    assert store.list() == []
+
+
+def test_discard_and_wrong_identity_never_publish(store, package):
+    previews = DraftPreviews(store)
+    identifier = previews.prepare(*package, "Phrase")["preview_id"]
+    wrong = str(uuid4())
+    assert previews.status(wrong)["status"] == "unavailable"
+    with pytest.raises(ValueError):
+        previews.commit(wrong)
+    previews.discard(identifier)
+    assert previews.status(identifier)["status"] == "unavailable"
+    with pytest.raises(ValueError):
+        previews.commit(identifier)
+    assert store.list() == []
+
+
+def test_failed_rename_can_retry_only_same_prepared_identity(store, package, monkeypatch):
+    previews = DraftPreviews(store)
+    identifier = previews.prepare(*package, "Phrase")["preview_id"]
+    rename = Path.rename
+
+    def fail(path, destination):
+        assert destination.name == identifier
+        assert not destination.exists()
+        raise OSError("injected prepublication failure")
+
+    monkeypatch.setattr(Path, "rename", fail)
+    with pytest.raises(OSError, match="injected"):
+        previews.commit(identifier)
+    assert store.list() == []
+    assert previews.status(identifier)["status"] == "prepared"
+    monkeypatch.setattr(Path, "rename", rename)
+    assert previews.commit(identifier)["project_id"] == identifier
+    assert [p["id"] for p in store.list()] == [identifier]
+
+
+def test_lost_response_after_rename_recovers_verified_receipt(store, package, monkeypatch):
+    previews = DraftPreviews(store)
+    identifier = previews.prepare(*package, "Phrase")["preview_id"]
+    rename = Path.rename
+
+    def publish_then_fail(path, destination):
+        rename(path, destination)
+        raise OSError("injected lost publication response")
+
+    monkeypatch.setattr(Path, "rename", publish_then_fail)
+    result = previews.commit(identifier)
+    assert result == {"preview_id": identifier, "status": "committed", "project_id": identifier}
+    assert [p["id"] for p in store.list()] == [identifier]
+    assert DraftPreviews(Projects(store.root)).commit(identifier) == result
+
+
+def test_concurrent_prepare_and_commit_cannot_replace_inflight_package(store, package, monkeypatch):
+    previews = DraftPreviews(store)
+    identifier = previews.prepare(*package, "Phrase")["preview_id"]
+    rename = Path.rename
+    reached, release = threading.Event(), threading.Event()
+
+    def pause_rename(path, destination):
+        reached.set()
+        if not release.wait(10):
+            raise RuntimeError("test did not release publication")
+        return rename(path, destination)
+
+    monkeypatch.setattr(Path, "rename", pause_rename)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(previews.commit, identifier)
+        try:
+            assert reached.wait(10)
+            duplicate = pool.submit(previews.commit, identifier)
+            replacement = pool.submit(previews.prepare, *package, "Other")
+            with pytest.raises(Conflict):
+                duplicate.result(timeout=5)
+            with pytest.raises(Conflict):
+                replacement.result(timeout=5)
+        finally:
+            release.set()
+        assert first.result(timeout=10)["project_id"] == identifier
+    assert [p["id"] for p in store.list()] == [identifier]
+
+
+def test_restored_copy_is_not_a_publication_receipt(store, package, tmp_path):
+    previews = DraftPreviews(store)
+    identifier = previews.prepare(*package, "Phrase")["preview_id"]
+    previews.commit(identifier)
+    archive = export_backup(store, identifier, tmp_path / "draft.gtrproject")
+    restored = restore_backup(store, archive)
+    restarted = DraftPreviews(Projects(store.root))
+    assert restarted.status(restored["id"])["status"] == "unavailable"
+    with pytest.raises(ValueError):
+        restarted.commit(restored["id"])
+    assert {p["id"] for p in store.list()} == {identifier, restored["id"]}

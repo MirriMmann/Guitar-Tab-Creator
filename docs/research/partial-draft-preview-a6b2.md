@@ -90,3 +90,35 @@ reuse a verified representation rather than repeating expensive
 recognition (Capability), and make ambiguity explicit (Reliability).
 All choices are proposed, including memory and TTL limits. No
 implementation, independent security audit or visual acceptance yet.
+
+## A6b2a RED contract: internal lifecycle
+
+Separate branch from A6b1 shape-fix candidate 8997cc49a01de000565e169d92e5ccc39a0ca263.
+A6b1 base GREEN observed, additional shape fix verification pending;
+do not promote before both pass. DraftPreviews(store, clock=...) exposes
+prepare(wav,gp,ledger,name), status(id), commit(id), discard(id). This is
+internal, not a browser authority or endpoint. Prepare accepts already
+server-produced bytes and returns summary only; valid new preview
+replaces previous uncommitted one, invalid input preserves it, committing
+slot refuses replacement and duplicate commit without waiting on storage.
+15 minute TTL inclusive. Unknown or expired identity returns unavailable;
+commit refuses it. No new project on preview/discard.
+
+Allocate UUID as preview and eventual project identity; durable publication
+marker must distinguish an actual commit from an ordinary project or a
+restored copy. A committed project with valid marker and intact origin
+is the durable receipt. No separate unbounded receipt cache; after explicit
+deletion no receipt and no recreation by replay. On restart an unpublished
+preview is unavailable; do not reconstruct it. This first slice tests
+replay after publication, after lost response and restart; a post-rename
+exception is accepted as committed only after checking exact binding.
+Pre-rename known absence may permit retry on same ID, while ambiguous
+destination or damaged metadata requires recovery, never another ID.
+Keep one active payload, max 51 MiB; no claim of full RSS cap.
+The test-only stub and 12 cases cover summary/side effects, expiry,
+invalid replacements, durable replay, lost unpublished preview,
+discard/wrong ID, injected pre/post-rename faults, real concurrent
+commit/prepare, and restored-copy identity. No changes to production
+storage in this commit. Additional probes needed for oversize payload,
+conflicting destination, damaged receipts, deletion, ambiguous outcome,
+session middleware, and media pipeline. No API, UI or recognizer wiring.
