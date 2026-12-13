@@ -213,3 +213,18 @@ No changes to prior acceptance assertions. The orphan fixture proves
 only invisibility and cache-cleanup preservation, not automatic recovery
 or a real process interruption. A filesystem error injection is not a
 power-loss test. Pinned original implementation CI is separately tracked.
+
+## A6b1 observed GREEN and fault-probe RED
+
+Implementation 3e3331856c34f9ee0bb974dea2b24c5ae7ef912e:
+Workstation 49079148633 passed on Ubuntu and Windows, each with 228
+Python tests; Ubuntu 32 browser tests passed. Adapter 49079148576 passed.
+Follow-up 75612a9cdce3b7aaca54ac9d01412e73a11c9959:
+Workstation 49079394858 Ubuntu 233 passed, two failed exactly as predicted
+(all_null/all_list: AttributeError on historical draft_evidence.get).
+Windows cancelled, adapter passed. Five other fault probes passed.
+Fix: reject malformed declared current origin before comparing history
+or accessing its fields. No test changed, no checks removed. History
+comparison and full bundle validation still required. This prevents
+the observed uncontrolled exception, not arbitrary corruption or
+forgery. Corrected full CI pending.

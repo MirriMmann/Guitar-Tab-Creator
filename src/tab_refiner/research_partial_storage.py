@@ -68,6 +68,8 @@ def validate_draft_history(db, folder, state):
     """Restore and staging must agree with every stored history origin."""
     declared = "draft_evidence" in state
     origin = state.get("draft_evidence")
+    if declared and (type(origin) is not dict or origin.get("provisional") is not True):
+        raise ValueError("invalid initial draft origin")
     for (encoded,) in db.execute("SELECT state FROM history"):
         historical = json.loads(encoded)
         if ("draft_evidence" in historical) != declared or historical.get("draft_evidence") != origin:
