@@ -59,3 +59,9 @@
 .rightColumn .pathSegments,.rightColumn .rhythmEvents{max-height:none;overflow:visible}
 
 .audioDraft{margin-top:24px;max-width:480px}.audioDraftBody{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:8px;margin-top:10px}.audioDraftBody p{font-size:14px;line-height:1.5}.audioDraftBody label{font-size:14px}.audioDraftBody input,.audioDraftBody select,.audioDraftBody button{min-height:44px;width:100%}.audioDraftFields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.audioDraftResult{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}.audioDraftBody [role=alert]{color:#ffb4a9;overflow-wrap:anywhere}@media(max-width:420px){.audioDraftFields{grid-template-columns:1fr}}
+
+.audioDraftBody .researchDraftToggle{flex-direction:row;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.audioDraftBody .researchDraftToggle input{width:22px;height:22px;min-height:22px;flex-shrink:0}
+.originalRecording{display:grid;gap:8px;padding:14px 17px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5;flex-shrink:0}
+.originalRecording p,.originalRecording small{overflow-wrap:anywhere}
+.originalRecording button{min-height:44px;justify-self:start;max-width:100%;white-space:normal}

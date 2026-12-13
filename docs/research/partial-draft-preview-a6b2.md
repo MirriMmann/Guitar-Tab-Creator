@@ -340,3 +340,33 @@ adds opt-in argument; legacy calls unchanged. Test-only commit, expected
 RED is missing experimental toggle. Further tests needed for expired
 preview, input invalidation, delayed refresh, concurrent navigation,
 undo/redo and unavailable evidence. No UI implementation yet.
+
+## A6b2b3 implementation candidate
+
+Media candidate bc307a1b68aa09947ae342c795a3fa04caa257f9 passed
+Workstation 49083902089 (255 Python tests per OS, 32 browser tests),
+adapter 49083902103 and repeat Workstation 49084065624.
+Browser RED a9732ebe85fc3c7260184001dd7f3c58f19fe545:
+49084074726 passed 255 Python per OS and 32 existing E2E, failed
+all three new E2E at missing opt-in checkbox; adapter passed.
+Implement opt-in inside existing AudioDraft, preserve default and
+legacy handlers. Keep server summary and opaque ID, no raw GP in
+research path. Commit once, query same ID after failed response,
+validate exact committed ID before opening. Session storage holds
+only pending ID until open succeeds; on unresolved outcome lock
+input/prepare, allow explicit same-ID check/retry or acknowledged
+abandonment (project may already exist). No automatic new commit.
+A reload can recover the ID within the same browser session; no
+cross-browser or multi-tab recovery guarantee.
+
+Open saved project even if separate media request fails. Fetch jobs
+before project refresh and remember completed revision watermark;
+reuse existing SSE handling and score editor. Named OriginalRecording
+region reports server status plus matching ready asset in current
+snapshot, exposes explicit prepare/retry and status refresh.
+No automatic retry on re-open. Keep original source distinct from
+derived playback; no claim of recognition correctness. Existing
+CSS tokens, keyboard labels, text status and 44px action targets,
+no theme changes. No accessibility or visual acceptance yet.
+Candidate CI pending; additional failure/navigation probes and
+user pilot required. No production promotion or main changes.
