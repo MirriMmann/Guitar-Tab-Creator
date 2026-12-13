@@ -233,3 +233,40 @@ is not an atomic cross-process guarantee; concurrent external
 changes after the final read remain possible. Media metadata readiness,
 other-source selection, cancellation races and real-user benefit need
 further coverage. Candidate CI pending; no promotion.
+
+## A7.3a — explicit historical review decisions (RED contract)
+
+Parent 2cff7625e5f120a460cce41772c228413a7094b8. At branch creation
+Workstation 49090276916 Ubuntu pytest/build passed, E2E and Windows
+pending; GP adapter passed. The preceding read-only candidate had
+258 pytest and 37 browser passes, one expected disabled-seek failure
+(49089856850). Do not promote A7.3 before A7.2 full GREEN.
+
+Reuse POST /projects/{id}/commands with kind initial_review_decision,
+expected_revision and idempotency_key. Exact payload keys source_id,
+decision, ledger_sha256; accept reviewed/deferred only. These are
+user statements about attention to an initial observation, not verified
+pitch, fingering, current event correctness or model training.
+Validate the server-owned original bundle, exact ledger identity and
+membership in the initial review queue inside the existing transaction.
+No ordinary project or unqueued source may receive a decision.
+Store initial_review_decisions as {schema:"initial-review-decisions-a7.v1",
+ledger_sha256,items:{source_id:decision}}; absence means no decisions.
+Bound map by validated queue; no arbitrary text. Preserve initial
+review GET response unchanged, including all observations and counts.
+Reuse project history, undo/redo and existing idempotency semantics.
+A decision changes only this metadata and revision/history, not notes,
+locks, media, anchors, original evidence, or jobs. Backup restore must
+preserve valid decision metadata under new project ID; validate every
+declared map against the corresponding ledger before publication.
+No automatic acceptance or suppression of historical observations.
+UI later: "Проверено" and "Отложить", not "Нота верна"; visible distinction
+between visited item and confirmed musical fact. No automatic edits.
+
+Two new tests: real synthetic ledger plus actual HTTP command,
+replay, undo/redo, reopen, backup/restore and byte invariants;
+invalid scope/decision/binding/extra field, auth/origin, stale revision,
+damaged evidence with unchanged state. Expected RED: unknown command.
+Future probes: malformed restored metadata, ordinary project write,
+undo to absent state, same-key different payload, conflicting edits,
+large history cost and actual UI recovery. No production changes.

@@ -596,3 +596,96 @@ def test_initial_review_is_session_bound_and_not_applicable_to_ordinary_score(st
         assert response.status_code == 200, response.text
         assert response.json() == {"status": "not_applicable", "write_authority": False}
         assert store.get(identifier) == state
+
+
+def _decision_command(state, source_id, decision, **extra):
+    return {
+        "kind": "initial_review_decision", "expected_revision": state["revision"],
+        "idempotency_key": str(uuid4()),
+        "payload": {"source_id": source_id, "decision": decision,
+                    "ledger_sha256": state["draft_evidence"]["ledger_sha256"], **extra},
+    }
+
+
+def test_review_decisions_are_explicit_reversible_and_not_score_confirmation(store, review_package, tmp_path):
+    initial = create_draft_project(store, *review_package, "Review decisions")
+    identifier = initial["id"]
+    url = "/api/v1/projects/" + identifier
+    app = create_app(store.root)
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": f"Bearer {app.state.token}"}) as client:
+        historical = client.get(url + "/research/initial-review").json()
+        assert historical["review_items"] == 4
+        request = _decision_command(initial, "b", "reviewed")
+        result = client.post(url + "/commands", json=request)
+        assert result.status_code == 200, result.text
+        marked = store.get(identifier)
+        expected = {
+            "schema": "initial-review-decisions-a7.v1",
+            "ledger_sha256": initial["draft_evidence"]["ledger_sha256"],
+            "items": {"b": "reviewed"},
+        }
+        assert marked["initial_review_decisions"] == expected
+        assert marked["revision"] == initial["revision"] + 1
+        assert marked["can_undo"]
+        assert {k: v for k, v in marked.items() if k not in (
+            "initial_review_decisions", "revision", "can_undo", "can_redo"
+        )} == {k: v for k, v in initial.items() if k not in ("revision", "can_undo", "can_redo")}
+        assert client.post(url + "/commands", json=request).status_code == 200
+        assert store.get(identifier) == marked
+        deferred = client.post(url + "/commands", json=_decision_command(marked, "d", "deferred"))
+        assert deferred.status_code == 200, deferred.text
+        state = store.get(identifier)
+        assert state["initial_review_decisions"] == {**expected, "items": {"b": "reviewed", "d": "deferred"}}
+        for kind, items in (("undo", {"b": "reviewed"}), ("redo", {"b": "reviewed", "d": "deferred"})):
+            response = client.post(url + "/commands", json={
+                "kind": kind, "expected_revision": state["revision"],
+                "idempotency_key": str(uuid4()), "payload": {},
+            })
+            assert response.status_code == 200, response.text
+            state = store.get(identifier)
+            assert state["initial_review_decisions"]["items"] == items
+            assert state["score"] == initial["score"]
+        assert client.get(url + "/research/initial-review").json() == historical
+        assert store.jobs(identifier) == []
+        assert Projects(store.root).get(identifier) == state
+        folder = store.directory(identifier)
+        assert tuple((folder / name).read_bytes() for name in (WAV, GP, LEDGER)) == review_package
+        backup = export_backup(store, identifier, tmp_path / "decisions.gtrproject")
+        restored = restore_backup(store, backup)
+        assert restored["id"] != identifier
+        assert restored["initial_review_decisions"] == state["initial_review_decisions"]
+        assert restored["score"] == initial["score"]
+        assert restored["draft_evidence"] == initial["draft_evidence"]
+
+
+def test_review_decisions_refuse_nonqueued_stale_or_unverified_evidence(store, review_package):
+    initial = create_draft_project(store, *review_package, "Review decisions")
+    identifier = initial["id"]
+    app = create_app(store.root)
+    url = "/api/v1/projects/" + identifier + "/commands"
+    auth = {"Authorization": f"Bearer {app.state.token}"}
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        valid = _decision_command(initial, "b", "reviewed")
+        assert client.post(url, json=valid).status_code == 401
+        assert client.post(url, json=valid, headers={**auth, "Origin": "https://example.com"}).status_code == 403
+        for request in (
+            _decision_command(initial, "e", "reviewed"),
+            _decision_command(initial, "missing", "reviewed"),
+            _decision_command(initial, "b", "confirmed"),
+            _decision_command(initial, "b", True),
+            _decision_command(initial, "b", "reviewed", ledger_sha256="0" * 64),
+            _decision_command(initial, "b", "reviewed", fret=7),
+        ):
+            response = client.post(url, json=request, headers=auth)
+            assert response.status_code == 422, response.text
+            assert store.get(identifier) == initial
+        changed = store.change(identifier, 0, str(uuid4()), {"kind": "name"},
+                               lambda s: {**s, "name": "Edited"}, "Rename")
+        assert client.post(url, json=valid, headers=auth).status_code == 409
+        assert store.get(identifier) == changed
+        (store.directory(identifier) / LEDGER).write_bytes(b"damaged")
+        response = client.post(url, json=_decision_command(changed, "b", "reviewed"), headers=auth)
+        assert response.status_code == 422, response.text
+        assert store.get(identifier) == changed
+        assert store.jobs(identifier) == []
