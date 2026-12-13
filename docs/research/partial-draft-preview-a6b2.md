@@ -122,3 +122,38 @@ commit/prepare, and restored-copy identity. No changes to production
 storage in this commit. Additional probes needed for oversize payload,
 conflicting destination, damaged receipts, deletion, ambiguous outcome,
 session middleware, and media pipeline. No API, UI or recognizer wiring.
+
+## A6b2a implementation candidate
+
+A6b1 shape-fix 8997cc49a01de000565e169d92e5ccc39a0ca263 passed
+Workstation 49079976992 (235 Python tests per OS, 32 browser tests)
+and adapter. RED 49080051415 Ubuntu: 235 passed, 12 failed on the
+expected preview stub; Windows cancelled. Adapter passed.
+
+Implement one in-memory _Prepared record, nonblocking per-instance
+operation gate, monotonic 900-second expiry on access, validated
+immutable byte payload (51 MiB maximum, individual A6a limits),
+bounded name, and summary copy. Prepare validates before replacing
+an old preview. No project creation during prepare or discard.
+TTL is lazy expiry on access, not a timed memory erasure. Preparing
+a replacement can temporarily coexist with old payload and validation
+allocations; full RSS not bounded by 51 MiB. Status during a busy
+operation is explicit busy/committing, never false ready.
+
+Internal Projects.create accepts a canonical preallocated ID only via
+keyword; no HTTP caller changed. Stage origin and draft_publication_id
+are recorded together in initial state/history before rename.
+Receipt lookup checks exact project identity, marker, all history
+origins and markers, and validates initial bundle, comparing active
+origin when known. Restored copies keep the old marker but have a new
+project ID, so cannot replay as original. No extra receipt database.
+An occupied or ambiguous destination drops active bytes and returns
+recovery_required; a known absent destination after error permits
+same-ID retry before TTL. No automatic retry or new ID.
+After explicit deletion a committed receipt is absent, not recreated.
+Scope: one instance and cooperative local storage, no authenticated
+receipt signature, no cross-process race guarantees, no API or media
+job yet. Exception reconciliation is conservative but needs further
+fault tests; original score remains independent of evidence status.
+Current candidate not yet GREEN. No measured latency/RSS or musician
+pilot. No production promotion.

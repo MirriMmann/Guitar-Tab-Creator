@@ -88,7 +88,7 @@ def _remove_staging(stage, root, identity):
     shutil.rmtree(stage)
 
 
-def create_draft_project(store, wav, gp, ledger, name):
+def create_draft_project(store, wav, gp, ledger, name, *, _publication_id=None):
     """Validate before visibility; no external score, path, media job or HTTP endpoint."""
     decode_ledger(ledger, wav, gp)
     score = import_gp(gp)
@@ -100,7 +100,7 @@ def create_draft_project(store, wav, gp, ledger, name):
         published = False
         try:
             isolated = Projects(stage)
-            initial = isolated.create(score, gp, name, "audio-draft.gp")
+            initial = isolated.create(score, gp, name, "audio-draft.gp", _project_id=_publication_id)
             project_id = initial["id"]
             folder = isolated.directory(project_id)
             (folder / "evidence").mkdir()
@@ -111,6 +111,8 @@ def create_draft_project(store, wav, gp, ledger, name):
                     row = db.execute(f"SELECT state FROM {table}").fetchone()
                     state = json.loads(row[0])
                     state["draft_evidence"] = origin
+                    if _publication_id is not None:
+                        state["draft_publication_id"] = project_id
                     db.execute(f"UPDATE {table} SET state=?", (json.dumps(state, ensure_ascii=False),))
             state = isolated.get(project_id)
             with isolated.connect(project_id) as db:
