@@ -157,3 +157,35 @@ job yet. Exception reconciliation is conservative but needs further
 fault tests; original score remains independent of evidence status.
 Current candidate not yet GREEN. No measured latency/RSS or musician
 pilot. No production promotion.
+
+## A6b2b1 RED: real recognition and internal lifecycle through authenticated HTTP
+
+Separate branch research/partial-draft-api-a6b2b from A6b2a candidate
+a68ca987d4e0eccf972698fec7759f7dfba5317b. Its full CI was still
+running when this test slice was written; no promotion without GREEN.
+Three new integration tests reuse the existing synthetic 64/67/69
+MIDI recording, run the actual recognizer and GP adapter, inspect
+SQLite project publication and validate exact original WAV/GP/ledger
+on disk, including replay after restart. This proves integration, not
+real-recording generalization.
+
+Proposed routes under /api/v1/research/audio-draft:
+POST /preview?bpm=...&tuning=... (raw WAV, exact existing size and
+format limits); GET /{preview_id}; POST /{preview_id}/commit (no body);
+DELETE /{preview_id} (discard only pending bytes, 204). All use
+existing Host/Origin/session middleware. Do not allow browser-supplied
+GP, ledger, write authority or destination paths. Use existing shared
+draft processing lock for expensive recognition and one DraftPreviews
+instance per app. Construct server-owned bytes with read_draft_items,
+partial_grid, render_gp, encode_ledger. No recognizer retuning.
+Status must be explicit and not conflate expired/unavailable with
+committed. No media jobs in this first HTTP slice; source is persisted
+but not ready for playback. No changes to existing /audio-draft or
+ordinary GP routes. No new UI or production feature promotion.
+
+Tests: actual prepare/commit/no project during preview/replay/restart;
+session/origin/format/size and client package substitution rejection;
+unknown/discard without publication. No production route added yet:
+expected RED is route absence (404), not a recognizer failure.
+Additional lifecycle tests for corrupted receipts, occupied IDs, payload
+bounds, deletion, and ambiguity remain required before enabling UI.
