@@ -296,3 +296,47 @@ local store, or crash durability claim. Existing worker submission gap
 after queued record remains a follow-up probe, as do undo/redo, restored
 asset replay, linked/occupied paths, damaged copies and cancelled
 worker races. Current candidate not yet GREEN. No UI changed.
+
+## A6b2b3 — Unified UX, first browser RED contract
+
+Separate research/partial-draft-ux-a6b2b branch from media candidate
+bc307a1b68aa09947ae342c795a3fa04caa257f9. Media CI 49083902089
+was in progress when this contract was prepared; no promotion before
+its full GREEN. Adapter and Ruff passed. Existing AudioDraft.tsx uses
+base64 GP + browser reupload; main.tsx openAudioDraft separately imports
+both. Reuse existing workspace, notes editor, waveform and media
+revision watermark rather than creating a second editor.
+
+UI/UX decision: retain legacy audio draft default; explicit accessible
+checkbox "Сохранять музыкальные свидетельства (эксперимент)" opts in.
+Keep the same file, BPM and tuning fields. Render retained note and
+excluded observation counts with the separate warning about potentially
+unrecognized sounds. No confidence percentage. Primary open action
+commits exact prepared ID, then opens the committed project even if
+preparation of the original recording fails. One gesture, two effects
+with distinct statuses. No raw GP/ledger transfer and no upload again.
+On lost commit response, GET same preview status once; open if
+committed, otherwise retain explicit recovery state and same ID, no
+automatic new preview or publication. Do not reset a potentially
+committed ID into a new operation without user acknowledgement.
+
+Workspace has a named region "Исходная запись черновика", text status
+of publication and playback, and "Подготовить сохранённую запись"
+action when retry is needed. Reopening a project only checks status;
+does not restart failed/undone imports. Reuse existing job/event and
+revision synchronization; derive ready from server evidence and current
+snapshot, not local click. Keep score available during media failure.
+Disable duplicate commands, expose keyboard-accessible controls, use
+text rather than color alone, status announcements and adjacent errors.
+Keep existing legacy tests/behavior. No new theme. Static UI/UX skill
+guidance applied; no visual or screen-reader acceptance yet.
+
+Three new E2E tests use real WAV recognition, GP, publication and FFmpeg:
+exact server-owned project and source bytes with no legacy uploads,
+lost commit response after actual server commit (intercept only response),
+and failed media request followed by retry on the already saved project.
+No route mock claims to produce real musical output. Existing helper
+adds opt-in argument; legacy calls unchanged. Test-only commit, expected
+RED is missing experimental toggle. Further tests needed for expired
+preview, input invalidation, delayed refresh, concurrent navigation,
+undo/redo and unavailable evidence. No UI implementation yet.

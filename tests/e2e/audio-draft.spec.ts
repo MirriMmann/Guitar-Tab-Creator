@@ -1,6 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 
-async function prepare(page:Page){
+async function prepare(page:Page,research=false){
   await page.goto('/');
   const before=await (await page.request.get('/api/v1/projects')).json();
   const rate=44100,samples=rate*2,buffer=Buffer.alloc(44+2*samples);
@@ -14,6 +14,7 @@ async function prepare(page:Page){
     for(let j=0;j<Math.round(rate*.35);j++)buffer.writeInt16LE(Math.round(16000*Math.sin(2*Math.PI*440*2**((pitch-69)/12)*j/rate)),44+2*(start+j));
   });
   await page.getByRole('button',{name:'Создать из записи',exact:true}).click();
+  if(research)await page.getByLabel('Сохранять музыкальные свидетельства (эксперимент)',{exact:true}).check();
   await page.getByLabel('Запись WAV', {exact:true}).setInputFiles({name:'recording.wav',mimeType:'audio/wav',buffer});
   await page.getByLabel('Темп (BPM)',{exact:true}).fill('120');
   await page.getByRole('button',{name:'Подготовить черновик',exact:true}).click();
@@ -52,4 +53,83 @@ test('attachment failure preserves exactly one new draft and reports recovery',a
   expect(after.length).toBe(before.length+1);
   const id=after.find((p:{id:string})=>!before.some((b:{id:string})=>b.id===p.id)).id;
   expect((await (await page.request.get(`/api/v1/projects/${id}`)).json()).assets).toEqual([]);
+});
+
+
+test('research draft opens the exact server-owned project and original recording',async({page})=>{
+  const requests:{method:string;url:string}[]=[];
+  page.on('request',request=>requests.push({method:request.method(),url:new URL(request.url()).pathname}));
+  const {before,buffer}=await prepare(page,true);
+  await expect(page.getByText('В черновике: 3 ноты',{exact:true})).toBeVisible();
+  await expect(page.getByText('Исключено наблюдений: 0',{exact:true})).toBeVisible();
+  await expect(page.getByText('Некоторые звуки могли не распознаться.',{exact:true})).toBeVisible();
+  const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/research/audio-draft/')&&r.url().endsWith('/commit'));
+  await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
+  const committed=await (await response).json();
+  expect(committed.status).toBe('committed');
+  const id=committed.project_id;
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
+  const status=page.getByRole('region',{name:'Исходная запись черновика'});
+  await expect(status).toContainText('Запись готова к прослушиванию',{timeout:120000});
+  const current=async()=>await (await page.request.get('/api/v1/projects/'+id)).json();
+  const state=await current();
+  expect(state.draft_evidence.provisional).toBe(true);
+  expect(state.assets).toHaveLength(1);
+  expect(state.assets[0].status).toBe('ready');
+  expect(state.assets[0].draft_original_recording).toBe(true);
+  expect(await (await page.request.get('/api/v1/projects/'+id+'/assets/'+state.assets[0].id+'/file/source')).body()).toEqual(buffer);
+  expect(requests.filter(r=>r.method==='POST'&&r.url==='/api/v1/projects')).toHaveLength(0);
+  expect(requests.filter(r=>r.method==='POST'&&r.url==='/api/v1/projects/'+id+'/media')).toHaveLength(0);
+  expect((await (await page.request.get('/api/v1/projects')).json()).length).toBe(before.length+1);
+  await page.reload();
+  await expect(status).toContainText('Запись готова к прослушиванию',{timeout:120000});
+  expect((await current()).assets).toHaveLength(1);
+});
+
+test('research draft reconciles a lost commit response without a second publication',async({page})=>{
+  const {before}=await prepare(page,true);
+  let committedId='';
+  let attempts=0;
+  await page.route('**/api/v1/research/audio-draft/*/commit',async route=>{
+    attempts++;
+    const response=await route.fetch();
+    const result=await response.json();
+    expect(result.status).toBe('committed');
+    committedId=result.project_id;
+    await route.abort('failed');
+  });
+  await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
+  await expect(page.getByRole('region',{name:'Исходная запись черновика'})).toContainText('Запись готова к прослушиванию',{timeout:120000});
+  expect(attempts).toBe(1);
+  expect(committedId).not.toBe('');
+  const after=await (await page.request.get('/api/v1/projects')).json();
+  expect(after.length).toBe(before.length+1);
+  expect(after.filter((p:{id:string})=>!before.some((b:{id:string})=>b.id===p.id)).map((p:{id:string})=>p.id)).toEqual([committedId]);
+});
+
+test('research draft remains editable after media request failure and retries the saved source',async({page})=>{
+  const {before,buffer}=await prepare(page,true);
+  const pattern='**/api/v1/projects/*/research/original-media';
+  await page.route(pattern,route=>route.request().method()==='POST'
+    ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'test original media unavailable'})})
+    :route.continue());
+  await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
+  const status=page.getByRole('region',{name:'Исходная запись черновика'});
+  await expect(status).toContainText('Проект сохранён');
+  const retry=status.getByRole('button',{name:'Подготовить сохранённую запись',exact:true});
+  await expect(retry).toBeEnabled();
+  const after=await (await page.request.get('/api/v1/projects')).json();
+  expect(after.length).toBe(before.length+1);
+  const id=after.find((p:{id:string})=>!before.some((b:{id:string})=>b.id===p.id)).id;
+  const current=async()=>await (await page.request.get('/api/v1/projects/'+id)).json();
+  expect((await current()).assets).toEqual([]);
+  await page.unroute(pattern);
+  await retry.click();
+  await expect(status).toContainText('Запись готова к прослушиванию',{timeout:120000});
+  const state=await current();
+  expect(state.assets).toHaveLength(1);
+  expect(await (await page.request.get('/api/v1/projects/'+id+'/assets/'+state.assets[0].id+'/file/source')).body()).toEqual(buffer);
+  expect((await (await page.request.get('/api/v1/projects')).json()).length).toBe(before.length+1);
 });
