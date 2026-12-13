@@ -215,13 +215,14 @@ class TemporalHand:
         }
 
 
-def automatic_range_evidence(report, start_us, end_us):
+def automatic_range_evidence(report, start_us, end_us, *, min_samples=1, times=None):
     frames = report["frames"]
-    index = bisect_right([f["time_us"] for f in frames], start_us) - 1
+    index = bisect_right(times if times is not None else [f["time_us"] for f in frames], start_us) - 1
     if index < 0 or end_us <= start_us:
         return unknown("До первого наблюдения руки")
     until, selected = start_us, []
-    for frame in frames[index:]:
+    for i in range(index, len(frames)):
+        frame = frames[i]
         if frame["time_us"] >= end_us:
             break
         if frame["time_us"] > until or frame["status"] != "visible_range":
@@ -232,6 +233,8 @@ def automatic_range_evidence(report, start_us, end_us):
         selected.append(frame)
     if until < end_us or not selected:
         return unknown("За пределами наблюдений руки")
+    if len(selected) < min_samples:
+        return unknown("Недостаточно наблюдений руки около атаки")
     if len({f["calibration_id"] for f in selected}) != 1:
         return unknown("Смена ключа внутри звука")
     if (
@@ -243,7 +246,7 @@ def automatic_range_evidence(report, start_us, end_us):
     if hi - lo > 8:
         return unknown("Неопределённый диапазон руки")
     # Report the earliest actual frame in this audio interval with a recurring
-    # tip. The card explicitly shows its timestamp. This is display evidence only.
+    # tip so callers can distinguish observations near the attack from later ones.
     observed = next(
         (f for f in selected if f["time_us"] >= start_us and f["contact"]["status"] == "possible"),
         None,

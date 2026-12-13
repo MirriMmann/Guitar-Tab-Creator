@@ -6,12 +6,16 @@ import pytest
 
 from tab_refiner.fusion import (
     AnalysisConfig,
+    automatic_event_evidence,
     candidate_states,
     foreground_range,
+    measured_pitch_costs,
     range_evidence,
+    rank_existing_choices,
     rectify_neck,
     save_hand_range,
     search_paths,
+    transition,
 )
 from tab_refiner.media import Cancelled
 
@@ -191,3 +195,149 @@ def test_bounded_candidates_keep_at_least_one_pair_from_each_pitch_source():
     candidates = candidate_states(state, group, obs, {"weight": 0.0})
     assert len(candidates) <= 24
     assert {c["midi"] for c in candidates if c["kind"] == "note"} == {61, 62, 63, 64, 65}
+
+
+def auto_sample(at, lo, hi, *, visible=True, key="one"):
+    return {
+        "time_us": at,
+        "valid_until_us": at + 50_000,
+        "calibration_id": key,
+        "status": "visible_range" if visible else "unknown",
+        "reason": "fixture",
+        "min_fret": lo,
+        "max_fret": hi,
+        "contact": {"status": "unknown", "occluded_strings": []},
+    }
+
+
+def test_attack_window_keeps_position_when_hand_moves_during_sustain():
+    frames = [auto_sample(t, 9, 12) if t < 150000 else auto_sample(t, 2, 5) for t in range(0, 400000, 50000)]
+    ranged = automatic_event_evidence({"frames": frames}, [f["time_us"] for f in frames], 10000, 380000)
+    assert ranged["window"] == "attack" and ranged["end_us"] == 130000
+    assert (ranged["min_fret"], ranged["max_fret"]) == (9, 12)
+
+
+@pytest.mark.parametrize("gap", ["loss", "key", "start"])
+def test_attack_range_does_not_cross_missing_geometry_or_keys(gap):
+    frames = [auto_sample(t, 9, 12) for t in range(0, 400000, 50000)]
+    start = 0
+    if gap == "loss":
+        frames[1]["status"] = "unknown"
+    elif gap == "key":
+        frames[0]["calibration_id"] = "previous"
+    else:
+        start = -1
+    assert not automatic_event_evidence({"frames": frames}, [f["time_us"] for f in frames], start, 250000)[
+        "weight"
+    ]
+
+
+@pytest.mark.parametrize(
+    "status, measured_lower, expected",
+    [
+        ("alternatives", True, (63, 1, 0)),
+        ("strong_audio", True, (87, 1, 24)),
+        ("alternatives", False, (87, 1, 24)),
+    ],
+)
+def test_open_first_string_competes_with_24_only_with_acoustic_evidence(status, measured_lower, expected):
+    state, group, obs = example()
+    state["score"]["tracks"][0]["tuning"] = [63, 58, 54, 49, 44, 39]
+    group.update(base_midi=75, fret=12)
+    group["members"] = [group.copy()]
+    obs.update(midi=87, alternatives=[63, 75])
+    acoustic = [{"midi": 87, "periodicity": 0.99, "harmonic": 0.8, "score": 0.95}]
+    if measured_lower:
+        acoustic.append({"midi": 63, "periodicity": 0.97, "harmonic": 0.45, "score": 0.8})
+    frames = [{"candidates": acoustic, "harmonic_midi": 63 if measured_lower else 87} for _ in range(12)]
+    costs = measured_pitch_costs(state, group, obs, {"pitch_status": status}, frames)
+    visible = {"weight": 0.5, "min_fret": 9, "max_fret": 13}
+    choices = candidate_states(state, group, obs, visible, pitch_costs=costs)
+    best = choices[
+        search_paths([{"onset_us": 0, "candidates": choices}], Event())[0]["steps"][0]["candidate_index"]
+    ]
+    assert (best["midi"], best["string"], best["fret"]) == expected
+    assert any(c.get("midi") == 75 for c in choices)
+
+
+def test_open_string_does_not_imply_hand_travel_to_nut():
+    opened = {"kind": "note", "string": 1, "fret": 0}
+    fretted = {"kind": "note", "string": 1, "fret": 15}
+    assert transition(fretted, opened, 100000) == 0
+    assert transition(fretted, {**fretted, "fret": 2}, 100000) > 0
+
+
+def test_path_ranks_existing_options_within_pitch_without_changing_gates():
+    old = {"midi": 72, "string": 1, "fret": 8}
+    chosen = {"midi": 72, "string": 2, "fret": 13}
+    other = {"midi": 60, "string": 2, "fret": 1, "requires_pitch_confirmation": True}
+    proposal = {
+        "target_midi": 72,
+        "actionable": False,
+        "manual_reviewable": True,
+        "alternatives": [old, other, chosen],
+    }
+    visuals = {"weight": 0.5, "min_fret": 8, "max_fret": 15, "conflict": False}
+    rank_existing_choices(proposal, chosen, visuals, 0)
+    assert proposal["alternatives"] == [chosen, old, other]
+    rank_existing_choices(proposal, other, visuals, 0)
+    assert proposal["target_midi"] == 72 and not proposal["actionable"] and proposal["manual_reviewable"]
+    assert proposal["alternatives"][-1] == other
+
+
+def test_possible_tip_is_small_same_height_bonus_and_ignores_ambiguous_contact():
+    state, group, obs = example()
+    possible = {
+        "weight": 0.5,
+        "min_fret": 8,
+        "max_fret": 15,
+        "window": "attack",
+        "contact": {
+            "status": "possible",
+            "candidates": [{"string": 2, "physical_fret": 13}],
+        },
+    }
+    costs = {72: 0.0, 71: 0.4}
+    result = candidate_states(state, group, obs, possible, pitch_costs=costs)
+    assert [(c["midi"], c["string"], c["fret"]) for c in result if c["components"].get("contact", 0) < 0] == [
+        (72, 2, 13)
+    ]
+    possible["contact"]["candidates"].append({"string": 1, "physical_fret": 8})
+    assert all(
+        c["components"].get("contact", 0) == 0
+        for c in candidate_states(state, group, obs, possible, pitch_costs=costs)
+    )
+
+
+def test_strong_primary_cannot_lose_to_close_open_alternative_outside_visual_range():
+    state, group, obs = example()
+    state["score"]["tracks"][0]["tuning"] = [63, 58, 54, 49, 44, 39]
+    group.update(base_midi=63, fret=0)
+    group["members"] = [group.copy()]
+    obs.update(midi=64, alternatives=[63])
+    frames = [
+        {
+            "harmonic_midi": 64,
+            "candidates": [{"midi": 63, "periodicity": 0.97, "harmonic": 0.4, "score": 0.8}],
+        }
+        for _ in range(12)
+    ]
+    costs = measured_pitch_costs(state, group, obs, {"pitch_status": "strong_audio"}, frames)
+    choices = candidate_states(
+        state, group, obs, {"weight": 0.5, "min_fret": 23, "max_fret": 24}, pitch_costs=costs
+    )
+    assert choices[0]["midi"] == 64
+    assert any(c.get("midi") == 63 and c.get("fret") == 0 for c in choices)
+
+
+def test_approximate_automatic_region_has_a_one_fret_margin():
+    state, group, obs = example()
+    group.update(string=2, fret=13)
+    group["members"] = [group.copy()]
+    visual = {"source": "automatic_visible_range", "weight": 0.5, "min_fret": 8, "max_fret": 12}
+    choices = candidate_states(state, group, obs, visual, pitch_costs={72: 0})
+    chosen = choices[0]
+    assert (chosen["string"], chosen["fret"]) == (2, 13)
+    assert chosen["components"]["visual"] == 0
+    manual = candidate_states(state, group, obs, {**visual, "source": "manual_range"}, pitch_costs={72: 0})
+    assert next(c for c in manual if c.get("string") == 2 and c.get("fret") == 13)["components"]["visual"] > 0

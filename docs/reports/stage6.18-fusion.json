@@ -1,0 +1,223 @@
+{
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "algorithm": "fingering-beam-6.18.3",
+  "baseline": "fingering-beam-4.3",
+  "scope": "Identical full-source audio/GP alignment and tracking on private development sources. Path predictions are evaluated within the frozen 6.14 fragments. The no-video row is the same new search with visual evidence disabled.",
+  "cases": [
+    {
+      "clip": "bass-finger-full-melody",
+      "references": 1,
+      "known_fingerings": 0,
+      "visual_contact_frames": 0,
+      "6.17_with_video": {
+        "matched_segments_full_clip": 13,
+        "visual_segments_full_clip": 12,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 1,
+        "pitch_and_onset": 1,
+        "pitch_onset_string_fret": 0,
+        "pitch_conflicts_full_clip": 1,
+        "visual_conflicts_full_clip": 1
+      },
+      "6.18_without_video": {
+        "matched_segments_full_clip": 13,
+        "visual_segments_full_clip": 0,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 1,
+        "pitch_and_onset": 1,
+        "pitch_onset_string_fret": 0,
+        "pitch_conflicts_full_clip": 1,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_with_video": {
+        "matched_segments_full_clip": 13,
+        "visual_segments_full_clip": 12,
+        "attack_windows_full_clip": 12,
+        "path_notes_in_seed": 1,
+        "pitch_and_onset": 1,
+        "pitch_onset_string_fret": 0,
+        "pitch_conflicts_full_clip": 1,
+        "visual_conflicts_full_clip": 1
+      }
+    },
+    {
+      "clip": "bass-pick-full-melody",
+      "references": 18,
+      "known_fingerings": 18,
+      "visual_contact_frames": 0,
+      "6.17_with_video": {
+        "matched_segments_full_clip": 15,
+        "visual_segments_full_clip": 12,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 15,
+        "pitch_and_onset": 12,
+        "pitch_onset_string_fret": 12,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_without_video": {
+        "matched_segments_full_clip": 15,
+        "visual_segments_full_clip": 0,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 15,
+        "pitch_and_onset": 12,
+        "pitch_onset_string_fret": 12,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_with_video": {
+        "matched_segments_full_clip": 15,
+        "visual_segments_full_clip": 12,
+        "attack_windows_full_clip": 12,
+        "path_notes_in_seed": 15,
+        "pitch_and_onset": 12,
+        "pitch_onset_string_fret": 12,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      }
+    },
+    {
+      "clip": "first-easy-two-notes",
+      "references": 2,
+      "known_fingerings": 2,
+      "visual_contact_frames": 0,
+      "6.17_with_video": {
+        "matched_segments_full_clip": 2,
+        "visual_segments_full_clip": 0,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 2,
+        "pitch_and_onset": 2,
+        "pitch_onset_string_fret": 1,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_without_video": {
+        "matched_segments_full_clip": 2,
+        "visual_segments_full_clip": 0,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 2,
+        "pitch_and_onset": 2,
+        "pitch_onset_string_fret": 2,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_with_video": {
+        "matched_segments_full_clip": 2,
+        "visual_segments_full_clip": 0,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 2,
+        "pitch_and_onset": 2,
+        "pitch_onset_string_fret": 2,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      }
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "references": 11,
+      "known_fingerings": 11,
+      "visual_contact_frames": 0,
+      "6.17_with_video": {
+        "matched_segments_full_clip": 11,
+        "visual_segments_full_clip": 6,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 11,
+        "pitch_and_onset": 11,
+        "pitch_onset_string_fret": 10,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_without_video": {
+        "matched_segments_full_clip": 11,
+        "visual_segments_full_clip": 0,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 11,
+        "pitch_and_onset": 11,
+        "pitch_onset_string_fret": 11,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_with_video": {
+        "matched_segments_full_clip": 11,
+        "visual_segments_full_clip": 9,
+        "attack_windows_full_clip": 9,
+        "path_notes_in_seed": 11,
+        "pitch_and_onset": 11,
+        "pitch_onset_string_fret": 11,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      }
+    },
+    {
+      "clip": "third-hard-full-melody",
+      "references": 6,
+      "known_fingerings": 6,
+      "visual_contact_frames": 0,
+      "6.17_with_video": {
+        "matched_segments_full_clip": 16,
+        "visual_segments_full_clip": 13,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 6,
+        "pitch_and_onset": 6,
+        "pitch_onset_string_fret": 6,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_without_video": {
+        "matched_segments_full_clip": 16,
+        "visual_segments_full_clip": 0,
+        "attack_windows_full_clip": 0,
+        "path_notes_in_seed": 6,
+        "pitch_and_onset": 6,
+        "pitch_onset_string_fret": 6,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      },
+      "6.18_with_video": {
+        "matched_segments_full_clip": 16,
+        "visual_segments_full_clip": 14,
+        "attack_windows_full_clip": 14,
+        "path_notes_in_seed": 6,
+        "pitch_and_onset": 6,
+        "pitch_onset_string_fret": 6,
+        "pitch_conflicts_full_clip": 0,
+        "visual_conflicts_full_clip": 0
+      }
+    }
+  ],
+  "audio_proposal_contract_preserved": true,
+  "originals_and_projects_unchanged": true,
+  "acoustic_onset_tolerance_us": 50000,
+  "totals": {
+    "6.17_with_video": {
+      "matched_segments_full_clip": 57,
+      "visual_segments_full_clip": 43,
+      "attack_windows_full_clip": 0,
+      "path_notes_in_seed": 35,
+      "pitch_and_onset": 32,
+      "pitch_onset_string_fret": 29,
+      "pitch_conflicts_full_clip": 1,
+      "visual_conflicts_full_clip": 1
+    },
+    "6.18_without_video": {
+      "matched_segments_full_clip": 57,
+      "visual_segments_full_clip": 0,
+      "attack_windows_full_clip": 0,
+      "path_notes_in_seed": 35,
+      "pitch_and_onset": 32,
+      "pitch_onset_string_fret": 31,
+      "pitch_conflicts_full_clip": 1,
+      "visual_conflicts_full_clip": 0
+    },
+    "6.18_with_video": {
+      "matched_segments_full_clip": 57,
+      "visual_segments_full_clip": 47,
+      "attack_windows_full_clip": 47,
+      "path_notes_in_seed": 35,
+      "pitch_and_onset": 32,
+      "pitch_onset_string_fret": 31,
+      "pitch_conflicts_full_clip": 1,
+      "visual_conflicts_full_clip": 1
+    }
+  }
+}

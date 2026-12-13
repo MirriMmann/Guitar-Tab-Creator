@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -15,6 +15,7 @@ from .audio import AudioConfig, check_cancel
 from .automatic_hand import ALGORITHM as AUTO_HAND_ALGORITHM
 from .automatic_hand import automatic_range_evidence
 from .domain import StrictModel
+from .pitch_review import pitch_hypotheses
 from .vision import (
     Calibration,
     TrackingConfig,
@@ -25,7 +26,9 @@ from .vision import (
     video_asset,
 )
 
-ALGORITHM = "fingering-beam-4.3"
+ALGORITHM = "fingering-beam-6.18.3"
+ATTACK_WINDOW_US = 120_000
+CONTACT_BONUS = 0.06
 
 
 class AnalysisConfig(AudioConfig):
@@ -176,7 +179,59 @@ def range_evidence(state, tracking, start_us, end_us):
     }
 
 
-def candidate_states(state, group, observation, visual):
+def automatic_event_evidence(automatic, times, start_us, end_us):
+    attack_end = min(end_us, start_us + ATTACK_WINDOW_US)
+    near_attack = automatic_range_evidence(automatic, start_us, attack_end, min_samples=2, times=times)
+    if near_attack["weight"]:
+        return {
+            **near_attack,
+            "window": "attack",
+            "start_us": start_us,
+            "end_us": attack_end,
+            "reason": near_attack["reason"] + " у начала звука",
+        }
+    sustained = automatic_range_evidence(automatic, start_us, end_us, times=times)
+    return {**sustained, "window": "sustain", "start_us": start_us, "end_us": end_us}
+
+
+def measured_pitch_costs(state, group, observation, match, frames):
+    """Only audio evidence makes an alternate pitch competitive with the primary."""
+    costs = {round(observation["midi"]): 0.0}
+    for hypothesis in pitch_hypotheses(observation, frames, group, state):
+        midi = hypothesis["midi"]
+        if midi is None or hypothesis["primary"]:
+            continue
+        distance = abs(midi - observation["midi"])
+        ordinary = 2.0 * min(1.0, distance / 3) * observation["periodicity"]
+        if match["pitch_status"] == "strong_audio":
+            # A stable primary is cheaper even at the maximum position penalty
+            # and at both neighboring transitions. Locks may still exclude it.
+            ordinary = max(1.4, ordinary)
+        elif hypothesis["manual_supported"]:
+            # A persistent measured alternative can compete when the primary is
+            # ambiguous. Keep an audible penalty above a supported primary.
+            corroborated = (
+                0.28
+                + 0.28 * (1 - hypothesis["yin_coverage"])
+                + 0.12 * (1 - hypothesis["harmonic_peak_coverage"])
+            )
+            ordinary = min(ordinary, corroborated)
+        costs[midi] = ordinary
+    return costs
+
+
+def visual_distance(fret, physical, visual):
+    if not fret or not visual["weight"]:
+        return 0
+    distance = max(visual["min_fret"] - physical, physical - visual["max_fret"], 0)
+    # Automatic bounds come from a silhouette on a tracked, sampled fretboard.
+    # One fret of uncertainty should not break a tie against an otherwise
+    # supported fingering. Manual annotations keep their specified bounds.
+    tolerance = 1 if visual.get("source") == "automatic_visible_range" else 0
+    return max(0, distance - tolerance)
+
+
+def candidate_states(state, group, observation, visual, *, pitch_costs=None):
     track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
     heard = round(observation["midi"])
     pitches = list(
@@ -187,6 +242,20 @@ def candidate_states(state, group, observation, visual):
                 for a in observation.get("alternatives", [])[:3]
             ]
         )
+    )
+    if pitch_costs is not None:
+        pitches = list(dict.fromkeys([*pitch_costs, group["base_midi"]]))
+    contacts = visual.get("contact", {})
+    tips = contacts.get("candidates", [])
+    # A singleton tip seen near the attack can break a same-height tie. It
+    # cannot provide a pitch hypothesis or override a conflicting hand range.
+    tip = (
+        tips[0]
+        if visual["weight"]
+        and visual.get("window") == "attack"
+        and contacts.get("status") == "possible"
+        and len(tips) == 1
+        else None
     )
     candidates = []
     for midi in pitches:
@@ -203,15 +272,27 @@ def candidate_states(state, group, observation, visual):
                 for member in group["members"]
             ):
                 continue
-            audio = min(1.0, abs(midi - observation["midi"]) / 3)
+            audio = 2.0 * min(1.0, abs(midi - observation["midi"]) / 3) * observation["periodicity"]
+            if pitch_costs is not None:
+                # A note written only in GP remains visible as an alternative
+                # but cannot outrank a credible acoustic hypothesis on comfort.
+                audio = pitch_costs.get(midi, 1.6)
             draft = 0.0 if (string, fret) == (group["string"], group["fret"]) else 0.12
-            # Open strings (also capo-open) need no visible pressing finger.
             physical = fret + track["capo"]
-            distance = max(
-                visual.get("min_fret", physical) - physical, physical - visual.get("max_fret", physical), 0
+            distance = visual_distance(fret, physical, visual)
+            video = 1.2 * min(1.0, distance / 3) * visual["weight"]
+            contact = (
+                -CONTACT_BONUS
+                if (
+                    tip
+                    and fret
+                    and visual["min_fret"] <= physical <= visual["max_fret"]
+                    and midi == heard
+                    and (string, physical) == (tip["string"], tip["physical_fret"])
+                )
+                else 0.0
             )
-            video = min(1.0, distance / 3) * visual["weight"] if fret else 0.0
-            components = {"audio": audio, "visual": video, "draft": draft, "rhythm": 0.0}
+            components = {"audio": audio, "visual": video, "draft": draft, "contact": contact}
             candidates.append(
                 {
                     "kind": "note",
@@ -220,9 +301,14 @@ def candidate_states(state, group, observation, visual):
                     "fret": fret,
                     "physical_fret": physical,
                     "components": components,
-                    "cost": 2.0 * audio * observation["periodicity"] + 1.2 * video + draft,
+                    "cost": sum(components.values()),
+                    "pitch_source": "draft_only"
+                    if pitch_costs is not None and midi not in pitch_costs
+                    else "audio",
                 }
             )
+    if pitch_costs is not None:
+        return sorted(candidates, key=lambda c: c["cost"]) + fallback_states(observation)
     # The instrument permits at most 6 pairs per MIDI; retain each source's
     # strongest alternative, bounded to 22 notes plus explicit unknown/noise.
     candidates.sort(key=lambda c: c["cost"])
@@ -233,17 +319,21 @@ def candidate_states(state, group, observation, visual):
             retained.append(strongest)
     retained += [c for c in candidates if c not in retained][: 22 - len(retained)]
     retained.sort(key=lambda c: c["cost"])
-    return retained + [
+    return retained + fallback_states(observation)
+
+
+def fallback_states(observation):
+    return [
         {"kind": "unknown", "cost": 1.25, "components": {}},
         {"kind": "noise", "cost": 1.4 + observation["periodicity"], "components": {}},
     ]
 
 
 def transition(previous, current, elapsed_us):
-    if previous is None or previous["kind"] != "note" or current["kind"] != "note":
+    if elapsed_us <= 0 or previous is None or previous["kind"] != "note" or current["kind"] != "note":
         return 0.0
     # Deliberately small and capped: comfort must not erase witnessed jumps.
-    distance = abs(previous["fret"] - current["fret"])
+    distance = abs(previous["fret"] - current["fret"]) if previous["fret"] and current["fret"] else 0
     return min(0.18, distance / 24 * 0.12 + abs(previous["string"] - current["string"]) * 0.015) * min(
         1, 500000 / max(1, elapsed_us)
     )
@@ -254,7 +344,12 @@ def search_paths(segments, cancel, width=24, keep=3):
     beam = [(0.0, None)]
     for index, segment in enumerate(segments):
         check_cancel(cancel)
-        elapsed = segment["onset_us"] - segments[index - 1]["onset_us"] if index else 1
+        elapsed = 0
+        if index:
+            prior = segments[index - 1]
+            elapsed = segment["onset_us"] - prior["onset_us"]
+            if segment["onset_us"] - prior.get("offset_us", prior["onset_us"]) >= 500000:
+                elapsed = 0
         expanded = []
         for total, node in beam:
             for ci, candidate in enumerate(segment["candidates"]):
@@ -283,18 +378,47 @@ def search_paths(segments, cancel, width=24, keep=3):
     return paths
 
 
+def rank_existing_choices(proposal, selected, visual, capo):
+    choices = proposal["alternatives"]
+    if not visual["weight"]:
+        return
+    target = proposal["target_midi"]
+    order = {midi: i for i, midi in enumerate(dict.fromkeys(c["midi"] for c in choices))}
+    chosen = (selected.get("midi"), selected.get("string"), selected.get("fret"))
+
+    def rank(choice):
+        key = (choice["midi"], choice["string"], choice["fret"])
+        return (
+            choice["midi"] != target,
+            order[choice["midi"]],
+            key != chosen,
+            visual_distance(choice["fret"], choice["fret"] + capo, visual),
+        )
+
+    choices.sort(key=rank)
+    proposal["visual_conflict"] = visual["conflict"]
+
+
 def combine(state, features, comparison, config, tracking, cancel, start_us, end_us, automatic=None):
     groups = {g["id"]: g for g in draft_groups(state, start_us, end_us, config.alignment)}
     observations = {o["id"]: o for o in features["observations"]}
     segments = []
+    video_times = [f["time_us"] for f in automatic["frames"]] if automatic is not None else []
+    audio_frames = features["frames"] if automatic is not None else []
+    audio_times = [f["time_us"] for f in audio_frames]
     for match in comparison["matches"]:
+        check_cancel(cancel)
         group = groups[match["event_id"]]
         obs = observations[match["observation_ids"][0]]
-        visual = (
-            automatic_range_evidence(automatic, match["onset_us"], match["offset_us"])
-            if automatic is not None
-            else range_evidence(state, tracking, match["onset_us"], match["offset_us"])
-        )
+        pitch_costs = None
+        if automatic is not None:
+            visual = automatic_event_evidence(automatic, video_times, match["onset_us"], match["offset_us"])
+            first = bisect_left(audio_times, obs["onset_us"])
+            last = bisect_left(audio_times, obs["offset_us"])
+            span = [f for f in audio_frames[first:last] if f["midi"] is not None]
+            pitch_costs = measured_pitch_costs(state, group, obs, match, span)
+        else:
+            visual = range_evidence(state, tracking, match["onset_us"], match["offset_us"])
         segments.append(
             {
                 "event_id": group["id"],
@@ -308,17 +432,17 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
                     "time": "alignment_only",
                     "technique": "unknown",
                 },
-                "candidates": candidate_states(state, group, obs, visual),
+                "candidates": candidate_states(state, group, obs, visual, pitch_costs=pitch_costs),
             }
         )
+    segments.sort(key=lambda s: s["onset_us"])
     for segment in segments:
         visual = segment["visual"]
-        if automatic is not None and visual["weight"]:
+        if visual["weight"]:
             heard = round(segment["heard_midi"])
             choices = [c for c in segment["candidates"] if c["kind"] == "note" and c["midi"] == heard]
             visual["conflict"] = not any(
-                c["fret"] == 0 or visual["min_fret"] <= c["physical_fret"] <= visual["max_fret"]
-                for c in choices
+                visual_distance(c["fret"], c["physical_fret"], visual) == 0 for c in choices
             )
             if visual["conflict"]:
                 visual["reason"] += "; конфликт с аудио: среди кандидатов нет пары внутри области"
@@ -344,39 +468,8 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
         segment = by_event.get(proposal["event_id"])
         if proposal["kind"] != "pitch" or segment is None:
             continue
-        ranked = [
-            c for c in segment["candidates"] if c["kind"] == "note" and c["midi"] == proposal["target_midi"]
-        ]
-        selected = best[proposal["event_id"]]
-        if selected["kind"] == "note" and selected["midi"] == proposal["target_midi"]:
-            ranked.sort(key=lambda c: (c["string"], c["fret"]) != (selected["string"], selected["fret"]))
-        original = {(c["string"], c["fret"]): c for c in proposal["alternatives"]}
-        if automatic is not None:
-            # Preserve every measured 6.10 alternative, including ambiguous octaves.
-            # Only rank existing physical pairs; unknown video preserves input order.
-            visual = segment["visual"]
-            if visual["weight"]:
-                capo = next(
-                    t["capo"] for t in state["score"]["tracks"] if t["index"] == state["selected_track"]
-                )
-
-                def distance(c, visual=visual, capo=capo):
-                    physical = c["fret"] + capo
-                    return (
-                        max(visual["min_fret"] - physical, physical - visual["max_fret"], 0)
-                        if c["fret"]
-                        else 0
-                    )
-
-                proposal["alternatives"].sort(key=distance)
-                proposal["visual_conflict"] = all(distance(c) > 0 for c in proposal["alternatives"])
-        else:
-            proposal["alternatives"] = [
-                original[(c["string"], c["fret"])] for c in ranked if (c["string"], c["fret"]) in original
-            ]
-        proposal["actionable"] &= bool(proposal["alternatives"])
-        if "manual_reviewable" in proposal:
-            proposal["manual_reviewable"] &= bool(proposal["alternatives"])
+        capo = next(t["capo"] for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
+        rank_existing_choices(proposal, best[proposal["event_id"]], segment["visual"], capo)
         proposal["visual_evidence"] = segment["visual"]
         proposal["reason"] += ". " + segment["visual"]["reason"] + "; варианты пути требуют ручного выбора"
     pitch_events = {p["event_id"] for p in comparison["proposals"] if p["kind"] == "pitch"}
@@ -387,6 +480,7 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
             group["id"] in pitch_events
             or not segment["visual"]["weight"]
             or choice["kind"] != "note"
+            or choice["midi"] != round(segment["heard_midi"])
             or choice["midi"] != group["base_midi"]
             or (choice["string"], choice["fret"]) == (group["string"], group["fret"])
         ):
@@ -441,7 +535,8 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
         "paths": paths,
         "beam_width": 24,
         "visual_segments": sum(s["visual"]["weight"] > 0 for s in segments),
-        "confidence_policy": "Heuristic costs, not probabilities; broad hand range is not string contact",
+        "confidence_policy": "Separate audio, draft, position, tentative tip and travel costs; explicit review required",
+        "attack_window_us": ATTACK_WINDOW_US if automatic is not None else None,
         "experimental_auto_promoted": False,
     }
 

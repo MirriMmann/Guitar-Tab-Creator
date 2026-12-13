@@ -14,9 +14,13 @@ import type {PitchChoice,PitchHypothesis} from './PitchEvidence';
 
 type Proposal={id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_offset_us?:number;member_ids?:string[];accepted_patch?:{base_midi?:number;string?:number;fret?:number;onset_us?:number;offset_us?:number};target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number;offset_us?:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
 type Frame={time_us:number;midi:number|null;raw_midi:number|null};
-type Candidate={kind:string;midi?:number;string?:number;fret?:number;cost:number};
+type Candidate={
+  kind:string;midi?:number;string?:number;fret?:number;cost:number;
+  pitch_source?:'audio'|'draft_only';
+  components?:{audio?:number;visual?:number;draft?:number;contact?:number};
+};
 type VisualContact={status:'unknown'|'possible';occluded_strings:number[];candidates?:{string:number;physical_fret:number}[];time_us?:number};
-type Fusion={mode?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number}[]}[]};
+type Fusion={mode?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;window?:'attack'|'sustain';conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number;transition_cost?:number}[]}[]};
 type Analysis={id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
 const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
 
@@ -198,9 +202,47 @@ function VisualContactDetails({contact,onSeek}:{contact:VisualContact;onSeek:(t:
 function FingeringPaths({fusion:f,onSeek}:{fusion:Fusion;onSeek:(t:number)=>void}){
   const [selected,setSelected]=useState('0');
   const path=f.paths[Number(selected)]||f.paths[0];
-  return <details className="fingeringPaths" open><summary>Пути аппликатуры · видео {f.visual_segments}/{f.segments.length}</summary>
-    {f.automatic_hand&&<p role="status">Автоматическая область: {f.automatic_hand.summary.visible_frames}/{f.automatic_hand.summary.frames} выбранных кадров{f.automatic_hand.cache_hit?' · из кэша':''}. Возможное прижатие: {f.automatic_hand.summary.contact_possible_frames??0} кадров. Контакт пальца не подтверждён.</p>}<p>Несколько вариантов одной последовательности. Высота, время и техника сохраняют отдельную оценку; стоимость пути — эвристика.</p>
-    <label>Вариант пути<select aria-label="Вариант пути" value={selected} onChange={e=>setSelected(e.target.value)}>{f.paths.map((p,i)=><option key={i} value={i}>Путь {i+1} · стоимость {p.cost.toFixed(2)}</option>)}</select></label>
-    <div className="pathSegments">{f.segments.map((s,i)=>{const c=s.candidates[path?.steps[i]?.candidate_index??0];return <article key={s.event_id}><button className="secondary" onClick={()=>onSeek(s.onset_us/1e6)}>{seconds(s.onset_us)} с · {c.kind==='note'?`${c.string} струна · ${c.fret} лад · ${pitch(c.midi!)}`:c.kind==='noise'?'Шум':'Неизвестно'}</button><small>{s.visual.reason}</small>{s.visual.conflict&&<small className="analysisWarning">Видео и звук расходятся. Высота и альтернативы сохранены; нужна ручная проверка.</small>}{s.visual.contact&&<VisualContactDetails contact={s.visual.contact} onSeek={onSeek}/>}{s.path_conflict&&<small className="analysisWarning">Путь расходится с основной аудиовысотой. Высота в предложении сохранена; проверьте источники.</small>}<details><summary>Кандидаты и стоимость</summary>{s.candidates.map((a,j)=><div key={j}>{a.kind==='note'?`${a.string}/${a.fret} · ${pitch(a.midi!)}`:a.kind} · {a.cost.toFixed(2)}</div>)}</details></article>;})}</div>
+  return <details className="fingeringPaths" open>
+    <summary>Пути аппликатуры · видео {f.visual_segments}/{f.segments.length}</summary>
+    {f.automatic_hand&&<p role="status">
+      Автоматическая область: {f.automatic_hand.summary.visible_frames}/{f.automatic_hand.summary.frames} выбранных кадров{f.automatic_hand.cache_hit?' · из кэша':''}.
+      {' '}Возможное прижатие: {f.automatic_hand.summary.contact_possible_frames??0} кадров. Контакт пальца не подтверждён.
+    </p>}
+    <label>Вариант пути<select aria-label="Вариант пути" value={selected} onChange={e=>setSelected(e.target.value)}>
+      {f.paths.map((p,i)=><option key={i} value={i}>Путь {i+1} · стоимость {p.cost.toFixed(2)}</option>)}
+    </select></label>
+    <div className="pathSegments">{f.segments.map((segment,i)=>{
+      const step=path?.steps[i];
+      const candidate=segment.candidates[step?.candidate_index??0];
+      return <article key={segment.event_id}>
+        <button className="secondary" onClick={()=>onSeek(segment.onset_us/1e6)}>
+          {seconds(segment.onset_us)} с · {candidate.kind==='note'?`${candidate.string} струна · ${candidate.fret} лад · ${pitch(candidate.midi!)}`:candidate.kind==='noise'?'Шум':'Неизвестно'}
+        </button>
+        <small>{segment.visual.reason}</small>
+        {segment.visual.conflict&&<small className="analysisWarning">
+          Для основной аудиовысоты нет аппликатуры в видимой области. Проверьте запись и варианты вручную.
+        </small>}
+        {segment.visual.contact&&<VisualContactDetails contact={segment.visual.contact} onSeek={onSeek}/>}
+        {segment.path_conflict&&<small className="analysisWarning">
+          Путь расходится с основной аудиовысотой. Для изменения ноты нужен ручной выбор.
+        </small>}
+        <details>
+          <summary>Кандидаты и стоимость</summary>
+          {segment.candidates.map((option,j)=>{
+            const costs=option.components;
+            return <div key={j}>
+              {option.kind==='note'?`${option.string}/${option.fret} · ${pitch(option.midi!)}`:option.kind}
+              {' '}· {option.cost.toFixed(2)}
+              {option.pitch_source==='draft_only'&&' · высота только из черновика'}
+              {costs?.audio!==undefined&&<small>
+                Звук {costs.audio.toFixed(2)} · положение руки {(costs.visual??0).toFixed(2)} · черновик {(costs.draft??0).toFixed(2)}
+                {!!costs.contact&&` · возможное прижатие ${costs.contact.toFixed(2)}`}
+                {j===step?.candidate_index&&step.transition_cost!==undefined&&` · переход ${step.transition_cost.toFixed(2)}`}
+              </small>}
+            </div>;
+          })}
+        </details>
+      </article>;
+    })}</div>
   </details>;
 }
