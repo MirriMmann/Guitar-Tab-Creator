@@ -31,6 +31,8 @@ from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
 from .performance_model import build_performance_model
 from .project import Conflict, Projects, public_project, utc_now
+from .research_partial_input import prepare_partial_audio
+from .research_partial_preview import DraftPreviews
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .runtime import VERSION, data_key, diagnostics
 from .vision import (
@@ -388,6 +390,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         )
 
     draft_lock = threading.Lock()
+    draft_previews = DraftPreviews(projects)
 
     def preview_audio_draft(data, bpm, tuning):
         if not draft_lock.acquire(blocking=False):
@@ -407,6 +410,57 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 return JSONResponse({"detail": "WAV больше 11 МиБ"}, 413)
             data.extend(chunk)
         return await run_in_threadpool(preview_audio_draft, bytes(data), bpm, tuning)
+
+    # Experimental audio-first path. The existing strict draft route is unchanged.
+    @app.post("/api/v1/research/audio-draft/preview")
+    async def prepare_research_draft(request: Request, bpm: int, tuning: str):
+        if request.headers.get("content-type", "").split(";")[0].strip() != "audio/wav":
+            raise ValueError("Отправьте WAV-запись")
+        # Admit at most one research upload/recognition operation, not just one
+        # expensive recognizer call. Share the existing legacy processing gate.
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего создания черновика")
+        try:
+            data = bytearray()
+            async for chunk in request.stream():
+                if len(data) + len(chunk) > MAX_AUDIO_BYTES:
+                    return JSONResponse({"detail": "WAV больше 11 МиБ"}, 413)
+                data.extend(chunk)
+            return await run_in_threadpool(prepare_partial_audio, draft_previews, bytes(data), bpm, tuning)
+        finally:
+            draft_lock.release()
+
+    @app.get("/api/v1/research/audio-draft/{preview_id}")
+    def research_draft_status(preview_id: str):
+        return draft_previews.status(preview_id)
+
+    async def require_empty_draft_request(request: Request):
+        if request.query_params:
+            raise ValueError("Операция принимает только идентификатор черновика")
+        async for chunk in request.stream():
+            if chunk:
+                raise ValueError("Пакет черновика формируется только на сервере")
+
+    @app.post("/api/v1/research/audio-draft/{preview_id}/commit")
+    async def commit_research_draft(preview_id: str, request: Request):
+        await require_empty_draft_request(request)
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего создания черновика")
+        try:
+            return await run_in_threadpool(draft_previews.commit, preview_id)
+        finally:
+            draft_lock.release()
+
+    @app.delete("/api/v1/research/audio-draft/{preview_id}", status_code=204)
+    async def discard_research_draft(preview_id: str, request: Request):
+        await require_empty_draft_request(request)
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего создания черновика")
+        try:
+            await run_in_threadpool(draft_previews.discard, preview_id)
+            return Response(status_code=204)
+        finally:
+            draft_lock.release()
 
     @app.get("/api/v1/projects")
     def list_projects():

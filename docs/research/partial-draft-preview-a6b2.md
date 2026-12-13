@@ -189,3 +189,33 @@ unknown/discard without publication. No production route added yet:
 expected RED is route absence (404), not a recognizer failure.
 Additional lifecycle tests for corrupted receipts, occupied IDs, payload
 bounds, deletion, and ambiguity remain required before enabling UI.
+
+## A6b2b1 HTTP implementation candidate
+
+A6b2a a68ca987d4e0eccf972698fec7759f7dfba5317b: Workstation
+49081413857 passed 247 Python tests on each OS and 32 browser tests;
+adapter 49081413782 passed. A second Workstation run 49081615025 also
+completed successfully. HTTP RED b9063caad24bab316f339cc2d03947a5665cf7d0
+run 49081623052: 247 passed, three failed on absent routes (404 or
+missing status in the 404 body), Windows cancelled. Adapter passed.
+
+New research_partial_input.py calls existing read_draft_items,
+partial_grid, render_gp, encode_ledger and DraftPreviews.prepare with
+actual WAV bytes. No recognizer, A5 ranking, or GP validation change.
+An unexportable report returns a controlled error, not a project.
+Four experimental routes use the existing local session middleware.
+The research preview acquires the shared draft lock before reading
+the bounded upload; commit/discard also acquire it nonblocking so
+they cannot race recognition. The legacy endpoint retains its old
+behavior and still shares the recognition lock. Commit and discard
+reject any nonempty request body or query string without buffering
+untrusted GP/ledger data. Status is read-only with respect to project
+publication; ordinary store access can perform its existing migration.
+No API caller can set a publication destination or evidence content.
+Return only lifecycle summaries, not raw GP/ledger bytes. Fixed
+default project name; no media job starts yet. No UI changes.
+Full CI for this candidate pending. Remaining risks: legacy upload
+buffering unchanged; local authenticated single-user trust model;
+receipt validation cost, TTL lazy cleanup, independent processes,
+damaged receipt and ambiguous deletion probes, real-user experience
+and recognition generalization. No production promotion.
