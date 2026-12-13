@@ -13,7 +13,7 @@ export function OriginalRecording({project,job,busy,revisionPending,checkVersion
     return()=>{disposed=true;};
   },[project.id,project.revision,job?.id,job?.status,checkVersion]);
   const state=status?.status;
-  const ready=state==='ready'&&!revisionPending&&project.assets.some(a=>a.id===status.asset_id&&a.draft_original_recording===true&&a.status==='ready');
+  const ready=status?.status==='ready'&&!revisionPending&&project.assets.some(a=>a.id===status.asset_id&&a.draft_original_recording===true&&a.status==='ready');
   const active=state==='preparing'||(job?.asset_id===status?.asset_id&&['queued','running'].includes(job?.status||''));
   return <section className="originalRecording" aria-label="Исходная запись черновика">
     <strong>Проект сохранён · предварительная табулатура</strong>

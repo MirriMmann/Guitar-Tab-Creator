@@ -370,3 +370,14 @@ CSS tokens, keyboard labels, text status and 44px action targets,
 no theme changes. No accessibility or visual acceptance yet.
 Candidate CI pending; additional failure/navigation probes and
 user pilot required. No production promotion or main changes.
+
+### Compile gate correction
+
+Workstation 49085623915 (4a87aa85b54eba7529d63706f70b8480d806042d):
+Ubuntu 255 Python passed, TypeScript build failed TS18047 in
+OriginalRecording.tsx:16. Windows cancelled, GP adapter passed.
+Use the direct optional-chain discriminant guard on status before
+accessing the asset ID inside the callback. Preserve readiness
+semantics and all tests; do not use a non-null assertion or disable
+strict mode. Browser tests did not run. Corrected candidate requires
+full CI; no GREEN claim.
