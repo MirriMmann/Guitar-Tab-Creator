@@ -4,10 +4,12 @@ import base64
 import hashlib
 import io
 import json
+import sqlite3
 import wave
 import zipfile
+from contextlib import closing
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -15,7 +17,7 @@ from tab_refiner.audio_draft import render_gp
 from tab_refiner.backup import export_backup, restore_backup
 from tab_refiner.gp import import_gp
 from tab_refiner.maintenance import CleanupRequest, clean_storage
-from tab_refiner.project import Projects
+from tab_refiner.project import Conflict, Projects
 from tab_refiner.research_draft_free import candidates
 from tab_refiner.research_partial_grid import partial_grid
 from tab_refiner.research_partial_ledger import encode_ledger
@@ -197,6 +199,110 @@ def test_restore_refuses_declared_evidence_even_with_updated_archive_manifest(st
                 manifest["files"][LEDGER] = {"sha256": sha(data), "size": len(data)}
             target.writestr(item.filename, data)
         target.writestr("manifest.json", json.dumps(manifest))
+    before = set(store.root.iterdir())
+    with pytest.raises(ValueError):
+        restore_backup(store, bad)
+    assert set(store.root.iterdir()) == before
+    assert store.get(state["id"]) == state
+
+
+def test_rename_failure_preserves_existing_project(store, package, monkeypatch):
+    existing = store.create(import_gp(package[1]), package[1], "Keep", "keep.gp")
+    before = set(store.root.iterdir())
+    reached = []
+
+    def fail_rename(path, destination):
+        assert (path / WAV).read_bytes() == package[0]
+        assert (path / GP).read_bytes() == package[1]
+        assert (path / LEDGER).read_bytes() == package[2]
+        assert (path / "project.sqlite").is_file()
+        assert not destination.exists()
+        assert [p["id"] for p in store.list()] == [existing["id"]]
+        reached.append(destination)
+        raise OSError("injected rename failure")
+
+    monkeypatch.setattr(Path, "rename", fail_rename)
+    with pytest.raises(OSError, match="injected rename failure"):
+        create_draft_project(store, *package, "Broken")
+    assert len(reached) == 1
+    assert set(store.root.iterdir()) == before
+    assert store.get(existing["id"]) == existing
+
+
+def test_id_collision_never_overwrites_existing_project(store, package, monkeypatch):
+    existing = store.create(import_gp(package[1]), package[1], "Keep", "keep.gp")
+    folder = store.directory(existing["id"])
+    before = set(store.root.iterdir())
+    original = (folder / GP).read_bytes()
+    monkeypatch.setattr("tab_refiner.project.uuid4", lambda: UUID(existing["id"]))
+    with pytest.raises(Conflict):
+        create_draft_project(store, *package, "Collision")
+    assert set(store.root.iterdir()) == before
+    assert (folder / GP).read_bytes() == original
+    assert store.get(existing["id"]) == existing
+    assert not (folder / "evidence").exists()
+
+
+def test_sqlite_creation_failure_does_not_publish(store, package, monkeypatch):
+    existing = store.create(import_gp(package[1]), package[1], "Keep", "keep.gp")
+    before = set(store.root.iterdir())
+    connect = sqlite3.connect
+    reached = []
+
+    def fail_staged_connect(database, *args, **kwargs):
+        path = Path(database)
+        if path.parent.parent.name.startswith(".draft-stage-"):
+            assert (path.parent / GP).read_bytes() == package[1]
+            reached.append(path)
+            raise sqlite3.OperationalError("injected SQLite creation failure")
+        return connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", fail_staged_connect)
+    with pytest.raises(sqlite3.OperationalError, match="injected SQLite creation failure"):
+        create_draft_project(store, *package, "Broken")
+    assert len(reached) == 1
+    assert set(store.root.iterdir()) == before
+    assert store.get(existing["id"]) == existing
+
+
+def test_orphan_stage_is_neither_published_nor_deleted_on_reopen(store, package):
+    stage = store.root / ".draft-stage-interrupted-fixture"
+    isolated = Projects(stage)
+    partial = isolated.create(import_gp(package[1]), package[1], "Interrupted", "draft.gp")
+    original = isolated.directory(partial["id"]) / GP
+    reopened = Projects(store.root)
+    assert reopened.list() == []
+    clean_storage(reopened, CleanupRequest(action="cache"))
+    assert original.read_bytes() == package[1]
+    assert reopened.list() == []
+
+
+@pytest.mark.parametrize("fault", ["history_digest", "all_null", "all_list"])
+def test_restore_rejects_malformed_or_inconsistent_history_origin(store, package, tmp_path, fault):
+    state = create_draft_project(store, *package, "Phrase")
+    path = export_backup(store, state["id"], tmp_path / "good.gtrproject")
+    bad = tmp_path / "bad.gtrproject"
+    dbfile = tmp_path / "changed.sqlite"
+    with zipfile.ZipFile(path) as source:
+        dbfile.write_bytes(source.read("project.sqlite"))
+        manifest = json.loads(source.read("manifest.json"))
+        with closing(sqlite3.connect(dbfile)) as db, db:
+            for table in ("project", "history"):
+                if fault == "history_digest" and table == "project":
+                    continue
+                record = json.loads(db.execute(f"SELECT state FROM {table}").fetchone()[0])
+                if fault == "history_digest":
+                    record["draft_evidence"]["ledger_sha256"] = "0" * 64
+                else:
+                    record["draft_evidence"] = None if fault == "all_null" else []
+                db.execute(f"UPDATE {table} SET state=?", (json.dumps(record),))
+        data = dbfile.read_bytes()
+        manifest["files"]["project.sqlite"] = {"sha256": sha(data), "size": len(data)}
+        with zipfile.ZipFile(bad, "w") as target:
+            for item in source.infolist():
+                if item.filename != "manifest.json":
+                    target.writestr(item.filename, data if item.filename == "project.sqlite" else source.read(item))
+            target.writestr("manifest.json", json.dumps(manifest))
     before = set(store.root.iterdir())
     with pytest.raises(ValueError):
         restore_backup(store, bad)

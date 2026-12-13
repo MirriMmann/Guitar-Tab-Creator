@@ -1,0 +1,92 @@
+# A6b2 — server-owned preview and explicit publication (proposal)
+
+Base A6b1 candidate 3e3331856c34f9ee0bb974dea2b24c5ae7ef912e.
+Do not expose the partial transcription path until A6b1 and the
+follow-up storage checks pass. A5/A6a gates were on a reused fixed
+corpus; precision .720318 remains below the earlier .80 target.
+The feature must be clearly experimental, not a default replacement
+for the existing audio-draft route.
+
+## Decision: retain the prepared package, do not rerun recognition on Open
+
+Observed AudioDraft.tsx: the browser stores preview GP base64 and the
+selected File, then calls onOpen(gp, recording). api.py independently
+creates the GP project and imports media. A6b1 can instead publish a
+validated server-owned package. Repeating recognition during Open would
+double that phase's work and could produce a result different from the
+one reviewed. Keeping the package costs bounded memory. No latency or
+peak RSS measurement yet: these are design tradeoffs, not benchmark claims.
+
+A6b2a is a pure internal lifecycle first, no API or UI changes. One
+active uncommitted prepared package per application instance, max
+51 MiB raw bytes (11 WAV + 32 GP + 8 ledger), TTL 15 minutes measured
+with monotonic clock. No raw GP/ledger in preview response; display
+retained/excluded counts, chosen subdivision, recognizer, provisional
+state and an opaque random preview identity. Set explicit maximum
+committed-receipt count and TTL before implementation. Memory cap is
+payload only, not full process RSS; measure peak RSS and preparation/
+commit latency on short and 120-second inputs. No external upload.
+
+Transitions: absent -> prepared -> committing -> committed; failed
+before publication may return to prepared only when absence of project
+is verified. Unknown outcome -> recovery_required, never silent retry.
+Expiry/discard releases only uncommitted in-memory bytes. A new preview
+must not replace a committing one. An authenticated session is
+required for any future endpoint; preview ID is not authentication.
+
+Stable publication identity: allocate a UUID when preparing and bind
+it to the exact validated package. Extend internal A6b1 publication
+to accept that server-assigned destination; never accept arbitrary
+filesystem paths or client-supplied destination. Revalidate existing
+destination metadata before classifying replay as committed. The
+committed project itself is the durable receipt. A request that loses
+its response may query the same identity after a restart; if project
+exists and binding matches, return the same project, never a second.
+If the prepared bytes were lost, status is expired/unavailable rather
+than automatically rebuilding and publishing. Need a bounded durable
+receipt design (including explicit deletion and restore semantics)
+before claiming replay across restarts. Restored copies must not be
+mistaken for the original commit. Test conflicting identity/binding.
+A6b1 currently allocates UUID internally; this is a proposed extension,
+not implemented.
+
+## A6b2b: user interaction only after lifecycle tests
+
+Keep existing WAV selection and tempo/tuning fields. Add clearly
+labelled experimental partial transcription path, without changing
+existing stable behavior. Preview summary: provisional score with
+N retained attacks and M excluded observations, not a confidence
+percentage. Text "Некоторые звуки могли не распознаться" distinguishes
+unknown omissions from excluded evidence. Primary action "Открыть
+черновик" publishes exactly that prepared bundle. Disable duplicate
+clicks, retain explicit status while committing, offer expiry/reprepare
+and recovery without duplicate projects. Labels, keyboard focus,
+aria-live status, errors adjacent to controls, no color-only semantics.
+No raw hashes or internal paths in the default interface.
+
+Media preparation follows successful project publication and is a
+separate explicit state: source saved, playback preparing, ready,
+or unavailable/retry. Only copy the verified original WAV bytes,
+not a browser re-upload or unrelated asset. Preserve the saved
+project if preparation fails. Use existing media jobs and revision
+synchronization; test a lost response after publication and after
+media registration. No duplicate media imports on recovery.
+Do not claim "ready" before observable job state confirms it.
+
+## Acceptance and rejection
+
+RED first: expiry at boundary using injectable monotonic clock,
+no project on preview, bounded payload, one in-flight commit,
+same preview replays same project, unknown outcome never creates
+a duplicate, wrong identity and altered bytes rejected, restart
+status recovery, failed media leaves a usable score and original
+evidence. Preserve ordinary GP workflows and legacy audio-draft.
+Hosted full CI, browser accessibility checks, timing/RSS measurement,
+then separate musician pilot. No claim of generalization, calibrated
+uncertainty or user time savings without actual observations.
+
+Decision rationale: simplify the musician's workflow (Experience),
+reuse a verified representation rather than repeating expensive
+recognition (Capability), and make ambiguity explicit (Reliability).
+All choices are proposed, including memory and TTL limits. No
+implementation, independent security audit or visual acceptance yet.

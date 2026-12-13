@@ -198,3 +198,18 @@ migration or UI. Remaining tests: actual rename/ID collisions,
 SQLite-write failures, corrupted history, interrupted stage recovery,
 cross-process interference, power loss, and worst-case ledger size.
 Candidate has not passed GREEN yet.
+
+## A6b1 follow-up fault probes (test only)
+
+Add seven scenarios without changing the candidate implementation:
+rename failure, destination UUID collision, staged SQLite creation
+failure, restart with abandoned nested stage, restore with a divergent
+history origin, and restore with all origin fields equally malformed
+(null/list). The latter two distinguish shape validation from equality:
+matching invalid metadata must raise ValueError rather than leak an
+AttributeError. This is a static finding until RED is observed. The
+backup fixtures recompute the archive manifest, not any trusted source.
+No changes to prior acceptance assertions. The orphan fixture proves
+only invisibility and cache-cleanup preservation, not automatic recovery
+or a real process interruption. A filesystem error injection is not a
+power-loss test. Pinned original implementation CI is separately tracked.
