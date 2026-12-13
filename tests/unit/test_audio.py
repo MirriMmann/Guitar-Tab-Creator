@@ -3,7 +3,7 @@ import threading
 import numpy as np
 import pytest
 
-from tab_refiner.audio import AudioConfig, extract_features, frequency_midi, midi_frequency
+from tab_refiner.audio import AudioConfig, extract_features, frequency_midi, midi_frequency, segment_frames
 from tab_refiner.media import Cancelled
 
 
@@ -97,3 +97,49 @@ def test_low_bass_notes_retain_fundamental_and_octave(midi):
     result = extract_features(samples, AudioConfig(fmin=25.0, fmax=800.0))
     assert len(result["observations"]) == 1
     assert abs(result["observations"][0]["midi"] - midi) < 0.5
+
+
+@pytest.mark.parametrize("midi", [38, 63])
+@pytest.mark.parametrize("third_partial", [0.0, 0.25])
+def test_overtone_needs_odd_partial_to_prefer_lower_octave(midi, third_partial):
+    t = np.arange(44100) / 44100
+    f = float(midi_frequency(midi))
+    samples = (np.sin(4 * np.pi * f * t) + third_partial * np.sin(6 * np.pi * f * t)) * 0.4
+    samples *= np.clip((t - 0.18) / 0.008, 0, 1) * np.clip((0.8 - t) / 0.03, 0, 1)
+    result = extract_features(samples.astype(np.float32), AudioConfig(fmin=30.0))
+    assert len(result["observations"]) == 1
+    note = result["observations"][0]
+    assert note["midi"] == pytest.approx(midi if third_partial else midi + 12, abs=0.5)
+    assert midi + 12 in note["alternatives"]
+
+
+def test_attack_after_voiced_run_cannot_make_zero_duration():
+    frames = [
+        {"midi": 40 if i < 5 else None, "periodicity": 0.99, "rms": 0.1, "candidates": []} for i in range(13)
+    ]
+    flux = np.zeros(13)
+    flux[5] = 1
+    result = segment_frames(frames, flux, 0, 10_000)
+    assert len(result) == 1
+    assert result[0]["onset_us"] == 0
+    assert result[0]["offset_us"] == 50_000
+
+
+def test_delayed_bass_periodicity_uses_earlier_attack_once():
+    frames = [
+        {
+            "midi": 40 if 20 <= i < 30 or 40 <= i < 50 else None,
+            "periodicity": 0.98,
+            "rms": 0.1,
+            "candidates": [],
+        }
+        for i in range(55)
+    ]
+    novelty = np.zeros(110)
+    novelty[12] = 1
+    novelty[39] = 0.4
+    novelty[59] = 0.9
+    result = segment_frames(frames, np.zeros(55), 0, 10_000, novelty=novelty)
+    assert [note["onset_us"] for note in result] == [60_000, 295_000]
+    assert all(note["offset_us"] > note["onset_us"] for note in result)
+    assert result[0]["offset_us"] <= result[1]["onset_us"]

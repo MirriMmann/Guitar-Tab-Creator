@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from .alignment import ALIGNMENT_VERSION, compare_draft
+from .audio import ALGORITHM as AUDIO_ALGORITHM
 from .audio import AudioConfig, analyze_asset, check_cancel, midi_frequency
 from .automatic_hand import analyze_hand
 from .domain import events_with_time, rational_value, validate_anchors
@@ -23,6 +24,7 @@ from .worker import execute
 def fingerprint(state):
     data = {
         "alignment_algorithm": ALIGNMENT_VERSION,
+        "audio_algorithm": AUDIO_ALGORITHM,
         "score": state["score"]["score_json"],
         "track": state["selected_track"],
         "frets": state["fret_count"],

@@ -1,0 +1,576 @@
+{
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "scope": "Fixed development labels from stage 6.14. The full source run checks span validity only.",
+  "real_seed": {
+    "before": {
+      "algorithm": "audio-baseline-2.4",
+      "onset": {
+        "matched": 29,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.8285714285714286,
+        "recall": 0.7631578947368421,
+        "f1": 0.7945205479452054
+      },
+      "pitch_onset": {
+        "matched": 28,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.8,
+        "recall": 0.7368421052631579,
+        "f1": 0.7671232876712328
+      },
+      "candidate_recall": 0.7631578947368421,
+      "octave_errors": 0
+    },
+    "after": {
+      "algorithm": "audio-baseline-6.15.1",
+      "onset": {
+        "matched": 33,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.9428571428571428,
+        "recall": 0.868421052631579,
+        "f1": 0.9041095890410958
+      },
+      "pitch_onset": {
+        "matched": 33,
+        "predicted": 35,
+        "references": 38,
+        "precision": 0.9428571428571428,
+        "recall": 0.868421052631579,
+        "f1": 0.9041095890410958
+      },
+      "candidate_recall": 0.868421052631579,
+      "octave_errors": 0
+    },
+    "per_clip": [
+      {
+        "id": "bass-finger-full-melody",
+        "before": {
+          "onset": {
+            "matched": 1,
+            "predicted": 1,
+            "references": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 1,
+            "predicted": 1,
+            "references": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        },
+        "after": {
+          "onset": {
+            "matched": 1,
+            "predicted": 1,
+            "references": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 1,
+            "predicted": 1,
+            "references": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        }
+      },
+      {
+        "id": "bass-pick-full-melody",
+        "before": {
+          "onset": {
+            "matched": 9,
+            "predicted": 15,
+            "references": 18,
+            "precision": 0.6,
+            "recall": 0.5,
+            "f1": 0.5454545454545454
+          },
+          "pitch_onset": {
+            "matched": 8,
+            "predicted": 15,
+            "references": 18,
+            "precision": 0.5333333333333333,
+            "recall": 0.4444444444444444,
+            "f1": 0.48484848484848486
+          },
+          "candidate_recall": 0.5,
+          "octave_errors": 0
+        },
+        "after": {
+          "onset": {
+            "matched": 13,
+            "predicted": 15,
+            "references": 18,
+            "precision": 0.8666666666666667,
+            "recall": 0.7222222222222222,
+            "f1": 0.7878787878787878
+          },
+          "pitch_onset": {
+            "matched": 13,
+            "predicted": 15,
+            "references": 18,
+            "precision": 0.8666666666666667,
+            "recall": 0.7222222222222222,
+            "f1": 0.7878787878787878
+          },
+          "candidate_recall": 0.7222222222222222,
+          "octave_errors": 0
+        }
+      },
+      {
+        "id": "first-easy-two-notes",
+        "before": {
+          "onset": {
+            "matched": 2,
+            "predicted": 2,
+            "references": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 2,
+            "predicted": 2,
+            "references": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        },
+        "after": {
+          "onset": {
+            "matched": 2,
+            "predicted": 2,
+            "references": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 2,
+            "predicted": 2,
+            "references": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        }
+      },
+      {
+        "id": "second-medium-temp-test",
+        "before": {
+          "onset": {
+            "matched": 11,
+            "predicted": 11,
+            "references": 11,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 11,
+            "predicted": 11,
+            "references": 11,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        },
+        "after": {
+          "onset": {
+            "matched": 11,
+            "predicted": 11,
+            "references": 11,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 11,
+            "predicted": 11,
+            "references": 11,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        }
+      },
+      {
+        "id": "third-hard-full-melody",
+        "before": {
+          "onset": {
+            "matched": 6,
+            "predicted": 6,
+            "references": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 6,
+            "predicted": 6,
+            "references": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        },
+        "after": {
+          "onset": {
+            "matched": 6,
+            "predicted": 6,
+            "references": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "pitch_onset": {
+            "matched": 6,
+            "predicted": 6,
+            "references": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "candidate_recall": 1.0,
+          "octave_errors": 0
+        }
+      }
+    ]
+  },
+  "full_source_duration_diagnostics": {
+    "before": 2,
+    "after": 0,
+    "after_clips": 5
+  },
+  "synthetic": {
+    "before": {
+      "algorithm": "audio-baseline-2.4",
+      "conditions": {
+        "clean": {
+          "clips": 12,
+          "audio_seconds": 44.14,
+          "cpu_elapsed_seconds": 9.02,
+          "counts": {
+            "true_notes": 72,
+            "predicted_notes": 71,
+            "onset_tp": 71,
+            "pitch_onset_tp": 71,
+            "pitch_onset_offset_tp": 35,
+            "voiced_frames": 2559,
+            "answered_frames": 2559,
+            "accurate_frames": 2559,
+            "octave_errors": 0,
+            "wrong_draft_events": 36,
+            "proposals": 35,
+            "correct_proposals": 35,
+            "strong_proposals": 35,
+            "correct_strong": 35
+          },
+          "metrics": {
+            "f0_accuracy_50c": 1.0,
+            "f0_coverage": 1.0,
+            "octave_error_rate": 0.0,
+            "proposal_precision": 1.0,
+            "correct_error_coverage": 0.9722,
+            "strong_precision": 1.0,
+            "strong_precision_wilson95": [
+              0.9011,
+              1.0
+            ],
+            "strong_error_coverage": 0.9722,
+            "onset": {
+              "precision": 1.0,
+              "recall": 0.9861,
+              "f1": 0.993
+            },
+            "pitch_onset": {
+              "precision": 1.0,
+              "recall": 0.9861,
+              "f1": 0.993
+            },
+            "pitch_onset_offset": {
+              "precision": 0.493,
+              "recall": 0.4861,
+              "f1": 0.4895
+            }
+          },
+          "strong_criterion_evaluable": false
+        },
+        "distorted": {
+          "clips": 8,
+          "audio_seconds": 28.68,
+          "cpu_elapsed_seconds": 5.18,
+          "counts": {
+            "true_notes": 48,
+            "predicted_notes": 48,
+            "onset_tp": 48,
+            "pitch_onset_tp": 48,
+            "pitch_onset_offset_tp": 47,
+            "voiced_frames": 1625,
+            "answered_frames": 1625,
+            "accurate_frames": 1625,
+            "octave_errors": 0,
+            "wrong_draft_events": 24,
+            "proposals": 24,
+            "correct_proposals": 24,
+            "strong_proposals": 24,
+            "correct_strong": 24
+          },
+          "metrics": {
+            "f0_accuracy_50c": 1.0,
+            "f0_coverage": 1.0,
+            "octave_error_rate": 0.0,
+            "proposal_precision": 1.0,
+            "correct_error_coverage": 1.0,
+            "strong_precision": 1.0,
+            "strong_precision_wilson95": [
+              0.862,
+              1.0
+            ],
+            "strong_error_coverage": 1.0,
+            "onset": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "pitch_onset": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "pitch_onset_offset": {
+              "precision": 0.9792,
+              "recall": 0.9792,
+              "f1": 0.9792
+            }
+          },
+          "strong_criterion_evaluable": false
+        },
+        "mix": {
+          "clips": 12,
+          "audio_seconds": 44.0,
+          "cpu_elapsed_seconds": 11.33,
+          "counts": {
+            "true_notes": 72,
+            "predicted_notes": 132,
+            "onset_tp": 37,
+            "pitch_onset_tp": 36,
+            "pitch_onset_offset_tp": 20,
+            "voiced_frames": 2530,
+            "answered_frames": 2530,
+            "accurate_frames": 1586,
+            "octave_errors": 125,
+            "wrong_draft_events": 36,
+            "proposals": 20,
+            "correct_proposals": 12,
+            "strong_proposals": 0,
+            "correct_strong": 0
+          },
+          "metrics": {
+            "f0_accuracy_50c": 0.6269,
+            "f0_coverage": 1.0,
+            "octave_error_rate": 0.0494,
+            "proposal_precision": 0.6,
+            "correct_error_coverage": 0.3333,
+            "strong_precision": null,
+            "strong_precision_wilson95": null,
+            "strong_error_coverage": 0.0,
+            "onset": {
+              "precision": 0.2803,
+              "recall": 0.5139,
+              "f1": 0.3627
+            },
+            "pitch_onset": {
+              "precision": 0.2727,
+              "recall": 0.5,
+              "f1": 0.3529
+            },
+            "pitch_onset_offset": {
+              "precision": 0.1515,
+              "recall": 0.2778,
+              "f1": 0.1961
+            }
+          },
+          "strong_criterion_evaluable": false
+        }
+      }
+    },
+    "after": {
+      "algorithm": "audio-baseline-6.15.1",
+      "conditions": {
+        "clean": {
+          "clips": 12,
+          "audio_seconds": 44.14,
+          "cpu_elapsed_seconds": 9.43,
+          "counts": {
+            "true_notes": 72,
+            "predicted_notes": 71,
+            "onset_tp": 71,
+            "pitch_onset_tp": 71,
+            "pitch_onset_offset_tp": 35,
+            "voiced_frames": 2559,
+            "answered_frames": 2559,
+            "accurate_frames": 2559,
+            "octave_errors": 0,
+            "wrong_draft_events": 36,
+            "proposals": 35,
+            "correct_proposals": 35,
+            "strong_proposals": 35,
+            "correct_strong": 35
+          },
+          "metrics": {
+            "f0_accuracy_50c": 1.0,
+            "f0_coverage": 1.0,
+            "octave_error_rate": 0.0,
+            "proposal_precision": 1.0,
+            "correct_error_coverage": 0.9722,
+            "strong_precision": 1.0,
+            "strong_precision_wilson95": [
+              0.9011,
+              1.0
+            ],
+            "strong_error_coverage": 0.9722,
+            "onset": {
+              "precision": 1.0,
+              "recall": 0.9861,
+              "f1": 0.993
+            },
+            "pitch_onset": {
+              "precision": 1.0,
+              "recall": 0.9861,
+              "f1": 0.993
+            },
+            "pitch_onset_offset": {
+              "precision": 0.493,
+              "recall": 0.4861,
+              "f1": 0.4895
+            }
+          },
+          "strong_criterion_evaluable": false
+        },
+        "distorted": {
+          "clips": 8,
+          "audio_seconds": 28.68,
+          "cpu_elapsed_seconds": 4.46,
+          "counts": {
+            "true_notes": 48,
+            "predicted_notes": 48,
+            "onset_tp": 48,
+            "pitch_onset_tp": 48,
+            "pitch_onset_offset_tp": 47,
+            "voiced_frames": 1625,
+            "answered_frames": 1625,
+            "accurate_frames": 1625,
+            "octave_errors": 0,
+            "wrong_draft_events": 24,
+            "proposals": 24,
+            "correct_proposals": 24,
+            "strong_proposals": 24,
+            "correct_strong": 24
+          },
+          "metrics": {
+            "f0_accuracy_50c": 1.0,
+            "f0_coverage": 1.0,
+            "octave_error_rate": 0.0,
+            "proposal_precision": 1.0,
+            "correct_error_coverage": 1.0,
+            "strong_precision": 1.0,
+            "strong_precision_wilson95": [
+              0.862,
+              1.0
+            ],
+            "strong_error_coverage": 1.0,
+            "onset": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "pitch_onset": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "pitch_onset_offset": {
+              "precision": 0.9792,
+              "recall": 0.9792,
+              "f1": 0.9792
+            }
+          },
+          "strong_criterion_evaluable": false
+        },
+        "mix": {
+          "clips": 12,
+          "audio_seconds": 44.0,
+          "cpu_elapsed_seconds": 10.59,
+          "counts": {
+            "true_notes": 72,
+            "predicted_notes": 132,
+            "onset_tp": 38,
+            "pitch_onset_tp": 37,
+            "pitch_onset_offset_tp": 20,
+            "voiced_frames": 2530,
+            "answered_frames": 2530,
+            "accurate_frames": 1586,
+            "octave_errors": 125,
+            "wrong_draft_events": 36,
+            "proposals": 20,
+            "correct_proposals": 12,
+            "strong_proposals": 0,
+            "correct_strong": 0
+          },
+          "metrics": {
+            "f0_accuracy_50c": 0.6269,
+            "f0_coverage": 1.0,
+            "octave_error_rate": 0.0494,
+            "proposal_precision": 0.6,
+            "correct_error_coverage": 0.3333,
+            "strong_precision": null,
+            "strong_precision_wilson95": null,
+            "strong_error_coverage": 0.0,
+            "onset": {
+              "precision": 0.2879,
+              "recall": 0.5278,
+              "f1": 0.3725
+            },
+            "pitch_onset": {
+              "precision": 0.2803,
+              "recall": 0.5139,
+              "f1": 0.3627
+            },
+            "pitch_onset_offset": {
+              "precision": 0.1515,
+              "recall": 0.2778,
+              "f1": 0.1961
+            }
+          },
+          "strong_criterion_evaluable": false
+        }
+      }
+    }
+  }
+}

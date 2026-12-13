@@ -50,7 +50,11 @@ def pitch_hypotheses(observation, frames, group, state):
             ]
             if near:
                 candidates.append(max(near, key=lambda c: c["score"]))
-        supported = [c for c in candidates if c["periodicity"] >= 0.9 and c["score"] >= 0.65]
+        supported = [
+            c
+            for c in candidates
+            if c["periodicity"] >= 0.9 and (c["score"] >= 0.65 or c.get("lower_octave_evidence"))
+        ]
         coverage = len(supported) / max(1, len(frames))
         harmonic_support = median(c["harmonic"] for c in supported) if supported else 0
         # This is one PCM source, not independent agreement or a probability.

@@ -14,7 +14,7 @@ from scipy import fft, signal
 from .domain import StrictModel
 from .media import Cancelled, binaries, run_process
 
-ALGORITHM = "audio-baseline-2.4"
+ALGORITHM = "audio-baseline-6.15.1"
 RATE = 22050
 HOP = 220  # actual 9.977 ms, never rounded to a nominal 10 ms in timestamps
 WINDOW = 4096
@@ -50,7 +50,7 @@ def check_cancel(cancel):
         raise Cancelled("Анализ отменён")
 
 
-def yin_candidates(frame: np.ndarray, fmin: float, fmax: float):
+def yin_candidates(frame: np.ndarray, fmin: float, fmax: float, *, include_lower_octave=False):
     """Fixed integration window and cumulative mean normalised difference (YIN)."""
     frame = frame - np.mean(frame)
     if np.mean(frame**2) < 1e-10:
@@ -72,8 +72,15 @@ def yin_candidates(frame: np.ndarray, fmin: float, fmax: float):
     good = [int(t) for t in troughs if cmnd[t] < 0.18]
     first = good[0] if good else int(troughs[np.argmin(cmnd[troughs])])
     ordered = [first] + [int(t) for t in sorted(troughs, key=lambda t: cmnd[t]) if t != first]
+    selected = ordered[:4]
+    if include_lower_octave:
+        # Other integer multiples can occupy the best troughs. Keep the measured
+        # octave below the leading candidate available for a spectral check.
+        octave = next((int(t) for t in ordered if abs(t / first - 2) < 0.045 and cmnd[t] <= 0.12), None)
+        if octave is not None and octave not in selected:
+            selected.append(octave)
     result = []
-    for rank, t in enumerate(ordered[:4]):
+    for rank, t in enumerate(selected):
         a, b, c = cmnd[t - 1 : t + 2]
         shift = 0.5 * (a - c) / (a - 2 * b + c) if abs(a - 2 * b + c) > 1e-12 else 0
         frequency = RATE / (t + np.clip(shift, -0.5, 0.5))
@@ -89,6 +96,23 @@ def harmonic_scores(spectrum, frequencies):
     weights = partials**-0.8
     total = np.sum(support * weights, axis=1)
     return total * (0.5 + 0.5 * support[:, 0] / np.maximum(np.max(support, axis=1), 1e-12))
+
+
+def octave_evidence(spectrum, fundamental, strongest):
+    """Check odd partials that an octave above cannot explain."""
+    bins = np.arange(len(spectrum)) * RATE / WINDOW
+    targets = fundamental * np.array([1, 2, 3, 5])
+    levels = np.interp(targets, bins, spectrum, right=0)
+    if levels[1] < strongest * 0.25:
+        return False
+    # Compare to neighboring bins to distinguish a peak from a broad noise floor.
+    distance = min(fundamental * 0.35, 20)
+    sides = np.maximum(
+        np.interp(targets - distance, bins, spectrum),
+        np.interp(targets + distance, bins, spectrum, right=0),
+    )
+    odd = [0, 2, 3]
+    return bool(np.any((levels[odd] >= strongest * 0.12) & (levels[odd] >= sides[odd] * 1.35)))
 
 
 def choose_channel(samples, config):
@@ -170,41 +194,124 @@ def smooth_path(frames):
             frames[i]["midi"] = float(np.median(nearby))
 
 
-def segment_frames(frames, flux, start_us, step_us, *, bounded_onset=False):
+def attack_flux(mono):
+    """Positive spectral changes on a shorter window than the pitch estimator."""
+    size, hop = 512, HOP // 2
+    padded = np.pad(mono, size // 2)
+    windows = np.lib.stride_tricks.sliding_window_view(padded, size)
+    result = np.empty(math.ceil(len(mono) / hop))
+    window = signal.windows.hann(size, sym=False)
+    previous = np.zeros((2, 143))
+    # Bound the working arrays on long recordings.
+    for start in range(0, len(result), 512):
+        stop = min(start + 512, len(result))
+        spectra = np.abs(fft.rfft(windows[start * hop : stop * hop : hop] * window, axis=1))
+        spectra = np.log1p(spectra[:, 2:145] * 20)
+        lagged = np.concatenate((previous, spectra))
+        older = lagged[:-2]
+        neighbours = np.pad(older, ((0, 0), (1, 1)), mode="edge")
+        upper = np.maximum(np.maximum(neighbours[:, :-2], older), neighbours[:, 2:])
+        result[start:stop] = np.mean(np.maximum(0, spectra - upper), axis=1)
+        previous = lagged[-2:]
+    # There is no known preceding audio at the left edge of a crop.
+    result[:2] = 0
+    return result
+
+
+def low_attack(attack_peaks, novelty, first, last, previous_onset, step_us):
+    """Associate a transient with a low note whose periodicity can settle late."""
+    begin = max(previous_onset + 1, first * 2 - round(360_000 / step_us))
+    end = min(last * 2, first * 2 + round(50_000 / step_us))
+    peaks = attack_peaks[np.searchsorted(attack_peaks, begin) : np.searchsorted(attack_peaks, end, "right")]
+    if not len(peaks):
+        return None
+    distance = (first * 2 - peaks) * step_us / 2
+    weights = novelty[peaks] / (1 + np.abs(distance) / 120_000)
+    return int(peaks[np.argmax(weights)])
+
+
+def segment_frames(frames, flux, start_us, step_us, *, bounded_onset=True, novelty=None):
     """Pitch changes and independently measured flux split observations, not GP notes."""
     if not frames:
         return []
     peaks, _ = signal.find_peaks(
         flux, distance=max(1, round(0.09e6 / step_us)), prominence=max(0.05, float(np.median(flux) * 1.5))
     )
+    attack_peaks = (
+        signal.find_peaks(
+            novelty,
+            distance=max(1, round(140_000 / step_us)),
+            height=max(0.22, float(np.quantile(novelty, 0.97)) * 0.6),
+            prominence=0.12,
+        )[0]
+        if novelty is not None and len(novelty)
+        else np.empty(0, dtype=int)
+    )
     segments, active, gap = [], [], 0
+    previous_onset = -1
 
     def finish():
+        nonlocal previous_onset
         if len(active) < 5:
             return
         values = [frames[i]["midi"] for i in active]
         midi = float(np.median(values))
+        periodicity = float(np.median([frames[i]["periodicity"] for i in active]))
+        octave_support = [
+            candidate
+            for i in active
+            for candidate in frames[i]["candidates"]
+            if candidate.get("lower_octave_evidence") and abs(candidate["midi"] - (midi - 12)) <= 0.6
+        ]
+        if len(octave_support) >= max(5, len(active) * 0.7):
+            # Decide across the observation so a changing overtone balance
+            # during one sustained note cannot by itself split an attack.
+            values = [candidate["midi"] for candidate in octave_support]
+            midi = float(np.median(values))
+            periodicity = float(np.median([candidate["periodicity"] for candidate in octave_support]))
         first, last = active[0], active[-1]
-        near = [int(p) for p in peaks if (not bounded_onset or p <= last) and abs(p - first) * step_us < 100000]
-        onset = min(near, key=lambda p: abs(p - first)) if near else first
+        near = [
+            int(p) for p in peaks if (not bounded_onset or p <= last) and abs(p - first) * step_us < 100000
+        ]
+        onset = 2 * (min(near, key=lambda p: abs(p - first)) if near else first)
+        if novelty is not None and midi <= 52:
+            refined = low_attack(attack_peaks, novelty, first, last, previous_onset, step_us)
+            if refined is not None:
+                onset = refined
+        if onset <= previous_onset:
+            onset = first * 2
+        onset_us = round(start_us + onset * step_us / 2)
+        if segments and segments[-1]["offset_us"] > onset_us:
+            segments[-1]["offset_us"] = onset_us
+        previous_onset = onset
         candidates = {}
         for i in active:
+            per_pitch = {}
             for c in frames[i]["candidates"]:
                 if c["midi"] is not None:
                     key = round(c["midi"])
-                    candidates[key] = candidates.get(key, 0) + c["score"]
-        alternatives = sorted(candidates, key=candidates.get, reverse=True)[:3]
+                    # Subharmonic troughs with little spectral energy rank below
+                    # candidates supported both by the waveform and spectrum.
+                    weight = c["score"] * (0.25 + 0.75 * min(1, c.get("harmonic", 1)))
+                    per_pitch[key] = max(per_pitch.get(key, 0), weight)
+            for key, weight in per_pitch.items():
+                candidates[key] = candidates.get(key, 0) + weight
+        alternatives = [round(midi)]
+        alternatives.extend(
+            k for k in sorted(candidates, key=candidates.get, reverse=True) if k != round(midi)
+        )
+        alternatives = alternatives[:3]
         segments.append(
             {
                 "id": f"obs-{len(segments)}",
-                "onset_us": round(start_us + onset * step_us),
+                "onset_us": onset_us,
                 "offset_us": round(start_us + (last + 1) * step_us),
                 "midi": midi,
                 "spread_cents": float(np.quantile(np.abs(np.asarray(values) - midi), 0.8) * 100),
-                "periodicity": float(np.median([frames[i]["periodicity"] for i in active])),
+                "periodicity": periodicity,
                 "frames": len(active),
                 "alternatives": alternatives,
-                "onset_strength": float(flux[onset]),
+                "onset_strength": float(flux[onset // 2]),
             }
         )
 
@@ -289,17 +396,33 @@ def extract_features(
         flux.append(float(np.mean(np.maximum(0, small - previous))))
         previous = small
         candidates = []
-        raw = yin_candidates(frame, config.fmin, config.fmax) if rms > noise else []
+        raw = (
+            yin_candidates(
+                frame, config.fmin, config.fmax, include_lower_octave=config.profile == "mono-clean"
+            )
+            if rms > noise
+            else []
+        )
         if raw:
             support = harmonic_scores(spectrum, [r[0] for r in raw])
+            strongest = max(float(np.max(spectrum)), 1e-12)
+            leading_frequency, leading_periodicity, _ = raw[0]
             for (frequency, periodicity, rank), harmonic in zip(raw, support):
+                lower_octave = (
+                    config.profile == "mono-clean"
+                    and rank > 0
+                    and abs(leading_frequency / frequency - 2) < 0.045
+                    and periodicity >= max(0.90, leading_periodicity + 0.012)
+                    and octave_evidence(spectrum, frequency, strongest)
+                )
                 # YIN evidence is retained independently of the draft register.
                 candidates.append(
                     {
                         "midi": float(frequency_midi(frequency * pitch_scale, config.a4)),
                         "periodicity": periodicity,
-                        "harmonic": float(harmonic / max(np.max(spectrum), 1e-12)),
+                        "harmonic": float(harmonic / strongest),
                         "score": max(0.01, periodicity - rank * 0.12),
+                        **({"lower_octave_evidence": True} if lower_octave else {}),
                     }
                 )
         if config.profile == "mix" and rms > noise:
@@ -362,7 +485,9 @@ def extract_features(
     flux = flux / max(float(np.quantile(flux, 0.98)), 1e-9)
     smooth_path(frames)
     step_us = HOP / RATE * time_scale * 1e6
-    observations = segment_frames(frames, flux, start_us, step_us)
+    observations = segment_frames(
+        frames, flux, start_us, step_us, novelty=attack_flux(mono) if config.profile == "mono-clean" else None
+    )
     stable = [f["midi"] for f in frames if f["midi"] is not None and f["periodicity"] > 0.9]
     residuals = [m - round(m) for m in stable if abs(m - round(m)) < 0.35]
     return {
