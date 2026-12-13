@@ -109,4 +109,27 @@ test('automatic hand analysis is explicit, preserves baseline candidates and rep
   await expect(page.locator('.fingeringPaths')).toContainText('Контакт пальца не подтверждён');
   await expect(page.locator('.analysisSummary').first()).toContainText('Источники результата: звук + видео · автоматическая область');
   await page.screenshot({path:resolve(folder,'automatic-review.png'),fullPage:true});
+  // Simulate a visible tip to verify display and seek independently of the real-video detector.
+  await page.route(/\/api\/v1\/projects\/[^/]+\/analyses\/[^/?]+\?performance=true$/, async route=>{
+    const response=await route.fetch();
+    const analysis=await response.json();
+    if(analysis.fusion?.segments.length){
+      analysis.fusion.segments[0].visual.contact={
+        status:'possible',time_us:1_234_000,occluded_strings:[1],
+        candidates:[{string:1,physical_fret:5}],
+      };
+      analysis.fusion.automatic_hand.summary.contact_possible_frames=2;
+    }
+    await route.fulfill({response,json:analysis});
+  });
+  await page.reload();
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  const frame=page.getByRole('button',{name:'Кадр 1.234 с',exact:true});
+  await expect(frame).toBeVisible();
+  await expect(page.locator('.fingeringPaths')).toContainText('Возможное прижатие — 1 струна · 5 физ. лад');
+  await frame.click();
+  await expect(page.locator('.timecode')).toContainText('1.234');
+  await expect(proposal.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  expect(await (await page.request.get(`/api/v1/projects/${pid}`)).json()).toEqual(before);
+
 });

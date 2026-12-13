@@ -10,11 +10,11 @@ import cv2
 import numpy as np
 
 from .audio import check_cancel
+from .finger_contact import contact_observation, contact_pairs, fingertip_locations, source_resolution
 from .vision import TrackingConfig, iter_video, video_asset
 
-ALGORITHM = "visible-hand-range-6.16.2"
+ALGORITHM = "visible-hand-range-6.17.3"
 NECK_MARGIN = 0.6
-CONTACT_REASON = "Перекрытие струны на изображении не доказывает прижатие; контакт не установлен"
 
 
 def unknown(reason):
@@ -22,7 +22,7 @@ def unknown(reason):
         "status": "unknown",
         "weight": 0.0,
         "reason": reason,
-        "contact": {"status": "unknown", "reason": CONTACT_REASON, "occluded_strings": []},
+        "contact": contact_observation(),
     }
 
 
@@ -50,8 +50,9 @@ def detect_hand(rectified, min_fret, max_fret, string_positions):
     return hand_from_mask(mask, min_fret, max_fret, string_positions)
 
 
-def detect_edge_hand(rectified, min_fret, max_fret, string_positions):
-    """Look for a local chroma change that crosses a tracked edge of the neck."""
+def edge_skin_mask(rectified):
+    """Local chroma change against each row of the board."""
+
     rows = len(rectified)
     top = round(NECK_MARGIN / (1 + 2 * NECK_MARGIN) * (rows - 1))
     bottom = rows - top
@@ -65,7 +66,12 @@ def detect_edge_hand(rectified, min_fret, max_fret, string_positions):
     spread = np.median(np.abs(band - value[:, None]), axis=1)
     threshold = np.pad(value + np.maximum(4.0, 3 * spread), (top, rows - bottom), mode="edge")
     mask = ((chroma >= threshold[:, None]) & (red >= 133) & (light >= 40)).astype(np.uint8)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 3), np.uint8))
+    return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 3), np.uint8)), top, bottom
+
+
+def detect_edge_hand(rectified, min_fret, max_fret, string_positions, *, skin=None):
+    """Look for a local chroma change that crosses a tracked edge of the neck."""
+    mask, top, bottom = edge_skin_mask(rectified) if skin is None else skin
     _, labels = cv2.connectedComponents(mask)
     # A similar-coloured patch beside the instrument is insufficient. A connected
     # region must extend from just outside a neck edge into the string band.
@@ -139,7 +145,7 @@ def hand_from_mask(mask, min_fret, max_fret, string_positions):
         "max_fret": hi,
         "coverage": round(coverage, 4),
         "reason": "Видимая область похожего на кожу цвета; нужна проверка",
-        "contact": {"status": "unknown", "reason": CONTACT_REASON, "occluded_strings": occluded},
+        "contact": contact_observation(occluded),
     }
 
 
@@ -188,13 +194,24 @@ class TemporalHand:
         if hi - lo > 8:
             self.history.clear()
             return unknown("Смена позиции руки")
+        # A possible fingertip must recur in two fresh observations. Missing
+        # samples, a change of position and a lost calibration empty history.
+        older, latest = self.history[-2]["contact"], estimate["contact"]
+        pairs = contact_pairs(older) & contact_pairs(latest)
+        reason = (
+            "Положение кончика ещё не подтверждено в соседнем кадре"
+            if latest["status"] == "possible"
+            else latest["reason"]
+        )
+        contact = contact_observation(latest["occluded_strings"], pairs, reason)
         return {
             **estimate,
             "status": "visible_range",
             "weight": 0.5,
             "min_fret": lo,
             "max_fret": hi,
-            "reason": f"Автоматическая область физических ладов {lo}–{hi}; струна и контакт не установлены",
+            "reason": f"Автоматическая область физических ладов {lo}–{hi}",
+            "contact": contact,
         }
 
 
@@ -225,19 +242,23 @@ def automatic_range_evidence(report, start_us, end_us):
     lo, hi = min(f["min_fret"] for f in selected), max(f["max_fret"] for f in selected)
     if hi - lo > 8:
         return unknown("Неопределённый диапазон руки")
+    # Report the earliest actual frame in this audio interval with a recurring
+    # tip. The card explicitly shows its timestamp. This is display evidence only.
+    observed = next(
+        (f for f in selected if f["time_us"] >= start_us and f["contact"]["status"] == "possible"),
+        None,
+    )
+    occluded = sorted(set.intersection(*(set(f["contact"]["occluded_strings"]) for f in selected)))
+    contact = contact_observation(occluded)
+    if observed is not None:
+        contact = {**observed["contact"], "time_us": observed["time_us"]}
     return {
         "weight": 0.5,
         "source": "automatic_visible_range",
         "min_fret": lo,
         "max_fret": hi,
-        "reason": f"Автоматическая область физических ладов {lo}–{hi}; контакт не установлен",
-        "contact": {
-            "status": "unknown",
-            "reason": CONTACT_REASON,
-            "occluded_strings": sorted(
-                set.intersection(*(set(f["contact"]["occluded_strings"]) for f in selected))
-            ),
-        },
+        "reason": f"Автоматическая область физических ладов {lo}–{hi}",
+        "contact": contact,
     }
 
 
@@ -267,9 +288,31 @@ def valid_cache(result, key, frames):
         contact = a.get("contact", {})
         if not isinstance(contact, dict):
             return False
-        if contact.get("status") != "unknown" or not isinstance(contact.get("occluded_strings"), list):
+        if contact.get("status") not in ("unknown", "possible") or not isinstance(
+            contact.get("occluded_strings"), list
+        ):
             return False
         if any(type(s) is not int or not 1 <= s <= 6 for s in contact["occluded_strings"]):
+            return False
+        candidates = contact.get("candidates")
+        possible = contact["status"] == "possible"
+        if (
+            not isinstance(candidates, list)
+            or len(candidates) > 6
+            or bool(candidates) != possible
+            or (possible and not visible)
+            or not isinstance(contact.get("reason"), str)
+        ):
+            return False
+        for candidate in candidates:
+            if not isinstance(candidate, dict) or set(candidate) != {"string", "physical_fret"}:
+                return False
+            string, fret = candidate["string"], candidate["physical_fret"]
+            if type(string) is not int or type(fret) is not int:
+                return False
+            if not 1 <= string <= 6 or not max(1, a["min_fret"]) <= fret <= a["max_fret"]:
+                return False
+        if len(contact_pairs(contact)) != len(candidates):
             return False
     summary = result.get("summary", {})
     if not isinstance(summary, dict):
@@ -278,6 +321,8 @@ def valid_cache(result, key, frames):
         summary.get("frames") == len(frames)
         and summary.get("contact_confirmed_frames") == 0
         and summary.get("visible_frames") == sum(f["weight"] > 0 for f in cached)
+        and summary.get("contact_possible_frames")
+        == sum(f["contact"]["status"] == "possible" for f in cached)
         and isinstance(result.get("warnings"), list)
     )
 
@@ -290,18 +335,40 @@ def observe_hand(image, frame, calibration):
     positions = calibration["string_positions"]
     inputs = (image, frame["matrix"], lo, hi, frame.get("plane_taper", 0), calibration.get("exclusions", []))
     core = rectify_neck(*inputs)
-    direct = detect_hand(core, lo, hi, positions)
-    if direct["status"] == "candidate":
-        return {**direct, "view": "strings"}
-    # Keep the original wide search on darker boards where a brightness change
-    # remains useful. Light wood and the hand can be similarly bright.
-    if np.median(cv2.cvtColor(core, cv2.COLOR_BGR2GRAY)) < 145:
+    estimate = {**detect_hand(core, lo, hi, positions), "view": "strings"}
+    # Keep the previous wide search on darker boards to preserve range coverage.
+    if estimate["status"] != "candidate" and np.median(cv2.cvtColor(core, cv2.COLOR_BGR2GRAY)) < 145:
         surroundings = rectify_neck(*inputs, vertical_margin=1.5)
-        legacy = detect_hand(surroundings, lo, hi, [(position + 1.5) / 4 for position in positions])
-        if legacy["status"] == "candidate":
-            return {**legacy, "view": "surroundings"}
+        estimate = {
+            **detect_hand(surroundings, lo, hi, [(p + 1.5) / 4 for p in positions]),
+            "view": "surroundings",
+        }
     edge = rectify_neck(*inputs, vertical_margin=NECK_MARGIN)
-    return detect_edge_hand(edge, lo, hi, positions)
+    skin = edge_skin_mask(edge)
+    if estimate["status"] != "candidate":
+        estimate = detect_edge_hand(edge, lo, hi, positions, skin=skin)
+    if estimate["status"] != "candidate":
+        return estimate
+    pairs = set()
+    low_resolution = False
+    mask, top, bottom = skin
+    for string, fret in fingertip_locations(edge, mask, top, bottom, positions, lo, hi):
+        if not estimate["min_fret"] <= fret <= estimate["max_fret"]:
+            continue
+        position = positions[string - 1]
+        nearest = min((p for p in positions if p != position), key=lambda p: abs(p - position))
+        if source_resolution(image.shape, frame, fret, position, nearest):
+            pairs.add((string, fret))
+        else:
+            low_resolution = True
+    reason = (
+        "Струны или границы лада слишком близки в исходном кадре"
+        if low_resolution
+        else "Кончик пальца и линия струны не различимы вместе"
+    )
+    occluded = estimate["contact"]["occluded_strings"]
+    estimate["contact"] = contact_observation(occluded, pairs if len(pairs) <= 6 else (), reason)
+    return estimate
 
 
 def analyze_hand(directory, state, tracking, cancel, progress):
@@ -381,6 +448,7 @@ def analyze_hand(directory, state, tracking, cancel, progress):
             "frames": len(frames),
             "visible_frames": sum(f["weight"] > 0 for f in result_frames),
             "contact_confirmed_frames": 0,
+            "contact_possible_frames": sum(f["contact"]["status"] == "possible" for f in result_frames),
         },
         "warnings": [
             "Область руки оценивается по цвету и краям грифа. Освещение, перекрытия и похожий фон могут исказить диапазон."
