@@ -26,7 +26,7 @@ from .vision import (
     video_asset,
 )
 
-ALGORITHM = "fingering-beam-6.18.3"
+ALGORITHM = "fingering-beam-6.19.1"
 ATTACK_WINDOW_US = 120_000
 CONTACT_BONUS = 0.06
 
@@ -400,7 +400,8 @@ def rank_existing_choices(proposal, selected, visual, capo):
 
 
 def combine(state, features, comparison, config, tracking, cancel, start_us, end_us, automatic=None):
-    groups = {g["id"]: g for g in draft_groups(state, start_us, end_us, config.alignment)}
+    mode = comparison["alignment"].get("mode", config.alignment)
+    groups = {g["id"]: g for g in draft_groups(state, start_us, end_us, mode)}
     observations = {o["id"]: o for o in features["observations"]}
     segments = []
     video_times = [f["time_us"] for f in automatic["frames"]] if automatic is not None else []
@@ -466,6 +467,18 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
     # can rank existing choices, never turn a blocked pitch into an accepted one.
     for proposal in comparison["proposals"]:
         segment = by_event.get(proposal["event_id"])
+        gap = proposal.get("gap")
+        if gap is not None and gap["status"] == "possible_missing_draft":
+            start, end = gap["start_us"], gap["end_us"]
+            visual = (
+                automatic_event_evidence(automatic, video_times, start, end)
+                if automatic is not None
+                else range_evidence(state, tracking, start, end)
+            )
+            proposal["visual_evidence"] = visual
+            proposal["alternatives"].sort(
+                key=lambda c: visual_distance(c["fret"], c["physical_fret"], visual)
+            )
         if proposal["kind"] != "pitch" or segment is None:
             continue
         capo = next(t["capo"] for t in state["score"]["tracks"] if t["index"] == state["selected_track"])

@@ -1,0 +1,399 @@
+{
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "algorithm": "draft-alignment-6.19.2",
+  "baseline": "draft-alignment-2.6",
+  "scope": "Identical saved full-recording features and drafts. Match scores use the frozen annotated fragments. Structural statuses cover full recordings and do not constitute accuracy against an annotated edit list.",
+  "reference_attacks": 38,
+  "score_and_sources_unchanged": true,
+  "video_kept_structural_candidates_and_review_policy": true,
+  "totals": {
+    "order": {
+      "6.18": {
+        "draft_gaps": 9,
+        "audio_gaps": 29,
+        "matched_onsets_in_labelled_fragment": 32,
+        "matched_pitch_and_onsets_in_labelled_fragment": 32,
+        "possible_missing_in_labelled_fragment": 0
+      },
+      "6.19": {
+        "draft_gaps": 9,
+        "audio_gaps": 29,
+        "matched_onsets_in_labelled_fragment": 32,
+        "matched_pitch_and_onsets_in_labelled_fragment": 32,
+        "possible_missing_in_labelled_fragment": 0
+      }
+    },
+    "rhythm": {
+      "6.18": {
+        "draft_gaps": 9,
+        "audio_gaps": 29,
+        "matched_onsets_in_labelled_fragment": 32,
+        "matched_pitch_and_onsets_in_labelled_fragment": 32,
+        "possible_missing_in_labelled_fragment": 0
+      },
+      "6.19": {
+        "draft_gaps": 9,
+        "audio_gaps": 29,
+        "matched_onsets_in_labelled_fragment": 32,
+        "matched_pitch_and_onsets_in_labelled_fragment": 32,
+        "possible_missing_in_labelled_fragment": 0
+      }
+    }
+  },
+  "one_removed_draft_note_per_variant": [
+    {
+      "clip": "bass-pick-full-melody",
+      "generic_unlinked_in_6.18": false,
+      "specific_omission_in_6.19": false,
+      "other_omission_candidates_in_6.19": 0,
+      "usable_hand_range_for_specific_omission": false
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "generic_unlinked_in_6.18": false,
+      "specific_omission_in_6.19": true,
+      "other_omission_candidates_in_6.19": 0,
+      "usable_hand_range_for_specific_omission": true
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "generic_unlinked_in_6.18": false,
+      "specific_omission_in_6.19": false,
+      "other_omission_candidates_in_6.19": 1,
+      "usable_hand_range_for_specific_omission": false
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "generic_unlinked_in_6.18": false,
+      "specific_omission_in_6.19": true,
+      "other_omission_candidates_in_6.19": 0,
+      "usable_hand_range_for_specific_omission": true
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "generic_unlinked_in_6.18": false,
+      "specific_omission_in_6.19": false,
+      "other_omission_candidates_in_6.19": 0,
+      "usable_hand_range_for_specific_omission": false
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "generic_unlinked_in_6.18": false,
+      "specific_omission_in_6.19": false,
+      "other_omission_candidates_in_6.19": 0,
+      "usable_hand_range_for_specific_omission": false
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "generic_unlinked_in_6.18": false,
+      "specific_omission_in_6.19": false,
+      "other_omission_candidates_in_6.19": 0,
+      "usable_hand_range_for_specific_omission": false
+    },
+    {
+      "clip": "third-hard-full-melody",
+      "generic_unlinked_in_6.18": true,
+      "specific_omission_in_6.19": true,
+      "other_omission_candidates_in_6.19": 0,
+      "usable_hand_range_for_specific_omission": true
+    }
+  ],
+  "cases": [
+    {
+      "clip": "bass-finger-full-melody",
+      "reference_attacks": 1,
+      "modes": {
+        "order": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 13,
+            "matched_onsets_in_labelled_fragment": 1,
+            "matched_pitch_and_onsets_in_labelled_fragment": 1,
+            "draft_gaps": 5,
+            "audio_gaps": 2,
+            "statuses_full_recording": {
+              "unmatched": 5,
+              "extra_audio": 2
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 13,
+            "matched_onsets_in_labelled_fragment": 1,
+            "matched_pitch_and_onsets_in_labelled_fragment": 1,
+            "draft_gaps": 5,
+            "audio_gaps": 2,
+            "statuses_full_recording": {
+              "uncertain_draft": 5,
+              "outside_alignment": 2
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        },
+        "rhythm": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 13,
+            "matched_onsets_in_labelled_fragment": 1,
+            "matched_pitch_and_onsets_in_labelled_fragment": 1,
+            "draft_gaps": 5,
+            "audio_gaps": 2,
+            "statuses_full_recording": {
+              "unmatched": 5,
+              "extra_audio": 2
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 13,
+            "matched_onsets_in_labelled_fragment": 1,
+            "matched_pitch_and_onsets_in_labelled_fragment": 1,
+            "draft_gaps": 5,
+            "audio_gaps": 2,
+            "statuses_full_recording": {
+              "uncertain_draft": 5,
+              "outside_alignment": 2
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        }
+      }
+    },
+    {
+      "clip": "bass-pick-full-melody",
+      "reference_attacks": 18,
+      "modes": {
+        "order": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 15,
+            "matched_onsets_in_labelled_fragment": 12,
+            "matched_pitch_and_onsets_in_labelled_fragment": 12,
+            "draft_gaps": 3,
+            "audio_gaps": 6,
+            "statuses_full_recording": {
+              "unmatched": 3,
+              "extra_audio": 6
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 15,
+            "matched_onsets_in_labelled_fragment": 12,
+            "matched_pitch_and_onsets_in_labelled_fragment": 12,
+            "draft_gaps": 3,
+            "audio_gaps": 6,
+            "statuses_full_recording": {
+              "uncertain_draft": 3,
+              "uncertain_audio": 1,
+              "outside_alignment": 5
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        },
+        "rhythm": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 15,
+            "matched_onsets_in_labelled_fragment": 12,
+            "matched_pitch_and_onsets_in_labelled_fragment": 12,
+            "draft_gaps": 3,
+            "audio_gaps": 6,
+            "statuses_full_recording": {
+              "unmatched": 3,
+              "extra_audio": 6
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 15,
+            "matched_onsets_in_labelled_fragment": 12,
+            "matched_pitch_and_onsets_in_labelled_fragment": 12,
+            "draft_gaps": 3,
+            "audio_gaps": 6,
+            "statuses_full_recording": {
+              "uncertain_draft": 3,
+              "uncertain_audio": 1,
+              "outside_alignment": 5
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        }
+      }
+    },
+    {
+      "clip": "first-easy-two-notes",
+      "reference_attacks": 2,
+      "modes": {
+        "order": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 2,
+            "matched_onsets_in_labelled_fragment": 2,
+            "matched_pitch_and_onsets_in_labelled_fragment": 2,
+            "draft_gaps": 0,
+            "audio_gaps": 0,
+            "statuses_full_recording": {},
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 2,
+            "matched_onsets_in_labelled_fragment": 2,
+            "matched_pitch_and_onsets_in_labelled_fragment": 2,
+            "draft_gaps": 0,
+            "audio_gaps": 0,
+            "statuses_full_recording": {},
+            "possible_missing_in_labelled_fragment": 0
+          }
+        },
+        "rhythm": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 2,
+            "matched_onsets_in_labelled_fragment": 2,
+            "matched_pitch_and_onsets_in_labelled_fragment": 2,
+            "draft_gaps": 0,
+            "audio_gaps": 0,
+            "statuses_full_recording": {},
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 2,
+            "matched_onsets_in_labelled_fragment": 2,
+            "matched_pitch_and_onsets_in_labelled_fragment": 2,
+            "draft_gaps": 0,
+            "audio_gaps": 0,
+            "statuses_full_recording": {},
+            "possible_missing_in_labelled_fragment": 0
+          }
+        }
+      }
+    },
+    {
+      "clip": "second-medium-temp-test",
+      "reference_attacks": 11,
+      "modes": {
+        "order": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 11,
+            "matched_onsets_in_labelled_fragment": 11,
+            "matched_pitch_and_onsets_in_labelled_fragment": 11,
+            "draft_gaps": 0,
+            "audio_gaps": 1,
+            "statuses_full_recording": {
+              "extra_audio": 1
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 11,
+            "matched_onsets_in_labelled_fragment": 11,
+            "matched_pitch_and_onsets_in_labelled_fragment": 11,
+            "draft_gaps": 0,
+            "audio_gaps": 1,
+            "statuses_full_recording": {
+              "uncertain_audio": 1
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        },
+        "rhythm": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 11,
+            "matched_onsets_in_labelled_fragment": 11,
+            "matched_pitch_and_onsets_in_labelled_fragment": 11,
+            "draft_gaps": 0,
+            "audio_gaps": 1,
+            "statuses_full_recording": {
+              "extra_audio": 1
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 11,
+            "matched_onsets_in_labelled_fragment": 11,
+            "matched_pitch_and_onsets_in_labelled_fragment": 11,
+            "draft_gaps": 0,
+            "audio_gaps": 1,
+            "statuses_full_recording": {
+              "uncertain_audio": 1
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        }
+      }
+    },
+    {
+      "clip": "third-hard-full-melody",
+      "reference_attacks": 6,
+      "modes": {
+        "order": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 16,
+            "matched_onsets_in_labelled_fragment": 6,
+            "matched_pitch_and_onsets_in_labelled_fragment": 6,
+            "draft_gaps": 1,
+            "audio_gaps": 20,
+            "statuses_full_recording": {
+              "unmatched": 1,
+              "extra_audio": 20
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 16,
+            "matched_onsets_in_labelled_fragment": 6,
+            "matched_pitch_and_onsets_in_labelled_fragment": 6,
+            "draft_gaps": 1,
+            "audio_gaps": 20,
+            "statuses_full_recording": {
+              "uncertain_draft": 1,
+              "outside_alignment": 20
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        },
+        "rhythm": {
+          "6.18": {
+            "effective_alignment": "order",
+            "matches_in_clip": 16,
+            "matched_onsets_in_labelled_fragment": 6,
+            "matched_pitch_and_onsets_in_labelled_fragment": 6,
+            "draft_gaps": 1,
+            "audio_gaps": 20,
+            "statuses_full_recording": {
+              "unmatched": 1,
+              "extra_audio": 20
+            },
+            "possible_missing_in_labelled_fragment": 0
+          },
+          "6.19": {
+            "effective_alignment": "order",
+            "matches_in_clip": 16,
+            "matched_onsets_in_labelled_fragment": 6,
+            "matched_pitch_and_onsets_in_labelled_fragment": 6,
+            "draft_gaps": 1,
+            "audio_gaps": 20,
+            "statuses_full_recording": {
+              "uncertain_draft": 1,
+              "outside_alignment": 20
+            },
+            "possible_missing_in_labelled_fragment": 0
+          }
+        }
+      }
+    }
+  ]
+}

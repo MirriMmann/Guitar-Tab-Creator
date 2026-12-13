@@ -12,7 +12,24 @@ import {EvidenceInspector} from './EvidenceInspector';
 import type {PerformanceView} from './EvidenceInspector';
 import type {PitchChoice,PitchHypothesis} from './PitchEvidence';
 
-type Proposal={id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_offset_us?:number;member_ids?:string[];accepted_patch?:{base_midi?:number;string?:number;fret?:number;onset_us?:number;offset_us?:number};target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number;offset_us?:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
+const gapLabels = {
+  possible_missing_draft:'Возможный пропуск в черновике',
+  possible_extra_draft:'Возможная лишняя нота в черновике',
+  uncertain_audio:'Звук без уверенной атаки',
+  outside_alignment:'Звук вне сопоставленного фрагмента',
+  ambiguous_gap:'Атака без соответствия',
+  uncertain_draft:'Нота без соответствия',
+  protected_draft:'Закреплённая нота без соответствия',
+} as const;
+
+type NoteGap={
+  status:keyof typeof gapLabels;
+  start_us?:number;
+  end_us?:number;
+  midi?:number;
+};
+
+type Proposal={gap?:NoteGap;visual_evidence?:{reason:string;weight:number};id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_offset_us?:number;member_ids?:string[];accepted_patch?:{base_midi?:number;string?:number;fret?:number;onset_us?:number;offset_us?:number};target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number;offset_us?:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
 type Frame={time_us:number;midi:number|null;raw_midi:number|null};
 type Candidate={
   kind:string;midi?:number;string?:number;fret?:number;cost:number;
@@ -23,6 +40,10 @@ type VisualContact={status:'unknown'|'possible';occluded_strings:number[];candid
 type Fusion={mode?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;window?:'attack'|'sustain';conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number;transition_cost?:number}[]}[]};
 type Analysis={id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
 const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
+
+function backgroundGap(p:Proposal){
+  return p.gap?.status==='outside_alignment'||p.gap?.status==='uncertain_audio';
+}
 
 export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId}:{selectedEventId:string;guided:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;job:Job|null;busy:boolean;revisionPending:boolean;time:number;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;onError:(message:string)=>void}){
   const [result,setResult]=useState<Analysis|null>(null),[profile,setProfile]=useState('mono-clean'),[mode,setMode]=useState('order'),[channel,setChannel]=useState('auto'),[speedPitch,setSpeedPitch]=useState('preserved');
@@ -46,12 +67,13 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   const analyzedAsset=project.assets.find(a=>a.id===result?.asset_id);
   const proposals=sameRecording?result!.proposals:[];
   const pending=proposals.filter(p=>p.status==='pending');
+  const background=pending.filter(backgroundGap).length;
   const actionable=pending.filter(p=>p.actionable);
   const manual=pending.filter(p=>!p.actionable&&p.manual_reviewable);
   const blocked=pending.filter(p=>!p.actionable&&!p.manual_reviewable);
   const accepted=proposals.filter(p=>p.status==='accepted');
   const rejected=proposals.filter(p=>p.status==='rejected');
-  const visible=proposals.filter(p=>filter==='all'||(filter==='pending'&&p.status==='pending')||(filter==='actionable'&&p.status==='pending'&&p.actionable)||(filter==='manual'&&p.status==='pending'&&!p.actionable&&p.manual_reviewable)||(filter==='blocked'&&p.status==='pending'&&!p.actionable&&!p.manual_reviewable)||(filter==='decided'&&(p.status==='accepted'||p.status==='rejected'))||p.kind===filter);
+  const visible=proposals.filter(p=>filter==='all'||(filter==='pending'&&p.status==='pending'&&!backgroundGap(p))||(filter==='actionable'&&p.status==='pending'&&p.actionable)||(filter==='manual'&&p.status==='pending'&&!p.actionable&&p.manual_reviewable)||(filter==='blocked'&&p.status==='pending'&&!p.actionable&&!p.manual_reviewable)||(filter==='decided'&&(p.status==='accepted'||p.status==='rejected'))||(filter==='structure'&&(p.kind==='extra_audio'||p.kind==='unmatched'))||p.kind===filter);
   const currentIndex=(()=>{
     if(!visible.length)return -1;
     if(!cursor||cursor.analysisId!==result?.id)return 0;
@@ -110,7 +132,8 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
         <small>Принято: {accepted.length} · отклонено: {rejected.length} · ожидают решения: {pending.length}</small>
         <small>{result.stale?'Анализ устарел; ни одно предложение сейчас нельзя принять.':'Доступность принятия не означает доказанную правильность. Проверьте запись и выберите аппликатуру.'}</small>
       </section>
-      <label>Показать<select aria-label="Фильтр предложений" value={filter} onChange={e=>changeFilter(e.target.value)}><option value="pending">Требуют проверки</option><option value="actionable">Доступны для принятия</option><option value="manual">Ручное подтверждение</option><option value="blocked">Заблокированы</option><option value="decided">Принятые и отклонённые</option><option value="pitch">Высота</option><option value="fingering">Аппликатура</option><option value="timing">Время</option><option value="technique">Техники</option><option value="all">Все, включая решения</option></select></label>
+      {!!background&&<small>Звуки без уверенной атаки и звуки вне сопоставленного фрагмента ({background}) доступны в категории «Пропуски и лишние ноты».</small>}
+      <label>Показать<select aria-label="Фильтр предложений" value={filter} onChange={e=>changeFilter(e.target.value)}><option value="pending">Требуют проверки</option><option value="actionable">Доступны для принятия</option><option value="manual">Ручное подтверждение</option><option value="blocked">Заблокированы</option><option value="decided">Принятые и отклонённые</option><option value="pitch">Высота</option><option value="fingering">Аппликатура</option><option value="timing">Время</option><option value="technique">Техники</option><option value="structure">Пропуски и лишние ноты</option><option value="all">Все, включая решения</option></select></label>
       <section className="reviewNavigator" aria-label="Навигация по предложениям">
         <label className="check"><input type="checkbox" checked={focused} onChange={e=>setFocused(e.target.checked)}/>Проверять по одному</label>
         {focused&&<>
@@ -134,6 +157,9 @@ function ProposalCard({proposal:p,visual,disabled,onSeek,onReview}:{proposal:Pro
   const [choice,setChoice]=useState(''),[confirmed,setConfirmed]=useState(false);
   const selected=p.alternatives[Number(choice)];
   const pitchKind=p.kind==='pitch'||p.kind==='fingering',reviewable=p.actionable||!!p.manual_reviewable;
+  if(p.gap){
+    return <GapCard proposal={p} gap={p.gap} disabled={disabled} onSeek={onSeek} onDismiss={()=>void onReview('reject')}/>;
+  }
   return <article className={`proposalCard ${p.status}`} data-kind={p.kind}><div className="proposalHeading"><strong>{labels[p.kind]||p.kind}</strong><button className="secondary" onClick={onSeek}>{seconds(p.time_us)} с ↗</button></div>
     {pitchKind&&p.before&&<h4>{pitch(p.before.base_midi)} → {p.accepted_midi!==undefined||choice!==''||p.target_midi!==undefined?pitch(p.accepted_midi??(choice!==''?selected?.midi:undefined)??p.target_midi!):'выберите вариант'}</h4>}
     {p.kind==='timing'&&p.before&&<h4>{seconds(p.before.onset_us)} → {seconds(p.target_onset_us!)} с</h4>}
@@ -148,6 +174,31 @@ function ProposalCard({proposal:p,visual,disabled,onSeek,onReview}:{proposal:Pro
       {choice!==''&&selected?.requires_pitch_confirmation&&<label className="check pitchConfirmation"><input type="checkbox" aria-label={p.kind==='fingering'?'Подтверждение аппликатуры':'Подтверждение неоднозначной высоты'} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{p.kind==='fingering'?'Я проверил запись и подтверждаю выбранные струну и лад. Прижатие автоматически не установлено.':'Я прослушал запись и подтверждаю выбранную высоту и струну. Октава автоматически не подтверждена.'}</label>}
     </>}
     {p.status==='pending'&&<div className="inline">{p.kind!=='technique'&&<button className="primary" disabled={disabled||!reviewable||p.kind==='technique'||pitchKind&&(choice===''||!!selected?.requires_pitch_confirmation&&!confirmed)} onClick={()=>void onReview('accept',pitchKind?{...selected,confirm_pitch:confirmed}:undefined)}>{p.kind==='sync_anchor'?'Сохранить якорь начала':'Принять'}</button>}<button className="secondary" disabled={disabled} onClick={()=>void onReview('reject')}>Отклонить</button></div>}
+  </article>;
+}
+
+function GapCard({proposal:p,gap,disabled,onSeek,onDismiss}:{proposal:Proposal;gap:NoteGap;disabled:boolean;onSeek:()=>void;onDismiss:()=>void}){
+  const candidate=gap.status==='possible_missing_draft'||gap.status==='possible_extra_draft';
+  const expected=gap.start_us!==undefined&&gap.end_us!==undefined;
+  return <article className={`proposalCard ${p.status}`} data-kind={p.kind} data-gap={gap.status}>
+    <div className="proposalHeading">
+      <strong>{gapLabels[gap.status]}</strong>
+      <button className="secondary" onClick={onSeek}>{seconds(p.time_us)} с ↗</button>
+    </div>
+    {p.status==='rejected'&&<span className="miniTag">ПРОВЕРЕНО</span>}
+    {gap.midi!==undefined&&<h4>{pitch(Math.round(gap.midi))}</h4>}
+    {p.before&&<small>Черновик: {pitch(p.before.base_midi)} · {p.before.string} струна · {p.before.fret} лад</small>}
+    {expected
+      ?<small>{p.before?'Ожидаемое окно':'Окно звука'}: {seconds(gap.start_us!)}–{seconds(gap.end_us!)} с</small>
+      :p.before&&<small>Кнопка ведёт ко времени черновика.</small>}
+    <p>{p.reason}</p>
+    {!!p.alternatives.length&&<div className="proposalChange">
+      <strong>Возможная аппликатура</strong>
+      <small>{p.alternatives.map(fingeringText).join(' · ')}</small>
+      {p.visual_evidence&&<small>{p.visual_evidence.reason}</small>}
+    </div>}
+    {candidate&&<small>Подсказка для сверки состава партии. Ритм и ноты в GP сохраняются.</small>}
+    {p.status==='pending'&&<button type="button" className="secondary" disabled={disabled} onClick={onDismiss}>Отметить проверенным</button>}
   </article>;
 }
 

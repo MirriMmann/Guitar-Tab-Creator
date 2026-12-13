@@ -8,10 +8,11 @@ import numpy as np
 
 from .audio import AudioConfig, check_cancel
 from .domain import events_with_time, rational_value
+from .note_gaps import gap_evidence, independent_attack, solid_positions
 from .pitch_review import fingering_candidates, pitch_hypotheses, review_choices
 from .synchronization import activity_report, anchor_candidate, tempo_report
 
-ALIGNMENT_VERSION = "draft-alignment-2.6"
+ALIGNMENT_VERSION = "draft-alignment-6.19.2"
 
 
 def draft_groups(state, start_us, end_us, mode):
@@ -60,9 +61,13 @@ def allowed(group, observation, state, config, continuation=False):
     return True
 
 
-def match_cost(group, observation, config):
+def match_cost(group, observation, config, *, probe_gaps=False):
     distance = abs(group["base_midi"] - observation["midi"])
     pitch = min(2.0, distance / 3)
+    if probe_gaps and abs(distance - 12) < 0.6 and observation["periodicity"] >= 0.95:
+        # Allow a clean octave disagreement in the alternative path. Comparing
+        # neighboring clear matches still decides whether to use that path.
+        pitch = 1.0
     # A weak subharmonic tail must not consume a written note and shift the
     # rest of a phrase. A well supported octave correction remains possible.
     if distance >= 10 and observation["periodicity"] < 0.95:
@@ -72,6 +77,10 @@ def match_cost(group, observation, config):
         duration = max(100000, group["offset_us"] - group["onset_us"])
         time = abs(group["onset_us"] - observation["onset_us"]) / duration * 0.8
     return pitch + time + (1 - observation["periodicity"]) * 0.25
+
+
+def reattack(previous, observation):
+    return independent_attack(observation) and observation["onset_us"] - previous["onset_us"] >= 100_000
 
 
 def constrained_dtw(groups, observations, state, config, cancel):
@@ -88,10 +97,11 @@ def constrained_dtw(groups, observations, state, config, cancel):
     costs = np.full((n + 1, m + 1), np.inf)
     back = np.zeros((n + 1, m + 1), dtype=np.int8)
     costs[0, 0] = 0
+    merges = [False, False, *(not reattack(a, b) for a, b in pairwise(observations))]
     for i in range(1, n + 1):
         for j in range(1, m + 1):
             choices = [costs[i - 1, j - 1]]
-            choices.append(costs[i - 1, j - 2] + local[i - 1, j - 2] + 0.2 if j >= 2 else np.inf)
+            choices.append(costs[i - 1, j - 2] + local[i - 1, j - 2] + 0.2 if merges[j] else np.inf)
             choices.append(costs[i - 2, j - 1] + local[i - 2, j - 1] + 0.2 if i >= 2 else np.inf)
             operation = int(np.argmin(choices))
             costs[i, j] = choices[operation] + local[i - 1, j - 1]
@@ -114,14 +124,10 @@ def constrained_dtw(groups, observations, state, config, cancel):
     return [(i, sorted(set(indexes))) for i, indexes in mapping.items()], float(costs[n, m])
 
 
-def align_sequence(groups, observations, state, config, cancel):
+def align_sequence(groups, observations, state, config, cancel, *, probe_gaps=False):
     n, m = len(groups), len(observations)
     if n > 1200 or m > 2400:
         raise ValueError("Слишком много событий; уменьшите участок анализа")
-    if config.alignment == "rhythm":
-        dtw = constrained_dtw(groups, observations, state, config, cancel)
-        if dtw is not None:
-            return dtw
     costs = np.full((n + 1, m + 1), np.inf)
     back = np.zeros((n + 1, m + 1), dtype=np.int8)
     costs[:, 0], costs[0, :] = (
@@ -129,25 +135,50 @@ def align_sequence(groups, observations, state, config, cancel):
         np.arange(m + 1) * (0.35 if config.alignment == "order" else 1.7),
     )
     back[1:, 0], back[0, 1:] = 2, 3
+    merges = [
+        False,
+        False,
+        *(
+            abs(a["midi"] - b["midi"]) < 0.5
+            and b["onset_us"] - a["offset_us"] < 120_000
+            and not reattack(a, b)
+            for a, b in pairwise(observations)
+        ),
+    ]
+    # A short, measured repeat is cheaper to leave for review than to
+    # shift the following draft note onto it and cut off the phrase.
+    extras = [1.7]
+    for a, b in pairwise(observations):
+        if probe_gaps:
+            extras.append(0.25 if reattack(a, b) else 0.6)
+        elif (
+            config.alignment == "order"
+            and abs(a["midi"] - b["midi"]) < 0.5
+            and b["onset_us"] - a["onset_us"] <= 300_000
+            and reattack(a, b)
+        ):
+            extras.append(0.5)
+        else:
+            extras.append(1.7)
     for i, group in enumerate(groups, 1):
         check_cancel(cancel)
         for j, observation in enumerate(observations, 1):
             choices = [
-                costs[i - 1, j - 1] + match_cost(group, observation, config)
+                costs[i - 1, j - 1] + match_cost(group, observation, config, probe_gaps=probe_gaps)
                 if allowed(group, observation, state, config)
                 else np.inf,
                 costs[i - 1, j] + 2.2,
-                costs[i, j - 1] + 1.7,
+                costs[i, j - 1] + extras[j - 1],
             ]
             # One written note may be heard as two same-pitch fragments (decay/gap).
             if (
-                j >= 2
-                and abs(observations[j - 2]["midi"] - observation["midi"]) < 0.5
-                and observation["onset_us"] - observations[j - 2]["offset_us"] < 120000
+                merges[j]
                 and allowed(group, observations[j - 2], state, config)
                 and allowed(group, observation, state, config, continuation=True)
             ):
-                choices.append(costs[i - 1, j - 2] + match_cost(group, observation, config) + 0.4)
+                choices.append(
+                    costs[i - 1, j - 2] + match_cost(group, observation, config, probe_gaps=probe_gaps) + 0.4
+                )
             k = int(np.argmin(choices))
             costs[i, j], back[i, j] = choices[k], k + 1
     path = []
@@ -175,6 +206,35 @@ def align_sequence(groups, observations, state, config, cancel):
         else:
             raise ValueError("Не удалось построить путь выравнивания")
     return list(reversed(path)) + trailing, total_cost
+
+
+def supported_gap_path(groups, observations, path_cost, state, config, cancel):
+    path, _ = path_cost
+    if (
+        len(observations) <= len(groups)
+        or (not state["anchors"] and len(observations) > max(3, len(groups) * 1.5))
+        or not any(
+            0.6 < abs(groups[i]["base_midi"] - observations[js[0]]["midi"]) <= 3.5
+            for i, js in path
+            if i is not None and js
+        )
+    ):
+        return path_cost
+    candidate = align_sequence(groups, observations, state, config, cancel, probe_gaps=True)
+    proposed = candidate[0]
+    original_pairs = {(path[p][0], path[p][1][0]) for p in solid_positions(path, groups, observations)}
+    anchors = solid_positions(proposed, groups, observations)
+    proposed_pairs = {(proposed[p][0], proposed[p][1][0]) for p in anchors}
+    lost = len(original_pairs - proposed_pairs)
+    if lost > 2 or len(proposed_pairs) < len(original_pairs) + 1 + lost:
+        return path_cost
+    for left, right in pairwise(sorted(anchors)):
+        between = proposed[left + 1 : right]
+        if all(i is None for i, _ in between) and any(
+            independent_attack(observations[js[0]]) for _, js in between
+        ):
+            return candidate
+    return path_cost
 
 
 def fingerings(midi, event, state):
@@ -218,6 +278,24 @@ def alignment_context(state, features, config, start_us, end_us, cancel):
                 for g in groups
             ]
         path_cost = constrained_dtw(clock_groups, observations, state, config, cancel)
+        if (
+            path_cost is None
+            or len(clock_groups) != len(observations)
+            or any(len(indexes) != 1 for _, indexes in path_cost[0])
+        ):
+            edited = align_sequence(clock_groups, observations, state, config, cancel)
+            # Prefer explicit gaps when the clock and clear matches support
+            # them over an enforced merge or one sound shared by two notes.
+            exact = len(solid_positions(edited[0], clock_groups, observations))
+            baseline = (
+                len(solid_positions(path_cost[0], clock_groups, observations)) if path_cost is not None else 0
+            )
+            if (
+                exact >= max(2, baseline)
+                and exact * 2 >= min(len(clock_groups), len(observations))
+                and (path_cost is None or edited[1] + 0.25 < path_cost[1])
+            ):
+                path_cost = edited
         if path_cost is None:
             mode, fallback, clock_offset = (
                 "order",
@@ -228,6 +306,10 @@ def alignment_context(state, features, config, start_us, end_us, cancel):
     if path_cost is None:
         path_cost = align_sequence(
             groups, observations, state, config.model_copy(update={"alignment": mode}), cancel
+        )
+    if mode == "order":
+        path_cost = supported_gap_path(
+            groups, observations, path_cost, state, config.model_copy(update={"alignment": mode}), cancel
         )
     path, cost = path_cost
     return (
@@ -267,6 +349,16 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
     used = Counter(j for _, js in path for j in js)
     shared = {j for j, count in used.items() if count > 1}
     proposals, matches, unknown = [], [], []
+    gaps = gap_evidence(
+        state,
+        groups,
+        observations,
+        path,
+        synchronization,
+        start_us,
+        end_us,
+        global_shift,
+    )
 
     def proposal(kind, group, observation, **values):
         return {
@@ -301,35 +393,26 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             )
         )
 
-    for index, indexes in path:
+    for position, (index, indexes) in enumerate(path):
         group = groups[index] if index is not None else None
-        if group is None:
-            obs = observations[indexes[0]]
-            proposals.append(
-                proposal(
-                    "extra_audio",
-                    None,
-                    obs,
-                    pitch_status="insufficient",
-                    reason=f"Звук обнаружен (MIDI {obs['midi']:.2f}), но не сопоставлен с нотой черновика. Это не тишина; возможны хвост, повтор или пропуск в черновике. Проверьте вручную",
-                    alternatives=[],
-                    actionable=False,
-                )
+        if position in gaps:
+            evidence, choices, reason = gaps[position]
+            obs = observations[indexes[0]] if group is None else None
+            if group is not None:
+                unknown.append(group["id"])
+            item = proposal(
+                "extra_audio" if group is None else "unmatched",
+                group,
+                obs,
+                pitch_status="insufficient",
+                reason=reason,
+                alternatives=choices,
+                actionable=False,
+                gap=evidence,
             )
-            continue
-        if not indexes:
-            unknown.append(group["id"])
-            proposals.append(
-                proposal(
-                    "unmatched",
-                    group,
-                    None,
-                    pitch_status="insufficient",
-                    reason="Надёжного соответствия в звуке не найдено; проверьте участок, канал и точки синхронизации",
-                    alternatives=[],
-                    actionable=False,
-                )
-            )
+            if "start_us" in evidence:
+                item["time_us"] = evidence["start_us"]
+            proposals.append(item)
             continue
         obs = dict(observations[indexes[0]])
         obs["offset_us"] = observations[indexes[-1]]["offset_us"]

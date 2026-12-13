@@ -822,3 +822,41 @@ test('timing and unlinked audio cards explain exact changes without inventing no
   await timing.scrollIntoViewIfNeeded();await page.screenshot({path:resolve(folder,'stage6.12-card-preview.png')});
   expect(await (await page.request.get(`/api/v1/projects/${pid}`)).json()).toEqual(before);
 });
+
+
+test('structural review shows a possible omission and keeps background sounds in its own filter',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json(),id='gap-preview-fixture';
+  const common={kind:'extra_audio',event_id:null,status:'pending',actionable:false,pitch_status:'insufficient'};
+  await page.route(`**/api/v1/projects/${pid}/analyses`,r=>r.fulfill({json:[{id,created_at:'2026-12-14T00:00:00Z'}]}));
+  await page.route(`**/api/v1/projects/${pid}/analyses/${id}?performance=true`,r=>r.fulfill({json:{
+    id,project_id:pid,asset_id:before.assets[0].id,stale:false,input_revision:before.revision,warnings:[],
+    config:{profile:'mono-clean',alignment:'order',fmin:65,fmax:1400,a4:440},
+    proposals:[
+      {...common,id:'possible-omission',time_us:1250000,reason:'Между совпавшими нотами слышна отдельная атака.',
+        gap:{status:'possible_missing_draft',midi:64,start_us:1250000,end_us:1500000},alternatives:[{string:1,fret:0,midi:64}]},
+      {...common,id:'tail',time_us:1680000,reason:'Самостоятельная атака не установлена.',
+        gap:{status:'uncertain_audio',midi:62,start_us:1680000,end_us:1740000},alternatives:[]},
+    ],
+    matches:[],alignment:{matched:2,unmatched:0,observations:4},
+    features:{frames:[],start_us:0,step_us:10000,spectrogram:[],spectrogram_step_us:10000,tuning_cents:null,cache_hit:false,preprocess:{pitch_scale:1},channel:{selected:0},warnings:[]}
+  }}));
+  await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  const missing=page.locator('.proposalCard[data-gap=possible_missing_draft]');
+  const tail=page.locator('.proposalCard[data-gap=uncertain_audio]');
+  await expect(missing).toContainText('Возможный пропуск в черновике');
+  await expect(missing).toContainText('1 струна · открытая');
+  await expect(missing.getByRole('button',{name:'Принять',exact:true})).toHaveCount(0);
+  await expect(tail).toHaveCount(0);
+  await expect(page.getByText('Звуки без уверенной атаки и звуки вне сопоставленного фрагмента (1)',{exact:false})).toBeVisible();
+  await page.getByLabel('Фильтр предложений').selectOption('structure');
+  await expect(tail).toContainText('Звук без уверенной атаки');
+  await missing.getByRole('button',{name:'1.250 с ↗'}).click();
+  await expect(page.locator('.timecode')).toContainText('1.250');
+  expect(await (await page.request.get(`/api/v1/projects/${pid}`)).json()).toEqual(before);
+});
