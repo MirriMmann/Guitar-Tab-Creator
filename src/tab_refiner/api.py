@@ -34,7 +34,7 @@ from .project import Conflict, Projects, public_project, utc_now
 from .research_partial_input import prepare_partial_audio
 from .research_partial_media import original_media_status, prepare_original_media
 from .research_partial_preview import DraftPreviews
-from .research_partial_review import initial_review
+from .research_partial_review import apply_initial_review_decision, initial_review
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .runtime import VERSION, data_key, diagnostics
 from .vision import (
@@ -507,6 +507,8 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 if body.kind == "review"
                 else apply_plan(state, projects.directory(project_id), body.payload)
                 if body.kind == "rhythm_apply"
+                else apply_initial_review_decision(state, projects.directory(project_id), body.payload)
+                if body.kind == "initial_review_decision"
                 else apply_command(state, body)
             ),
             body.kind,

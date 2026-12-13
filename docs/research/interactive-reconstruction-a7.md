@@ -298,3 +298,34 @@ the entire ledger and database, nor protect against hostile local disk
 access. No claim of audit or ARA seal. Full GREEN of A7.2 remains a
 promotion prerequisite. UI should represent review marks as attention
 status only, never a correctness badge.
+
+### A7.3a implementation candidate
+
+Extended RED 704fcba590977bdac80a9d849092b544336d3367,
+Workstation 49090946114 Ubuntu job 151007088222: 260 passed,
+six expected failures (unknown decision command and five malformed
+restore cases accepted). Windows cancelled. A7.2 same-SHA repeat
+49090677647 passed pytest/build on both platforms; UI still pending
+at admission. No promotion.
+
+Extract the existing deterministic queue projection into one shared
+helper, preserving GET response and ordering. The new command runs
+inside Projects.change's existing revision/idempotency transaction.
+Exact payload and enumerated decision validation, revalidate the
+original bundle, check its ledger hash and queued source membership,
+validate any existing decision map, then copy only the decision
+metadata. No current score links or musical confirmation. Replays
+inherit existing transaction semantics (same-key replay returns the
+current state, without reapplying the transform). Undo/redo inherit
+existing project history. Restore uses the already validated ledger
+once and validates every current/historical decision map before
+publication. No independent state store, migration or new endpoint.
+No changes to tests, UI, worker cancellation or security middleware.
+
+Static scope: decisions are bounded by the validated queue; metadata
+absence is allowed in older states. No proof of author authenticity
+against a consistent local rewrite, no independent security audit.
+Full history copying may increase archive size; no performance
+measurements. Restore validation is not continuous validation of a
+hostile local database. UI presentation and user pilot remain pending.
+CI required before GREEN.
