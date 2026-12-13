@@ -65,3 +65,11 @@
 .originalRecording{display:grid;gap:8px;padding:14px 17px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5;flex-shrink:0}
 .originalRecording p,.originalRecording small{overflow-wrap:anywhere}
 .originalRecording button{min-height:44px;justify-self:start;max-width:100%;white-space:normal}
+
+.initialReview{padding:10px 17px;border-bottom:1px solid var(--line);flex-shrink:0;min-width:0;font-size:14px;line-height:1.5}
+.initialReviewBody,.initialReviewItem{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.initialReviewBody{margin-top:10px}
+.initialReviewItem{padding:12px;border:1px solid var(--line);border-radius:6px}
+.initialReview button{min-height:44px;max-width:100%;white-space:normal}
+.initialReviewBody>button{justify-self:start}
+.initialReviewNav{display:flex;flex-wrap:wrap;gap:8px}

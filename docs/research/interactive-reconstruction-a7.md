@@ -176,3 +176,31 @@ alignment with a changed source timestamp. Fail closed on absent,
 stale or mismatched source; do not seek a different recording.
 This is a static design constraint, not an independently audited
 or verified implementation. No main changes or promotion.
+
+### A7.2a read-only presentation slice
+
+Corrected RED e56c2bf620b0268d31ce9ceff03e7d99380ae615 remains
+unchanged on research/interactive-review-ux-a7. Its Workstation
+49089622507 is still running at this observation; adapter
+49089622548 passed. Two earlier tests demonstrated the missing
+panel on 9b2e5f1. To avoid blocking that verified scope on the
+unconfirmed alignment fixture, this separate candidate branch
+implements only the read-only presentation/navigation of review
+items. It does not implement the audio seek gesture and explicitly
+disables that action even with a ready asset. No claim of complete
+A7.2a or GREEN: the real alignment E2E is expected not to pass yet.
+
+InitialReview.tsx is mounted only for projects with draft_evidence,
+inside the existing score panel. Collapsed by default, explicit
+accessible region and buttons, one item per bounded server page.
+Request key includes project, revision, offset and refresh generation;
+abort and discard superseded reads. Show original times, rounded
+measured pitch, alternatives, reasons, historical counts, and
+unavailable separately from an empty page. The view writes no
+project, changes no note selection and makes no media requests.
+No auto-acceptance, review completion, playback or seek. CSS
+reuses existing tokens and 44px action targets. Actual visual
+acceptance, source switching and timing validation remain pending.
+Existing tests and authority boundaries untouched. Do not promote
+until corrected RED is observed, the audio gesture is implemented
+and full CI passes.
