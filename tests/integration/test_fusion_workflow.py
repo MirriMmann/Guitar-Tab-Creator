@@ -90,6 +90,7 @@ def test_paired_analysis_reuses_audio_preserves_pitch_gates_and_lost_weight(fusi
     assert fused["audio_draft_baseline"]["alignment"] == baseline["alignment"]
     assert store.get(state["id"])["revision"] == state["revision"]
     assert fused["fusion"]["paths"] and fused["fusion"]["visual_segments"] > 0
+    assert fused["fusion"]["video_asset_id"] == video["id"]
     assert all(
         s["visual"]["weight"] == 0 for s in fused["fusion"]["segments"] if 1500000 <= s["onset_us"] < 2000000
     )

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Asset, Project } from './types';
+import type {ReviewExcerpt} from './ReviewExcerpt';
 
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
 const ZOOMS=[1,2,4,8,16,32];
 
-export function Waveform({asset,project,time,onSeek,onRange}: {asset:Asset|undefined;project:Project;time:number;
+export function Waveform({asset,project,time,reviewExcerpt,onSeek,onRange}: {asset:Asset|undefined;project:Project;time:number;reviewExcerpt?:ReviewExcerpt|null;
   onSeek:(time:number)=>void;onRange:(start:number,end:number)=>void}) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const start=useRef<{time:number;x:number;pointer:number}|null>(null);
@@ -54,6 +55,11 @@ export function Waveform({asset,project,time,onSeek,onRange}: {asset:Asset|undef
         const a=clamp(x0,0,w),b=clamp(x1,0,w);
         ctx.fillStyle='#dca15c20';ctx.fillRect(a,20,b-a,h-20);ctx.strokeStyle='#dca15c80';ctx.strokeRect(a,20,b-a,h-20);
       }
+      if(reviewExcerpt&&reviewExcerpt.endUs/1e6>=left&&reviewExcerpt.startUs/1e6<=right){
+        const a=clamp(toX(reviewExcerpt.startUs/1e6),0,w),b=clamp(toX(reviewExcerpt.endUs/1e6),0,w);
+        ctx.fillStyle='#64c8bd29';ctx.fillRect(a,20,b-a,h-20);
+        ctx.strokeStyle='#64c8bd';ctx.strokeRect(a,20,b-a,h-20);
+      }
       if(asset){
         project.anchors.forEach((anchor,i)=>{
           const ax=toX(anchor.time_us/1e6);
@@ -67,7 +73,7 @@ export function Waveform({asset,project,time,onSeek,onRange}: {asset:Asset|undef
       if(x>=0&&x<=w){ctx.fillStyle='#f5bc72';ctx.fillRect(x-1,0,2,h);}
     };
     draw();const observer=new ResizeObserver(draw);if(canvas.current)observer.observe(canvas.current);return()=>observer.disconnect();
-  },[asset,project.range,project.anchors,time,span,left,right,offset]);
+  },[asset,project.range,project.anchors,time,span,left,right,offset,reviewExcerpt]);
   const pointerTime=(e:React.PointerEvent)=>{
     const r=e.currentTarget.getBoundingClientRect();
     return seekable(left+clamp((e.clientX-r.left)/Math.max(1,r.width),0,1)*span);

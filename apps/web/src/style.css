@@ -73,3 +73,13 @@
 .initialReview button{min-height:44px;max-width:100%;white-space:normal}
 .initialReviewBody>button{justify-self:start}
 .initialReviewNav{display:flex;flex-wrap:wrap;gap:8px}
+
+.reviewSpot{display:grid;gap:10px}
+.reviewListening,.spotEvidence{display:grid;gap:8px;padding:12px;border:1px solid #34565b;border-radius:8px;background:#101f26}
+.reviewListening .check{margin:0}
+.spotEvidence dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:0;font-size:12px}
+.spotEvidence dt,.spotEvidence figcaption{color:var(--muted)}
+.spotEvidence dd{margin:0}
+.spotEvidence figure{margin:0}
+.spotEvidence img{display:block;width:100%;max-height:240px;object-fit:contain;background:#0a1118}
+.spotEvidence figcaption{margin-top:4px;font-size:11px}

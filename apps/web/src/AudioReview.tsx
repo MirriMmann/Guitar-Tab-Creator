@@ -1,5 +1,5 @@
-import {useEffect, useRef, useState} from 'react';
-import {api,jsonPost,pitch,seconds} from './types';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {API,api,jsonPost,pitch,seconds} from './types';
 import type {Asset,Job,Project} from './types';
 import {HandRanges} from './HandRanges';
 import {useNeckTracking} from './NeckGeometry';
@@ -11,6 +11,8 @@ import {PitchEvidence,fingeringText} from './PitchEvidence';
 import {EvidenceInspector} from './EvidenceInspector';
 import type {PerformanceView} from './EvidenceInspector';
 import type {PitchChoice,PitchHypothesis} from './PitchEvidence';
+import {frameAt,reviewExcerpt} from './ReviewExcerpt';
+import type {ReviewPlayback} from './ReviewExcerpt';
 
 const gapLabels = {
   possible_missing_draft:'Возможный пропуск в черновике',
@@ -29,7 +31,7 @@ type NoteGap={
   midi?:number;
 };
 
-type Proposal={gap?:NoteGap;visual_evidence?:{reason:string;weight:number};id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_offset_us?:number;member_ids?:string[];accepted_patch?:{base_midi?:number;string?:number;fret?:number;onset_us?:number;offset_us?:number};target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number;offset_us?:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
+type Proposal={observation_ids?:string[];gap?:NoteGap;visual_evidence?:{reason:string;weight:number};id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_offset_us?:number;member_ids?:string[];accepted_patch?:{base_midi?:number;string?:number;fret?:number;onset_us?:number;offset_us?:number};target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number;offset_us?:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
 type Frame={time_us:number;midi:number|null;raw_midi:number|null};
 type Candidate={
   kind:string;midi?:number;string?:number;fret?:number;cost:number;
@@ -37,33 +39,79 @@ type Candidate={
   components?:{audio?:number;visual?:number;draft?:number;contact?:number};
 };
 type VisualContact={status:'unknown'|'possible';occluded_strings:number[];candidates?:{string:number;physical_fret:number}[];time_us?:number};
-type Fusion={mode?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;window?:'attack'|'sustain';conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number;transition_cost?:number}[]}[]};
-type Analysis={id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
+type Fusion={mode?:string;video_asset_id?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;window?:'attack'|'sustain';conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number;transition_cost?:number}[]}[]};
+type Analysis={range?:{start_us:number;end_us:number};id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
 const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
 
 function backgroundGap(p:Proposal){
   return p.gap?.status==='outside_alignment'||p.gap?.status==='uncertain_audio';
 }
 
-export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId}:{selectedEventId:string;guided:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;job:Job|null;busy:boolean;revisionPending:boolean;time:number;onJob:(job:Job)=>void;onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;onError:(message:string)=>void}){
+type ReviewSpot={
+  id:string;eventId?:string;timeUs:number;endUs?:number;proposals:Proposal[];
+  match?:Analysis['matches'][number];segment?:Fusion['segments'][number];
+};
+
+function disputedSpots(analysis:Analysis){
+  const byId=new Map<string,Proposal[]>();
+  for(const proposal of analysis.proposals){
+    if(backgroundGap(proposal))continue;
+    const observation=proposal.observation_ids?.[0];
+    const id=proposal.event_id?`note:${proposal.event_id}`:observation?`sound:${observation}`:`proposal:${proposal.id}`;
+    const previous=byId.get(id);
+    if(previous)previous.push(proposal);else byId.set(id,[proposal]);
+  }
+  const segments=new Map(analysis.fusion?.segments.map(segment=>[segment.event_id,segment]));
+  const matches=new Map(analysis.matches.map(match=>[match.event_id,match]));
+  const conflict=(segment:ReviewSpot['segment'])=>!!(segment?.path_conflict||segment?.visual.conflict);
+  const spots:ReviewSpot[]=[];
+  for(const [id,group] of byId){
+    const eventId=group[0].event_id||undefined,segment=eventId?segments.get(eventId):undefined;
+    const match=eventId?matches.get(eventId):undefined;
+    const proposals=group.filter(p=>p.status==='pending');
+    const difficult=group.some(p=>!p.actionable||p.blocked_by_locks||
+      p.alternatives.some(c=>c.requires_pitch_confirmation)||p.kind==='pitch'&&p.pitch_status!=='strong_audio');
+    if(!proposals.length||!(difficult||conflict(segment)))continue;
+    spots.push({id,eventId,proposals,segment,match,timeUs:match?.onset_us??proposals[0].time_us,
+      endUs:match?.offset_us??proposals[0].gap?.end_us??proposals[0].target_offset_us});
+  }
+  for(const [eventId,segment] of segments){
+    if(!conflict(segment)||byId.has(`note:${eventId}`))continue;
+    const match=matches.get(eventId);
+    spots.push({id:`note:${eventId}`,eventId,match,segment,proposals:[],timeUs:segment.onset_us,endUs:match?.offset_us});
+  }
+  return spots.sort((a,b)=>a.timeUs-b.timeUs);
+}
+
+export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId,picture,reviewPlayback,onPlayReview,onStopReview}:{
+  selectedEventId:string;guided:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;
+  job:Job|null;busy:boolean;revisionPending:boolean;time:number;onJob:(job:Job)=>void;
+  onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;
+  onError:(message:string)=>void;picture:Asset|undefined;reviewPlayback:ReviewPlayback|null;
+  onPlayReview:(excerpt:ReviewPlayback)=>Promise<void>;onStopReview:()=>void;
+}){
   const [result,setResult]=useState<Analysis|null>(null),[profile,setProfile]=useState('mono-clean'),[mode,setMode]=useState('order'),[channel,setChannel]=useState('auto'),[speedPitch,setSpeedPitch]=useState('preserved');
-  const [filter,setFilter]=useState('pending'),[running,setRunning]=useState(false),[history,setHistory]=useState<{id:string;created_at:string}[]>([]);
+  const [filter,setFilter]=useState(guided?'disputed':'pending'),[running,setRunning]=useState(false),[history,setHistory]=useState<{id:string;created_at:string}[]>([]);
   const [techniques,setTechniques]=useState(false);
   const [focused,setFocused]=useState(guided),[advanced,setAdvanced]=useState(false),[diagnosticsOpen,setDiagnosticsOpen]=useState(false);
   const [cursor,setCursor]=useState<{analysisId:string;proposalId:string;index:number}|null>(null);
-  const changeFilter=(next:string)=>{setFilter(next);setCursor(null);};
+  const [seen,setSeen]=useState<{analysisId:string;ids:string[]}>();
+  const [repeat,setRepeat]=useState(false);
+  const changeFilter=(next:string)=>{onStopReview();setFilter(next);setCursor(null);};
   const [fusionMode,setFusionMode]=useState('off'),[videoId,setVideoId]=useState('');
   const videos=project.assets.filter(a=>a.has_video&&a.status==='ready'),video=videos.find(a=>a.id===videoId)||videos[0];
   const neck=useNeckTracking(project,video,job,onError);
   const currentProject=useRef(project.id),request=useRef(0);currentProject.current=project.id;
   const load=async(id:string)=>{const order=++request.current;try{const value=await api<Analysis>(`/projects/${project.id}/analyses/${id}?performance=true`);if(currentProject.current===project.id&&order===request.current)setResult(value);}catch(e){if(currentProject.current===project.id)onError(String(e));}};
   useEffect(()=>{let disposed=false;request.current++;setResult(null);setHistory([]);setCursor(null);api<typeof history>(`/projects/${project.id}/analyses`).then(list=>{if(disposed)return;setHistory(list);if(list.length)void load(list.at(-1)!.id);}).catch(e=>{if(!disposed)onError(String(e));});return()=>{disposed=true;};},[project.id]);
-  useEffect(()=>{setFocused(guided);setFilter('pending');setCursor(null);setAdvanced(false);setDiagnosticsOpen(false);},[project.id,guided]);
+  useEffect(()=>{setFocused(guided);setFilter(guided?'disputed':'pending');setCursor(null);setAdvanced(false);setDiagnosticsOpen(false);},[project.id,guided]);
   useEffect(()=>{if(result)void load(result.id);},[project.revision]);
   useEffect(()=>{if(job?.analysis_id&&job.status==='completed'){void load(job.analysis_id);api<typeof history>(`/projects/${project.id}/analyses`).then(setHistory).catch(()=>{});}},[job?.id,job?.status]);
   const active=!!job&&['queued','running'].includes(job.status);
   // A valid historical analysis can belong to another locally selected recording.
   const sameRecording=!!result&&result.project_id===project.id&&!!asset&&result.asset_id===asset.id;
+  const disputed=useMemo(()=>result&&sameRecording?disputedSpots(result):[],[result,sameRecording]);
+  const remainingDisputes=disputed.filter(spot=>seen?.analysisId!==result?.id||!seen?.ids.includes(spot.id));
   const analyzedAsset=project.assets.find(a=>a.id===result?.asset_id);
   const proposals=sameRecording?result!.proposals:[];
   const pending=proposals.filter(p=>p.status==='pending');
@@ -74,29 +122,52 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   const accepted=proposals.filter(p=>p.status==='accepted');
   const rejected=proposals.filter(p=>p.status==='rejected');
   const visible=proposals.filter(p=>filter==='all'||(filter==='pending'&&p.status==='pending'&&!backgroundGap(p))||(filter==='actionable'&&p.status==='pending'&&p.actionable)||(filter==='manual'&&p.status==='pending'&&!p.actionable&&p.manual_reviewable)||(filter==='blocked'&&p.status==='pending'&&!p.actionable&&!p.manual_reviewable)||(filter==='decided'&&(p.status==='accepted'||p.status==='rejected'))||(filter==='structure'&&(p.kind==='extra_audio'||p.kind==='unmatched'))||p.kind===filter);
+  const normalSpots:ReviewSpot[]=visible.map(p=>({
+    id:p.id,eventId:p.event_id||undefined,timeUs:p.time_us,endUs:p.gap?.end_us??p.target_offset_us,
+    proposals:[p],
+  }));
+  const queue=filter==='disputed'?remainingDisputes:normalSpots;
   const currentIndex=(()=>{
-    if(!visible.length)return -1;
+    if(!queue.length)return -1;
     if(!cursor||cursor.analysisId!==result?.id)return 0;
-    const same=visible.findIndex(p=>p.id===cursor.proposalId);
-    return same>=0?same:Math.min(cursor.index,visible.length-1);
+    const same=queue.findIndex(spot=>spot.id===cursor.proposalId);
+    return same>=0?same:Math.min(cursor.index,queue.length-1);
   })();
-  const currentProposal=visible[currentIndex];
-  const shown=focused?(currentProposal?[currentProposal]:[]):visible;
-  const chooseProposal=(index:number,seek:boolean)=>{
-    const p=visible[index];if(!p||!result)return;
-    setCursor({analysisId:result.id,proposalId:p.id,index});
-    if(seek)onSeek(p.time_us/1e6,p.event_id||undefined);
+  const currentSpot=queue[currentIndex];
+  const shown=focused?(currentSpot?[currentSpot]:[]):queue;
+  const previewKey=focused&&currentSpot&&result&&!result.stale?`${result.id}:${currentSpot.id}`:null;
+  useEffect(()=>onStopReview,[onStopReview,previewKey]);
+  const chooseSpot=(index:number)=>{
+    const spot=queue[index];if(!spot||!result)return;
+    setCursor({analysisId:result.id,proposalId:spot.id,index});
+    onSeek(spot.timeUs/1e6,spot.eventId);
   };
-  // Seek before the note without touching the saved analysis/loop range.
   const seekContext=()=>{
-    if(!currentProposal||!result)return;
-    const t=currentProposal.time_us;
+    if(!currentSpot||!result)return;
+    const t=currentSpot.timeUs;
     const floor=Math.max(0,Math.min(t,result.features.start_us));
-    onSeek(Math.max(floor,t-250000)/1e6,currentProposal.event_id||undefined);
+    onSeek(Math.max(floor,t-250000)/1e6,currentSpot.eventId);
+  };
+  const activeMatch=currentSpot?.match??result?.matches.find(match=>match.event_id===currentSpot?.eventId);
+  const excerpt=currentSpot&&result&&asset&&sameRecording&&!result.stale
+    ?reviewExcerpt(asset,activeMatch?.onset_us??currentSpot.timeUs,activeMatch?.offset_us??currentSpot.endUs,{
+      startUs:result.range?.start_us??result.features.start_us,
+      endUs:result.range?.end_us??Math.max(project.range.end_us,result.features.start_us),
+    }):null;
+  const isListening=!!previewKey&&reviewPlayback?.key===previewKey;
+  const playSpot=()=>{
+    if(isListening){onStopReview();return;}
+    if(!asset||!excerpt||!previewKey)return;
+    void onPlayReview({...excerpt,key:previewKey,projectId:project.id,assetId:asset.id,repeat,eventId:currentSpot?.eventId});
+  };
+  const dismissSpot=(spot:ReviewSpot)=>{
+    if(!result)return;
+    onStopReview();
+    setSeen(previous=>({analysisId:result.id,ids:[...(previous?.analysisId===result.id?previous.ids:[]),spot.id]}));
   };
   const start=async()=>{if(!asset||revisionPending)return;setRunning(true);try{onJob(await api<Job>(`/projects/${project.id}/analyze`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID(),config:{profile,alignment:mode,channel,speed_pitch:speedPitch,fusion:fusionMode,tracking_id:fusionMode!=='off'?neck.result?.id:null,techniques}})));}catch(e){onError((e as Error).message);}finally{setRunning(false);}};
   return <section className="audioReview settingsPanel"><span className="eyebrow accent">ЗВУК + ЧЕРНОВИК</span><h3>Аудиосверка</h3><p>Анализ выбранного участка. Предложения применяются после вашего подтверждения; струна и лад требуют отдельного выбора.</p>
-    {guided&&<section className="guidedFlow" aria-label="Пошаговая сверка"><div className="guidedHeading"><strong>Пошаговая сверка</strong><button type="button" className="secondary" onClick={onExitGuided}>Обычный режим</button></div><p role="status">{!asset?'Добавьте запись со звуком.':active||running?'Идёт анализ участка.':!result?'Проверьте тип записи и черновика, затем запустите анализ.':!sameRecording?'Выберите запись этого анализа во вкладке «Файлы» или запустите новый анализ.':result.stale?'Запись или черновик изменились. Повторите анализ.':pending.length?'Прослушайте спорные места по одному. Решение остаётся за вами.':'Проверка предложений завершена. Прослушайте результат перед экспортом.'}</p></section>}
+    {guided&&<section className="guidedFlow" aria-label="Пошаговая сверка"><div className="guidedHeading"><strong>Пошаговая сверка</strong><button type="button" className="secondary" onClick={onExitGuided}>Обычный режим</button></div><p role="status">{!asset?'Добавьте запись со звуком.':active||running?'Идёт анализ участка.':!result?'Проверьте тип записи и черновика, затем запустите анализ.':!sameRecording?'Выберите запись этого анализа во вкладке «Файлы» или запустите новый анализ.':result.stale?'Запись или черновик изменились. Повторите анализ.':pending.length||remainingDisputes.length?'Прослушайте спорные места по одному. Решение остаётся за вами.':'Проверка предложений завершена. Прослушайте результат перед экспортом.'}</p></section>}
     <div className="formGrid"><label>Запись<select aria-label="Профиль аудио" value={profile} onChange={e=>setProfile(e.target.value)}><option value="mono-clean">Гитара / бас без фонограммы</option><option value="mix">С фонограммой</option></select></label><label>Черновик<select aria-label="Режим выравнивания" value={mode} onChange={e=>setMode(e.target.value)}><option value="order">Доверять порядку нот</option><option value="rhythm">Ритм примерно верный</option></select></label></div>
     {guided&&<><button type="button" className="secondary full guidedDisclosure" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}>Дополнительные параметры</button><small className="guidedConfig">Канал: {({auto:'автовыбор',left:'левый / моно',right:'правый',sum:'сумма'} as Record<string,string>)[channel]} · Высота: {({preserved:'сохранена',changed:'менялась',unknown:'неизвестно'} as Record<string,string>)[speedPitch]} · {techniques?'с техниками':'без техник'} · {fusionMode==='auto'?'автоматическая область (эксперимент)':fusionMode==='manual'?'ручная область руки':'звук + черновик'}</small></>}
     {(!guided||advanced)&&<><div className="formGrid"><label>Канал<select aria-label="Канал анализа" value={channel} onChange={e=>setChannel(e.target.value)}><option value="auto">Автовыбор</option><option value="left">Левый / моно</option><option value="right">Правый</option><option value="sum">Сумма каналов</option></select></label><label>Высота при замедлении<select aria-label="Высота при замедлении" value={speedPitch} onChange={e=>setSpeedPitch(e.target.value)}><option value="preserved">Сохранялась</option><option value="changed">Менялась со скоростью</option><option value="unknown">Неизвестно</option></select></label></div>
@@ -133,23 +204,74 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
         <small>{result.stale?'Анализ устарел; ни одно предложение сейчас нельзя принять.':'Доступность принятия не означает доказанную правильность. Проверьте запись и выберите аппликатуру.'}</small>
       </section>
       {!!background&&<small>Звуки без уверенной атаки и звуки вне сопоставленного фрагмента ({background}) доступны в категории «Пропуски и лишние ноты».</small>}
-      <label>Показать<select aria-label="Фильтр предложений" value={filter} onChange={e=>changeFilter(e.target.value)}><option value="pending">Требуют проверки</option><option value="actionable">Доступны для принятия</option><option value="manual">Ручное подтверждение</option><option value="blocked">Заблокированы</option><option value="decided">Принятые и отклонённые</option><option value="pitch">Высота</option><option value="fingering">Аппликатура</option><option value="timing">Время</option><option value="technique">Техники</option><option value="structure">Пропуски и лишние ноты</option><option value="all">Все, включая решения</option></select></label>
+      <label>Показать<select aria-label="Фильтр предложений" value={filter} onChange={e=>changeFilter(e.target.value)}><option value="disputed">Спорные места ({remainingDisputes.length})</option><option value="pending">Требуют проверки</option><option value="actionable">Доступны для принятия</option><option value="manual">Ручное подтверждение</option><option value="blocked">Заблокированы</option><option value="decided">Принятые и отклонённые</option><option value="pitch">Высота</option><option value="fingering">Аппликатура</option><option value="timing">Время</option><option value="technique">Техники</option><option value="structure">Пропуски и лишние ноты</option><option value="all">Все, включая решения</option></select></label>
       <section className="reviewNavigator" aria-label="Навигация по предложениям">
         <label className="check"><input type="checkbox" checked={focused} onChange={e=>setFocused(e.target.checked)}/>Проверять по одному</label>
         {focused&&<>
           <div className="reviewNavRow">
-            <button type="button" disabled={currentIndex<=0} aria-label="Предыдущее предложение" onClick={()=>chooseProposal(currentIndex-1,true)}>‹ Назад</button>
-            <span role="status">{currentIndex<0?'Нет предложений':`${currentIndex+1} из ${visible.length}`}</span>
-            <button type="button" disabled={currentIndex<0||currentIndex>=visible.length-1} aria-label="Следующее предложение" onClick={()=>chooseProposal(currentIndex+1,true)}>Далее ›</button>
+            <button type="button" disabled={currentIndex<=0} aria-label="Предыдущее предложение" onClick={()=>chooseSpot(currentIndex-1)}>‹ Назад</button>
+            <span role="status">{currentIndex<0?'Нет предложений':`${currentIndex+1} из ${queue.length}`}</span>
+            <button type="button" disabled={currentIndex<0||currentIndex>=queue.length-1} aria-label="Следующее предложение" onClick={()=>chooseSpot(currentIndex+1)}>Далее ›</button>
           </div>
-          {currentProposal&&<><div className="reviewNavRow">
-            <button type="button" onClick={()=>chooseProposal(currentIndex,true)}>К предложению</button>
-            <button type="button" onClick={seekContext}>Перед атакой</button>
-          </div><small>«Перед атакой» — переход до 250 мс назад в пределах начала анализа. Затем включите воспроизведение. Участок и решения не меняются.</small></>}
+          {currentSpot&&<>
+            <div className="reviewNavRow">
+              <button type="button" onClick={()=>chooseSpot(currentIndex)}>К предложению</button>
+              <button type="button" onClick={seekContext}>Перед атакой</button>
+            </div>
+            {excerpt&&<div className="reviewListening" aria-label="Прослушивание спорного места" role="group">
+              <button type="button" className="secondary" disabled={busy||revisionPending} onClick={playSpot}>{isListening?'Остановить фрагмент':'Прослушать фрагмент'}</button>
+              <label className="check"><input type="checkbox" checked={repeat} disabled={isListening} onChange={e=>setRepeat(e.target.checked)}/>Повторять фрагмент</label>
+              <small>{seconds(excerpt.startUs)}–{seconds(excerpt.endUs)} с · оригинал</small>
+            </div>}
+          </>}
         </>}
       </section>
-      <small className="reviewVisibleCount" role="status">Показано: {shown.length} из {proposals.length}</small><div className="proposalList">{shown.map(p=><ProposalCard key={`${result.id}-${p.id}-${project.revision}`} proposal={p} visual={result.fusion?.segments.find(s=>s.event_id===p.event_id)?.visual} disabled={busy||revisionPending||result.stale} onSeek={()=>{chooseProposal(visible.findIndex(v=>v.id===p.id),true);}} onReview={async(decision,choice)=>{const updated=await onCommand('review',{analysis_id:result.id,proposal_id:p.id,decision,choice});if(updated)void load(result.id);}}/>)}{!proposals.length?<p>Расхождений не найдено. Это не подтверждение правильности всей партии.</p>:!visible.length&&<p role="status">В этой категории нет предложений.</p>}</div>
+      <small className="reviewVisibleCount" role="status">{filter==='disputed'?`Показано мест: ${shown.length} из ${queue.length}`:`Показано: ${shown.length} из ${proposals.length}`}</small>
+      <div className="proposalList">{shown.map(spot=><div className="reviewSpot" key={`${result.id}:${spot.id}`}>
+        {filter==='disputed'&&<SpotEvidence spot={spot} analysis={result} project={project} picture={picture} onDismiss={()=>dismissSpot(spot)}/>}
+        {spot.proposals.map(p=><ProposalCard key={`${p.id}-${project.revision}`} proposal={p} visual={spot.segment?.visual??result.fusion?.segments.find(s=>s.event_id===p.event_id)?.visual} disabled={busy||revisionPending||result.stale}
+          onSeek={()=>{
+            setCursor({analysisId:result.id,proposalId:spot.id,index:queue.indexOf(spot)});
+            onSeek(p.time_us/1e6,p.event_id||undefined);
+          }}
+          onReview={async(decision,choice)=>{onStopReview();const updated=await onCommand('review',{analysis_id:result.id,proposal_id:p.id,decision,choice});if(updated)void load(result.id);}}/>)}
+      </div>)}
+        {!shown.length&&(filter==='disputed'
+          ?<><p role="status">В очереди спорных мест пусто.</p>
+            {pending.some(p=>!backgroundGap(p))&&<button type="button" className="secondary" onClick={()=>changeFilter('pending')}>К остальным предложениям</button>}</>
+          :!proposals.length?<p>Расхождений не найдено. Это не подтверждение правильности всей партии.</p>:<p role="status">В этой категории нет предложений.</p>)}
+      </div>
     </>}
+  </section>;
+}
+
+function SpotEvidence({spot,analysis,project,picture,onDismiss}:{spot:ReviewSpot;analysis:Analysis;project:Project;picture:Asset|undefined;onDismiss:()=>void}){
+  const [showFrame,setShowFrame]=useState(false);
+  const recorded=spot.match?.midi??spot.proposals.find(p=>p.gap?.midi!==undefined)?.gap?.midi;
+  const draft=spot.proposals.find(p=>p.before)?.before??project.events.find(event=>event.id===spot.eventId);
+  const linkedVideo=project.assets.find(asset=>asset.id===analysis.fusion?.video_asset_id&&asset.has_video&&asset.status==='ready');
+  const frameAsset=linkedVideo??picture;
+  const visual=spot.segment?.visual??spot.proposals.find(p=>p.visual_evidence)?.visual_evidence;
+  const contact=linkedVideo?spot.segment?.visual.contact:undefined;
+  const showContact=contact?.status==='possible'&&contact.time_us!==undefined;
+  const pts=frameAsset&&!analysis.stale?frameAt(frameAsset, showContact?contact.time_us!:spot.timeUs):undefined;
+  return <section className="spotEvidence" aria-label="Свидетельства спорного места">
+    <strong>{seconds(spot.timeUs)} с · {spot.proposals.length?'Предложения по этому месту':'Конфликт источников'}</strong>
+    <dl>
+      {draft&&<><dt>Черновик</dt><dd>{pitch(draft.base_midi)} · {fingeringText(draft)}</dd></>}
+      <dt>Запись</dt><dd>{recorded===undefined?'Высота не установлена':pitch(Math.round(recorded))}</dd>
+      {visual&&<><dt>Видео</dt><dd>{visual.reason}</dd></>}
+    </dl>
+    {spot.segment?.path_conflict&&<small>Путь аппликатуры расходится с основной высотой из звука.</small>}
+    {spot.segment?.visual.conflict&&<small>Основная высота не согласуется с видимой областью руки.</small>}
+    {pts!==undefined&&frameAsset&&<>
+      <button type="button" className="secondary" aria-expanded={showFrame} onClick={()=>setShowFrame(!showFrame)}>{showFrame?'Скрыть исходный кадр':'Показать исходный кадр'}</button>
+      {showFrame&&<figure>
+        <img alt={showContact?'Кадр возможного прижатия':'Кадр у спорного места'} src={`${API}/projects/${project.id}/assets/${frameAsset.id}/frame?time_us=${pts}`}/>
+        <figcaption>{frameAsset.name} · {seconds(Math.round(frameAsset.offset_us+pts*frameAsset.scale))} с{showContact?' · возможное прижатие':''}</figcaption>
+      </figure>}
+    </>}
+    {!spot.proposals.length&&<button type="button" className="secondary" onClick={onDismiss}>Отметить место просмотренным</button>}
   </section>;
 }
 

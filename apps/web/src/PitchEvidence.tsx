@@ -3,7 +3,7 @@ import './PitchEvidence.css';
 
 export type PitchChoice={string:number;fret:number;midi:number;requires_pitch_confirmation?:boolean;confirm_pitch?:boolean};
 export type PitchHypothesis={midi:number|null;primary?:boolean;yin_coverage?:number;harmonic_peak_coverage?:number;manual_supported:boolean;fingerings:(PitchChoice&{physical_fret:number;open_string:boolean;blocked_reasons:string[]})[]};
-export const fingeringText=(c:PitchChoice)=>`${c.string} струна · ${c.fret===0?'открытая':`${c.fret} лад`}`;
+export const fingeringText=(c:Pick<PitchChoice,"string"|"fret">)=>`${c.string} струна · ${c.fret===0?'открытая':`${c.fret} лад`}`;
 
 export function PitchEvidence({hypotheses,locked}:{hypotheses:PitchHypothesis[];locked:boolean}){
   return <div className="pitchEvidence">

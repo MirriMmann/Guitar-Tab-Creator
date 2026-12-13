@@ -860,3 +860,86 @@ test('structural review shows a possible omission and keeps background sounds in
   await expect(page.locator('.timecode')).toContainText('1.250');
   expect(await (await page.request.get(`/api/v1/projects/${pid}`)).json()).toEqual(before);
 });
+
+
+test('disputed review groups one attack, plays bounded original sound and opens the source frame',async({page})=>{
+  const python=resolve(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
+  const video=resolve(folder,'disputed-review.mp4');
+  const rendered=spawnSync(python,['-m','scripts.fusion_fixture',video],{encoding:'utf8',windowsHide:true});
+  expect(rendered.status,rendered.stderr).toBe(0);
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  await page.locator('input[type=file]').nth(1).setInputFiles(video);
+  await expect(page.locator('.mediaStrip')).toContainText('disputed-review.mp4',{timeout:120000});
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  const before=await read(),asset=before.assets[0],id='disputed-review-fixture';
+  const [first,second,third]=before.events;
+  const base={event_id:first.id,time_us:650000,status:'pending',reason:'Проверочное предложение',before:first};
+  const proposals=[
+    {...base,id:'pitch',kind:'pitch',pitch_status:'alternatives',target_midi:64,actionable:false,manual_reviewable:true,
+      alternatives:[{string:1,fret:0,midi:64,requires_pitch_confirmation:true}]},
+    {...base,id:'timing',kind:'timing',pitch_status:'alternatives',target_onset_us:650000,target_offset_us:850000,actionable:true,alternatives:[]},
+    {...base,id:'confirmed',kind:'pitch',event_id:second.id,time_us:1100000,pitch_status:'strong_audio',target_midi:67,actionable:true,
+      alternatives:[{string:1,fret:3,midi:67}]},
+  ];
+  const segments=[
+    {event_id:first.id,onset_us:650000,path_conflict:false,candidates:[],visual:{weight:.5,reason:'Рука около открытой позиции'}},
+    {event_id:third.id,onset_us:1350000,path_conflict:true,candidates:[],visual:{
+      weight:.5,reason:'Область руки у атаки',conflict:true,
+      contact:{status:'possible',time_us:1370000,occluded_strings:[1],candidates:[{string:1,physical_fret:5}]},
+    }},
+  ];
+  await page.route(`**/api/v1/projects/${pid}/analyses`,r=>r.fulfill({json:[{id,created_at:'2026-12-14T00:00:00Z'}]}));
+  await page.route(`**/api/v1/projects/${pid}/analyses/${id}?performance=true`,r=>r.fulfill({json:{
+    id,project_id:pid,asset_id:asset.id,stale:false,input_revision:before.revision,warnings:[],
+    range:{start_us:500000,end_us:1800000},config:{profile:'mono-clean',alignment:'order',fmin:65,fmax:1400,a4:440},proposals,
+    matches:[{event_id:first.id,midi:64,onset_us:650000,offset_us:850000},{event_id:third.id,midi:71,onset_us:1350000,offset_us:1600000}],
+    fusion:{mode:'auto',video_asset_id:asset.id,visual_segments:2,segments,paths:[]},
+    alignment:{matched:3,unmatched:0,observations:3},
+    features:{frames:[],start_us:500000,step_us:10000,spectrogram:[],spectrogram_step_us:10000,tuning_cents:null,cache_hit:false,preprocess:{pitch_scale:1},channel:{selected:0},warnings:[]}
+  }}));
+  await page.getByRole('button',{name:'Проверить исполнение',exact:true}).click();
+  await expect(page.getByLabel('Фильтр предложений')).toHaveValue('disputed');
+  const listen=page.getByRole('group',{name:'Прослушивание спорного места'});
+  const play=listen.getByRole('button',{name:'Прослушать фрагмент'});
+  const nav=page.getByRole('region',{name:'Навигация по предложениям'});
+  const audio=page.locator('audio');
+  await expect(nav.getByText('1 из 2')).toBeVisible();
+  await expect(page.locator('.proposalCard')).toHaveCount(2);
+  await expect(page.getByRole('region',{name:'Свидетельства спорного места'})).toContainText('E4');
+  await expect(listen).toContainText('0.500–1.000 с · оригинал');
+  await expect(page.locator('.proposalCard[data-kind=pitch]').getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
+  await page.getByRole('button',{name:'Повтор участка',exact:true}).click();
+  await page.getByLabel('Источник звучания',{exact:true}).selectOption('tab');
+  await play.click();
+  await expect(audio).toHaveJSProperty('paused',false);
+  await expect(play).toBeVisible();
+  await expect(audio).toHaveJSProperty('paused',true);
+  await expect.poll(async()=>Number(await page.getByRole('slider',{name:/Звуковая волна/}).getAttribute('aria-valuenow'))).toBeCloseTo(1,2);
+  await expect(page.getByLabel('Источник звучания',{exact:true})).toHaveValue('tab');
+  await expect(page.getByRole('button',{name:'Повтор участка',exact:true})).toHaveAttribute('aria-pressed','true');
+
+  await listen.getByRole('checkbox',{name:'Повторять фрагмент'}).check();
+  const restarts=await audio.evaluateHandle(el=>{
+    const times:number[]=[];
+    el.addEventListener('seeked',()=>times.push((el as HTMLAudioElement).currentTime));
+    return times;
+  });
+  await play.click();
+  await expect.poll(async()=>(await restarts.jsonValue()).filter(t=>Math.abs(t-.5)<.03).length).toBeGreaterThanOrEqual(2);
+  await nav.getByRole('button',{name:'Следующее предложение'}).click();
+  await expect(audio).toHaveJSProperty('paused',true);
+  await expect(nav.getByText('2 из 2')).toBeVisible();
+  await expect(page.locator('.proposalCard')).toHaveCount(0);
+  const evidence=page.getByRole('region',{name:'Свидетельства спорного места'});
+  await expect(evidence).toContainText('Путь аппликатуры расходится');
+  const frame=page.waitForResponse(r=>r.url().includes(`/assets/${asset.id}/frame?`));
+  await evidence.getByRole('button',{name:'Показать исходный кадр'}).click();
+  expect((await frame).ok()).toBe(true);
+  await expect.poll(()=>evidence.getByRole('img',{name:'Кадр возможного прижатия'}).evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await evidence.getByRole('button',{name:'Отметить место просмотренным'}).click();
+  await expect(nav.getByText('1 из 1')).toBeVisible();
+  expect(await read()).toEqual(before);
+});

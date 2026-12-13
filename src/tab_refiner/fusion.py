@@ -539,6 +539,7 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
     return {
         "algorithm": ALGORITHM,
         "tracking_id": tracking["id"],
+        "video_asset_id": tracking["asset_id"],
         "mode": "auto" if automatic is not None else "manual",
         "context_fingerprint": context_fingerprint(
             state, tracking["id"], "auto" if automatic is not None else "manual"
