@@ -1,0 +1,64 @@
+name: Audio draft evidence ledger A6
+on:
+  push:
+    branches: [research/partial-draft-ledger-a6]
+    paths:
+      - 'src/tab_refiner/research_partial_ledger.py'
+      - 'benchmarks/audio_draft_ledger_a6.py'
+      - 'tests/integration/test_audio_draft_ledger_a6.py'
+      - '.github/workflows/research-audio-draft-ledger-a6.yml'
+  pull_request:
+    paths:
+      - 'src/tab_refiner/research_partial_ledger.py'
+      - 'benchmarks/audio_draft_ledger_a6.py'
+      - 'tests/integration/test_audio_draft_ledger_a6.py'
+      - '.github/workflows/research-audio-draft-ledger-a6.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.13.13
+      - run: uv sync --locked --python 3.12
+      - run: uv run ruff check src/tab_refiner/research_partial_ledger.py benchmarks/audio_draft_ledger_a6.py tests/integration/test_audio_draft_ledger_a6.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: uv run python -m pytest -q tests/integration/test_audio_draft_ledger_a6.py
+  evaluate:
+    needs: verify
+    if: github.ref == 'refs/heads/research/partial-draft-ledger-a6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.13.13
+      - run: uv sync --locked --python 3.12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Download fixed public GuitarSet archives
+        run: |
+          mkdir -p "$RUNNER_TEMP/guitarset"
+          curl --fail --location --retry 2 --max-time 600 --max-filesize 700000000 'https://zenodo.org/records/3371780/files/annotation.zip?download=1' -o "$RUNNER_TEMP/guitarset/annotation.zip"
+          curl --fail --location --retry 2 --max-time 600 --max-filesize 700000000 'https://zenodo.org/records/3371780/files/audio_mono-mic.zip?download=1' -o "$RUNNER_TEMP/guitarset/audio_mono-mic.zip"
+          cd "$RUNNER_TEMP/guitarset"
+          printf '%s\n' 'b39b78e63d3446f2e54ddb7a54df9b10  annotation.zip' '275966d6610ac34999b58426beb119c3  audio_mono-mic.zip' | md5sum -c -
+      - run: uv run python -m benchmarks.audio_draft_ledger_a6 --dataset "$RUNNER_TEMP/guitarset" --output artifacts/research/partial-draft-ledger-a6.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-draft-ledger-a6
+          path: artifacts/research/partial-draft-ledger-a6.json

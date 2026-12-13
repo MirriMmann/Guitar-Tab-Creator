@@ -151,3 +151,19 @@ score effects are not compared). WAV format and byte bounds checked;
 no recognition rerun, no claim of measured audio provenance.
 No new API, persistent files, automatic confirmation or UI changes.
 GREEN and corpus checks pending.
+
+## Frozen A6a corpus verification candidate
+
+The new benchmark compares all seven per-recording counts against
+the 24 observed rows of A5 run 49008944444 / job 150743238796:
+references, predictions, matches, observations, retained, excluded,
+subdivision. It uses the same archive SHA-256 checks and roster.
+Each generated GP is verified by the existing renderer and the new
+ledger, which must survive decode and deterministic re-encode with
+identical report content and a complete identity partition. Only counts
+and ledger byte sizes are published; no media, raw observations or GP.
+Historical A5 musical tuples were not archived; exact cross-run tuple
+equivalence cannot be asserted from counts. The current generated GP
+is checked against its own grid. This is regression on a reused corpus,
+not generalization or user evidence. Dedicated CI verifies the 26
+integration tests before evaluating the corpus. Both remain pending.
