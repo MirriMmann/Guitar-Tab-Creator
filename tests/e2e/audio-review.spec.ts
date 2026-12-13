@@ -727,6 +727,8 @@ test('saved analysis requires its own recording before review or evidence naviga
   for(const name of ['ui-audio.wav','ui-octave-audio.wav']){
     await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,name));
     await expect.poll(async()=>(await read()).assets.some((a:{name:string;status:string})=>a.name===name&&a.status==='ready'),{timeout:120000}).toBe(true);
+    // Worker completion precedes the SSE-driven refresh of the visible revision.
+    await expect(page.locator('.saveStatus')).toContainText(`рев. ${(await read()).revision}`);
   }
   const chooseSound=async(name:string)=>{
     await page.getByRole('button',{name:'Файлы',exact:true}).click();

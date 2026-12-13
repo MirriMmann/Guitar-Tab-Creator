@@ -1,0 +1,36 @@
+{
+  "stage": "6.13",
+  "python": {
+    "passed": 175,
+    "warnings": 1,
+    "seconds": 431.33
+  },
+  "node": {
+    "passed": 13
+  },
+  "browser_full_initial": {
+    "passed": 32,
+    "failed": 3,
+    "minutes": 25.6
+  },
+  "browser_final_affected": {
+    "passed": 8,
+    "failed": 0,
+    "minutes": 12.1
+  },
+  "unique_browser_scenarios": 35,
+  "single_continuous_green_full_browser_run": false,
+  "real_workflows_passed": 5,
+  "typescript_vite_build": "passed",
+  "ruff_check": "passed for src tests benchmarks build/smoke/launcher/entry/real_acceptance_inputs",
+  "ruff_format_changed_python_files": 3,
+  "recorded_gp7_stage0_and_stage6_comparisons": "passed; no new native application opening or listening",
+  "independent_final_acceptance": false,
+  "windows_preview": {
+    "release_id": "0.6.0-preview.1-20261212180816",
+    "source_commit": "d8e3d34e87e845fde70415d1623ae0b7e90bbdc3",
+    "source_dirty": false,
+    "installed_smoke": "passed on first install invocation",
+    "private_materials_in_payload": false
+  }
+}

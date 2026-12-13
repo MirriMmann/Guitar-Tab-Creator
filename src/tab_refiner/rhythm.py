@@ -17,7 +17,7 @@ from .domain import Anchor, StrictModel, rational_value, validate_anchors
 from .gp import call_worker
 from .project import Conflict, utc_now
 
-ALGORITHM = "rhythm-grid-5.1"
+ALGORITHM = "rhythm-grid-5.2"
 
 
 class RhythmGrid(StrictModel):
@@ -147,7 +147,9 @@ def plan_fingerprint(state):
 def load_plan(directory, plan_id, state=None):
     result = json.loads(plan_path(directory, plan_id).read_text(encoding="utf8"))
     if state is not None:
-        result["stale"] = result["input_fingerprint"] != plan_fingerprint(state)
+        result["stale"] = result.get("algorithm") != ALGORITHM or result[
+            "input_fingerprint"
+        ] != plan_fingerprint(state)
         if result.get("analysis_id"):
             from .analysis import load_analysis
 
@@ -439,6 +441,7 @@ def build_score(state, variant, grid, raw=None):
             }
         voice["beats"].append(beat)
 
+    tie_links = ("tieoriginnoteid", "tiedestinationnoteid")
     cursor = 0
     for event in variant["events"]:
         for part in duration_parts(cursor, event["start_tick"]):
@@ -465,7 +468,7 @@ def build_score(state, variant, grid, raw=None):
                 continued = raw["tracks"][track]["staves"][ms]["bars"][mb]["voices"][mv]["beats"][me]
 
                 def identity(n):
-                    return {k: v for k, v in n.items() if k not in ("id", "istiedestination")}
+                    return {k: v for k, v in n.items() if k not in ("id", "istiedestination", *tie_links)}
 
                 if identity(continued["notes"][_mn]) != identity(note):
                     raise ValueError("Продолжение лиги содержит отличающиеся поля ноты; сохраните их вручную")
@@ -476,16 +479,25 @@ def build_score(state, variant, grid, raw=None):
                     or continued.get("chordid")
                 ):
                     raise ValueError("Продолжение лиги содержит обозначения; сохраните их вручную")
+        previous_note = None
         for i, part in enumerate(parts):
             beat = deepcopy(source_beat)
             beat["notes"] = [deepcopy(note)]
-            beat["notes"][0]["istiedestination"] = i > 0
+            rebuilt_note = beat["notes"][0]
+            # Old links address removed notes. Rebuild the chain with fresh IDs.
+            for field in tie_links:
+                rebuilt_note.pop(field, None)
+            rebuilt_note["istiedestination"] = i > 0
             if i < len(parts) - 1:
                 beat["notes"][0].update(slideouttype=0, ishammerpullorigin=False)
             if i:
                 beat.update(text="", lyrics=None, automations=[])
                 beat["notes"][0]["slideintype"] = 0
             append(part, beat, event["event_id"] if i == 0 else str(uuid4()), event["address"])
+            if previous_note is not None:
+                previous_note["tiedestinationnoteid"] = rebuilt_note["id"]
+                rebuilt_note["tieoriginnoteid"] = previous_note["id"]
+            previous_note = rebuilt_note
         cursor = event["end_tick"]
     for part in duration_parts(cursor, variant["bars"] * 16):
         append(part, {"notes": []})
