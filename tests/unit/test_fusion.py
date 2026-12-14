@@ -12,6 +12,7 @@ from tab_refiner.fusion import (
     measured_pitch_costs,
     range_evidence,
     rank_existing_choices,
+    recording_phrase,
     rectify_neck,
     save_hand_range,
     search_paths,
@@ -341,3 +342,40 @@ def test_approximate_automatic_region_has_a_one_fret_margin():
     assert chosen["components"]["visual"] == 0
     manual = candidate_states(state, group, obs, {**visual, "source": "manual_range"}, pitch_costs={72: 0})
     assert next(c for c in manual if c.get("string") == 2 and c.get("fret") == 13)["components"]["visual"] > 0
+
+
+def test_recording_phrase_uses_visible_position_for_an_attack_absent_from_draft():
+    state, _, _ = example()
+    state["score"]["events"] = []
+    state["anchors"] = []
+    attack = {
+        "id": "attack",
+        "onset_us": 50_000,
+        "offset_us": 220_000,
+        "midi": 69.0,
+        "periodicity": 0.98,
+        "spread_cents": 5,
+        "frames": 15,
+        "onset_strength": 1.0,
+        "alternatives": [],
+    }
+    tail = {**attack, "id": "tail", "onset_us": 230_000, "offset_us": 320_000, "onset_strength": 0.1}
+    features = {"observations": [attack, tail], "frames": []}
+    comparison = {"matches": [], "alignment": {"mode": "order"}}
+    args = (state, features, comparison, AnalysisConfig(), Event(), 0, 400_000)
+    before = deepcopy((state, features, comparison))
+    audio = recording_phrase(*args)
+    video = recording_phrase(
+        *args,
+        fusion={
+            "segments": [],
+            "automatic_hand": {"frames": [auto_sample(t, 9, 11) for t in range(0, 250_000, 50_000)]},
+        },
+    )
+    assert [(n["midi"], n["string"], n["fret"]) for n in audio["notes"]] == [(69, 1, 5)]
+    assert [(n["midi"], n["string"], n["fret"]) for n in video["notes"]] == [(69, 2, 10)]
+    assert video["notes"][0]["source_event_id"] is None
+    assert video["excluded"] == [
+        {"observation_id": "tail", "onset_us": 230_000, "reason": "unconfirmed_attack"}
+    ]
+    assert (state, features, comparison) == before

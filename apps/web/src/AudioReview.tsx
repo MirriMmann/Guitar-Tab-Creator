@@ -40,7 +40,12 @@ type Candidate={
 };
 type VisualContact={status:'unknown'|'possible';occluded_strings:number[];candidates?:{string:number;physical_fret:number}[];time_us?:number};
 type Fusion={mode?:string;video_asset_id?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;window?:'attack'|'sustain';conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number;transition_cost?:number}[]}[]};
-type Analysis={range?:{start_us:number;end_us:number};id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
+type RecordingPhrase={
+  status:string;
+  notes:{observation_id:string;source_event_id:string|null;onset_us:number;midi:number;string:number;fret:number}[];
+  excluded:{observation_id:string;reason:string}[];
+};
+type Analysis={transcription?:RecordingPhrase;range?:{start_us:number;end_us:number};id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
 const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',sync_map:'Привязка всей фразы',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
 
 function backgroundGap(p:Proposal){
@@ -187,7 +192,7 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
       <EvidenceInspector project={project} selectedEventId={selectedEventId} analysis={result} onSeek={onSeek}/>
       {result.alignment.synchronization&&<Synchronization data={result.alignment.synchronization} onSeek={t=>onSeek(t)}/>}
       {guided&&<button type="button" className="secondary full guidedDisclosure" aria-expanded={diagnosticsOpen} onClick={()=>setDiagnosticsOpen(!diagnosticsOpen)}>Подробности анализа</button>}
-      {(!guided||diagnosticsOpen)&&<>{result.fusion&&<FingeringPaths fusion={result.fusion} onSeek={onSeek}/>}
+      {(!guided||diagnosticsOpen)&&<>{result.transcription?.status==='provisional'&&<RecordingPhraseDetails phrase={result.transcription} onSeek={onSeek}/>}{result.fusion&&<FingeringPaths fusion={result.fusion} onSeek={onSeek}/>}
       <AudioPlot analysis={result} time={time} onSeek={onSeek}/>
       <small>Линия — непрерывная высота · фон — спектр. Щелчок переводит запись к этому времени.</small></>}
       {result.features.tuning_cents!==null&&<small>Отклонение устойчивых участков от полутона: {result.features.tuning_cents.toFixed(1)} цента. Это не определение строя всех струн.</small>}
@@ -244,6 +249,17 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
       </div>
     </>}
   </section>;
+}
+
+function RecordingPhraseDetails({phrase,onSeek}:{phrase:RecordingPhrase;onSeek:(time:number)=>void}){
+  const free=phrase.notes.filter(note=>note.source_event_id===null).length;
+  return <details>
+    <summary>Фраза из записи · {phrase.notes.length} нот</summary>
+    <small>Атаки без соответствия в черновике: {free}. Исключённые наблюдения: {phrase.excluded.length}. Предварительный результат анализа.</small>
+    <div className="pathSegments">{phrase.notes.map(note=><button key={note.observation_id} className="secondary" type="button" onClick={()=>onSeek(note.onset_us/1e6)}>
+      {seconds(note.onset_us)} с · {pitch(note.midi)} · {fingeringText(note)}
+    </button>)}</div>
+  </details>;
 }
 
 function SpotEvidence({spot,analysis,project,picture,onDismiss}:{spot:ReviewSpot;analysis:Analysis;project:Project;picture:Asset|undefined;onDismiss:()=>void}){

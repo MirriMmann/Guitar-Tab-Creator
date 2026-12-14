@@ -1,0 +1,47 @@
+{
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "reference_attacks": 11,
+  "results": {
+    "audio_draft": {
+      "notes": 11,
+      "excluded": 1,
+      "pitch_onset": 11,
+      "exact_pairs": 11,
+      "without_draft_correspondence": 0
+    },
+    "audio_video_draft": {
+      "notes": 11,
+      "excluded": 1,
+      "pitch_onset": 11,
+      "exact_pairs": 11,
+      "without_draft_correspondence": 0
+    },
+    "audio_no_draft_prior": {
+      "notes": 11,
+      "excluded": 1,
+      "pitch_onset": 11,
+      "exact_pairs": 11,
+      "without_draft_correspondence": 11
+    },
+    "audio_video_no_draft_prior": {
+      "notes": 11,
+      "excluded": 1,
+      "pitch_onset": 11,
+      "exact_pairs": 11,
+      "without_draft_correspondence": 11
+    },
+    "audio_video_missing_draft_note": {
+      "notes": 11,
+      "excluded": 1,
+      "pitch_onset": 11,
+      "exact_pairs": 11,
+      "without_draft_correspondence": 1
+    },
+    "removed_note_recovered": {
+      "onset_us": 2813605,
+      "midi": 74,
+      "string": 1,
+      "fret": 11
+    }
+  }
+}

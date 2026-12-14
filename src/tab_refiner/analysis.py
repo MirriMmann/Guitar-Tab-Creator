@@ -12,7 +12,7 @@ from .audio import ALGORITHM as AUDIO_ALGORITHM
 from .audio import AudioConfig, analyze_asset, check_cancel, midi_frequency
 from .automatic_hand import analyze_hand
 from .domain import events_with_time, rational_value, validate_anchors
-from .fusion import combine, fusion_stale
+from .fusion import combine, fusion_stale, recording_phrase
 from .gp import call_worker
 from .media import Cancelled
 from .project import Conflict, Projects, utc_now
@@ -140,6 +140,9 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         "features": features,
         **comparison,
     }
+    result["transcription"] = recording_phrase(
+        state, features, comparison, config, cancel, start_us, end_us, fusion
+    )
     if fusion is not None:
         result.update(fusion=fusion, audio_draft_baseline=baseline)
     if technique_report is not None:

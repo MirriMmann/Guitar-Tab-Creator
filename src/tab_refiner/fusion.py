@@ -3,6 +3,7 @@
 import hashlib
 import json
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -15,6 +16,7 @@ from .audio import AudioConfig, check_cancel
 from .automatic_hand import ALGORITHM as AUTO_HAND_ALGORITHM
 from .automatic_hand import automatic_range_evidence
 from .domain import StrictModel
+from .note_gaps import independent_attack
 from .pitch_review import pitch_hypotheses
 from .vision import (
     Calibration,
@@ -552,6 +554,100 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
         "confidence_policy": "Separate audio, draft, position, tentative tip and travel costs; explicit review required",
         "attack_window_us": ATTACK_WINDOW_US if automatic is not None else None,
         "experimental_auto_promoted": False,
+    }
+
+
+TRANSCRIPTION_VERSION = "recording-phrase-6.25.1"
+UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
+
+
+def recording_phrase(state, features, comparison, config, cancel, start_us, end_us, fusion=None):
+    """Choose notes from heard attacks. GP correspondence contributes a soft prior."""
+    groups = {
+        g["id"]: g
+        for g in draft_groups(state, start_us, end_us, comparison["alignment"].get("mode", config.alignment))
+    }
+    observations = features["observations"]
+    used = Counter(oid for match in comparison["matches"] for oid in match["observation_ids"])
+    roots = {m["observation_ids"][0]: m for m in comparison["matches"] if used[m["observation_ids"][0]] == 1}
+    if config.profile != "mono-clean":
+        return {"algorithm": TRANSCRIPTION_VERSION, "status": "unsupported_mix", "notes": [], "excluded": []}
+    visual_by_event = {s["event_id"]: s["visual"] for s in fusion["segments"]} if fusion else {}
+    automatic = fusion.get("automatic_hand") if fusion else None
+    video_times = [f["time_us"] for f in automatic["frames"]] if automatic is not None else []
+    frames = features["frames"]
+    times = [f["time_us"] for f in frames]
+    segments, excluded = [], []
+    for index, obs in enumerate(observations):
+        check_cancel(cancel)
+        identity, onset, offset = obs["id"], obs["onset_us"], obs["offset_us"]
+        matched = roots.get(identity)
+        reason = None
+        if offset <= onset or not start_us <= onset < end_us:
+            reason = "outside_or_empty"
+        elif not matched and (
+            not independent_attack(obs)
+            or (index and onset - observations[index - 1]["onset_us"] < 100_000)
+            or (index + 1 < len(observations) and observations[index + 1]["onset_us"] - onset < 100_000)
+        ):
+            reason = "unconfirmed_attack"
+        if reason:
+            excluded.append({"observation_id": identity, "onset_us": onset, "reason": reason})
+            continue
+
+        source = groups[matched["event_id"]] if matched else None
+        neutral = {"base_midi": round(obs["midi"]), "string": None, "fret": 0, "members": []}
+        group = source or neutral
+        first, last = bisect_left(times, onset), bisect_left(times, offset)
+        window = [f for f in frames[first:last] if f["midi"] is not None]
+        visual = visual_by_event.get(source["id"], UNKNOWN_VISUAL) if source else UNKNOWN_VISUAL
+        if not source and automatic is not None:
+            visual = automatic_event_evidence(automatic, video_times, onset, offset)
+        costs = measured_pitch_costs(state, group, obs, matched or {"pitch_status": "alternatives"}, window)
+        options = [
+            c
+            for c in candidate_states(state, group, obs, visual, pitch_costs=costs)
+            if c.get("pitch_source") != "draft_only"
+        ]
+        segments.append(
+            {
+                "observation_id": identity,
+                "source_event_id": source["id"] if source else None,
+                "onset_us": onset,
+                "offset_us": offset,
+                "primary_midi": round(obs["midi"]),
+                "visual": visual,
+                "candidates": options,
+            }
+        )
+    paths = search_paths(segments, cancel)
+    notes = []
+    for segment, step in zip(segments, paths[0]["steps"] if paths else [], strict=True):
+        options = segment["candidates"]
+        selected = options[step["candidate_index"]]
+        evidence = {k: v for k, v in segment.items() if k != "candidates"}
+        if selected["kind"] != "note":
+            excluded.append({**evidence, "reason": selected["kind"]})
+            continue
+        alternatives = [
+            {k: c[k] for k in ("midi", "string", "fret", "cost")}
+            for c in options
+            if c["kind"] == "note" and c["pitch_source"] == "audio" and c is not selected
+        ][:3]
+        notes.append(
+            {
+                **evidence,
+                **{k: selected[k] for k in ("midi", "string", "fret")},
+                "cost_components": selected["components"],
+                "alternatives": alternatives,
+                "pitch_disagreement": selected["midi"] != segment["primary_midi"],
+            }
+        )
+    return {
+        "algorithm": TRANSCRIPTION_VERSION,
+        "status": "provisional",
+        "notes": notes,
+        "excluded": sorted(excluded, key=lambda e: e["onset_us"]),
     }
 
 
