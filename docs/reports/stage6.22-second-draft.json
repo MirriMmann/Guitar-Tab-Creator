@@ -1,0 +1,177 @@
+{
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "reference_attacks": 11,
+  "baseline": {
+    "full": 12,
+    "predicted": 12,
+    "onset": 11,
+    "pitch_onset": 11,
+    "pitch_onset_fingering": 0
+  },
+  "short_windows": {
+    "full": 10,
+    "predicted": 10,
+    "onset": 8,
+    "pitch_onset": 7,
+    "pitch_onset_fingering": 0
+  },
+  "candidates": {
+    "full": 10,
+    "predicted": 10,
+    "onset": 8,
+    "pitch_onset": 7,
+    "pitch_onset_fingering": 0
+  },
+  "runs": [
+    {
+      "bpm": 70,
+      "mode": "ordinary",
+      "notes": 10,
+      "issues": {},
+      "excluded": 0,
+      "exportable": true,
+      "bars": 3,
+      "subdivision": 16,
+      "first_audio_s": 1.876,
+      "first_gp_s": 1.929,
+      "gp_attacks": 10,
+      "before_grid": {
+        "predicted": 10,
+        "onset": 8,
+        "pitch_onset": 7,
+        "pitch_onset_fingering": 7
+      },
+      "after_grid": {
+        "predicted": 10,
+        "onset": 4,
+        "pitch_onset": 4,
+        "pitch_onset_fingering": 4
+      }
+    },
+    {
+      "bpm": 70,
+      "mode": "research",
+      "notes": 10,
+      "issues": {},
+      "excluded": 0,
+      "exportable": true,
+      "bars": 3,
+      "subdivision": 16,
+      "first_audio_s": 1.876,
+      "first_gp_s": 1.929,
+      "gp_attacks": 10,
+      "before_grid": {
+        "predicted": 10,
+        "onset": 8,
+        "pitch_onset": 7,
+        "pitch_onset_fingering": 7
+      },
+      "after_grid": {
+        "predicted": 10,
+        "onset": 4,
+        "pitch_onset": 4,
+        "pitch_onset_fingering": 4
+      }
+    },
+    {
+      "bpm": 80,
+      "mode": "ordinary",
+      "notes": 10,
+      "issues": {},
+      "excluded": 0,
+      "exportable": true,
+      "bars": 3,
+      "subdivision": 16,
+      "first_audio_s": 1.876,
+      "first_gp_s": 1.875,
+      "gp_attacks": 10,
+      "before_grid": {
+        "predicted": 10,
+        "onset": 8,
+        "pitch_onset": 7,
+        "pitch_onset_fingering": 7
+      },
+      "after_grid": {
+        "predicted": 10,
+        "onset": 5,
+        "pitch_onset": 5,
+        "pitch_onset_fingering": 5
+      }
+    },
+    {
+      "bpm": 80,
+      "mode": "research",
+      "notes": 10,
+      "issues": {},
+      "excluded": 0,
+      "exportable": true,
+      "bars": 3,
+      "subdivision": 16,
+      "first_audio_s": 1.876,
+      "first_gp_s": 1.875,
+      "gp_attacks": 10,
+      "before_grid": {
+        "predicted": 10,
+        "onset": 8,
+        "pitch_onset": 7,
+        "pitch_onset_fingering": 7
+      },
+      "after_grid": {
+        "predicted": 10,
+        "onset": 5,
+        "pitch_onset": 5,
+        "pitch_onset_fingering": 5
+      }
+    },
+    {
+      "bpm": 90,
+      "mode": "ordinary",
+      "notes": 10,
+      "issues": {},
+      "excluded": 0,
+      "exportable": true,
+      "bars": 3,
+      "subdivision": 16,
+      "first_audio_s": 1.876,
+      "first_gp_s": 1.833,
+      "gp_attacks": 10,
+      "before_grid": {
+        "predicted": 10,
+        "onset": 8,
+        "pitch_onset": 7,
+        "pitch_onset_fingering": 7
+      },
+      "after_grid": {
+        "predicted": 10,
+        "onset": 5,
+        "pitch_onset": 4,
+        "pitch_onset_fingering": 4
+      }
+    },
+    {
+      "bpm": 90,
+      "mode": "research",
+      "notes": 10,
+      "issues": {},
+      "excluded": 0,
+      "exportable": true,
+      "bars": 3,
+      "subdivision": 16,
+      "first_audio_s": 1.876,
+      "first_gp_s": 1.833,
+      "gp_attacks": 10,
+      "before_grid": {
+        "predicted": 10,
+        "onset": 8,
+        "pitch_onset": 7,
+        "pitch_onset_fingering": 7
+      },
+      "after_grid": {
+        "predicted": 10,
+        "onset": 5,
+        "pitch_onset": 4,
+        "pitch_onset_fingering": 4
+      }
+    }
+  ]
+}
