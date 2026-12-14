@@ -557,7 +557,7 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-6.25.1"
+TRANSCRIPTION_VERSION = "recording-phrase-6.27.1"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -622,9 +622,12 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
         )
     paths = search_paths(segments, cancel)
     notes = []
-    for segment, step in zip(segments, paths[0]["steps"] if paths else [], strict=True):
+    selected_path = [
+        segment["candidates"][step["candidate_index"]]
+        for segment, step in zip(segments, paths[0]["steps"] if paths else [], strict=True)
+    ]
+    for index, (segment, selected) in enumerate(zip(segments, selected_path, strict=True)):
         options = segment["candidates"]
-        selected = options[step["candidate_index"]]
         evidence = {k: v for k, v in segment.items() if k != "candidates"}
         if selected["kind"] != "note":
             excluded.append({**evidence, "reason": selected["kind"]})
@@ -641,6 +644,7 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
                 "cost_components": selected["components"],
                 "alternatives": alternatives,
                 "pitch_disagreement": selected["midi"] != segment["primary_midi"],
+                "review": phrase_note_review(segments, selected_path, index),
             }
         )
     return {
@@ -648,6 +652,60 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
         "status": "provisional",
         "notes": notes,
         "excluded": sorted(excluded, key=lambda e: e["onset_us"]),
+    }
+
+
+def phrase_note_review(segments, path, index):
+    """A local comparison with the adjacent choices fixed, not a probability."""
+    segment, chosen = segments[index], path[index]
+    left = segments[index - 1] if index else None
+    right = segments[index + 1] if index + 1 < len(segments) else None
+
+    def edge(before, after):
+        if after["onset_us"] - before["offset_us"] >= 500_000:
+            return 0
+        return after["onset_us"] - before["onset_us"]
+
+    def cost(candidate):
+        before = transition(path[index - 1], candidate, edge(left, segment)) if left is not None else 0
+        after = transition(candidate, path[index + 1], edge(segment, right)) if right is not None else 0
+        return candidate["cost"] + before + after
+
+    options = [
+        c for c in segment["candidates"]
+        if c is not chosen and c["kind"] == "note" and c["pitch_source"] == "audio"
+    ]
+    alternatives = sorted(options, key=cost)
+    best = cost(chosen)
+    # A different playable position alone is common. Surface it when the
+    # chosen position carries a visual penalty and a nearby choice fits better.
+    alternatives_by_pitch = {}
+    for c in alternatives:
+        if c["midi"] != chosen["midi"]:
+            alternatives_by_pitch.setdefault(c["midi"], c)
+    pitch = [
+        c for c in alternatives_by_pitch.values()
+        if cost(c) - best <= 0.45 or (
+            c["midi"] == segment["primary_midi"] and chosen["midi"] != segment["primary_midi"]
+        )
+    ][:2]
+    fingering = [
+        c for c in alternatives if c["midi"] == chosen["midi"]
+        and c["components"]["visual"] < chosen["components"]["visual"]
+        and cost(c) - best <= 0.25
+    ][:2]
+    reasons = []
+    if pitch or chosen["midi"] != segment["primary_midi"]:
+        reasons.append("pitch")
+    if chosen["components"]["visual"] >= 0.15:
+        reasons.append("hand_position")
+    if not reasons:
+        return None
+    return {
+        "reasons": reasons,
+        "alternatives": [
+            {k: c[k] for k in ("midi", "string", "fret")} for c in [*pitch, *fingering]
+        ],
     }
 
 

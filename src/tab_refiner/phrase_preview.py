@@ -10,14 +10,16 @@ from .audio import extract_features, midi_frequency
 from .audio_draft import TUNINGS, make_adaptive_grid, render_gp
 from .fusion import AnalysisConfig, recording_phrase
 from .media import binaries, run_process
+from .phrase_review import review_points, reviewed_notes
 from .recording_tempo import estimate_grid
 
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
 MAX_VIDEO_SECONDS = 120
 
 
-def phrase_preview(phrase, track, fret_count, bpm=None):
-    notes = phrase["notes"]
+def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=()):
+    points = review_points(phrase)
+    notes = reviewed_notes(phrase["notes"], points, choices)
     if phrase["status"] != "provisional" or not notes:
         raise ValueError("Для предпросмотра нужны распознанные одиночные ноты")
     origin = min(n["onset_us"] for n in notes)
@@ -61,10 +63,11 @@ def phrase_preview(phrase, track, fret_count, bpm=None):
         "note_count": len(notes), "excluded_count": len(phrase["excluded"]),
         "bar_count": grid["bars"], "subdivision": grid["subdivision"],
         "bpm": bpm, "tempo_source": tempo_source, "anchors": anchors, "addresses": addresses,
+        "review_points": points,
     }
 
 
-def video_preview(path, tuning, bpm):
+def extract_video_phrase(path, tuning):
     if tuning not in TUNINGS:
         raise ValueError("Выберите строй гитары")
     ffmpeg, ffprobe = binaries()
@@ -96,4 +99,4 @@ def video_preview(path, tuning, bpm):
     phrase = recording_phrase(
         state, features, {"matches": [], "alignment": {"mode": "order"}}, config, cancel, 0, round(seconds * 1e6)
     )
-    return phrase_preview(phrase, track, 24, bpm)
+    return phrase, track

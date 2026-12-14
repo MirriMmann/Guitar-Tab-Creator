@@ -88,8 +88,8 @@ function disputedSpots(analysis:Analysis){
   return spots.sort((a,b)=>a.timeUs-b.timeUs);
 }
 
-export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId,picture,reviewPlayback,onPlayReview,onStopReview,onPhraseAnalysis}:{
-  selectedEventId:string;guided:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;
+export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId,picture,reviewPlayback,onPlayReview,onStopReview,onPhraseAnalysis,phrasePreviewReady}:{
+  selectedEventId:string;guided:boolean;phrasePreviewReady:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;
   job:Job|null;busy:boolean;revisionPending:boolean;time:number;onJob:(job:Job)=>void;
   onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;
   onError:(message:string)=>void;picture:Asset|undefined;reviewPlayback:ReviewPlayback|null;
@@ -102,6 +102,7 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   const [cursor,setCursor]=useState<{analysisId:string;proposalId:string;index:number}|null>(null);
   const [seen,setSeen]=useState<{analysisId:string;ids:string[]}>();
   const [repeat,setRepeat]=useState(false);
+  const [draftReview,setDraftReview]=useState(false);
   const changeFilter=(next:string)=>{onStopReview();setFilter(next);setCursor(null);};
   const [fusionMode,setFusionMode]=useState('off'),[videoId,setVideoId]=useState('');
   const videos=project.assets.filter(a=>a.has_video&&a.status==='ready'),video=videos.find(a=>a.id===videoId)||videos[0];
@@ -117,6 +118,8 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   const sameRecording=!!result&&result.project_id===project.id&&!!asset&&result.asset_id===asset.id;
   const phraseId=sameRecording&&!result?.stale&&result?.transcription?.notes.length?result.id:'';
   useEffect(()=>{onPhraseAnalysis(phraseId);return()=>onPhraseAnalysis('');},[phraseId,onPhraseAnalysis]);
+  useEffect(()=>setDraftReview(false),[phraseId,guided]);
+  const showDraftReview=!guided||!phrasePreviewReady||draftReview;
   const disputed=useMemo(()=>result&&sameRecording?disputedSpots(result):[],[result,sameRecording]);
   const remainingDisputes=disputed.filter(spot=>seen?.analysisId!==result?.id||!seen?.ids.includes(spot.id));
   const analyzedAsset=project.assets.find(a=>a.id===result?.asset_id);
@@ -174,7 +177,7 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   };
   const start=async()=>{if(!asset||revisionPending)return;setRunning(true);try{onJob(await api<Job>(`/projects/${project.id}/analyze`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID(),config:{profile,alignment:mode,channel,speed_pitch:speedPitch,fusion:fusionMode,tracking_id:fusionMode!=='off'?neck.result?.id:null,techniques}})));}catch(e){onError((e as Error).message);}finally{setRunning(false);}};
   return <section className="audioReview settingsPanel"><span className="eyebrow accent">ЗВУК + ЧЕРНОВИК</span><h3>Аудиосверка</h3><p>Анализ выбранного участка. Предложения применяются после вашего подтверждения; струна и лад требуют отдельного выбора.</p>
-    {guided&&<section className="guidedFlow" aria-label="Пошаговая сверка"><div className="guidedHeading"><strong>Пошаговая сверка</strong><button type="button" className="secondary" onClick={onExitGuided}>Обычный режим</button></div><p role="status">{!asset?'Добавьте запись со звуком.':active||running?'Идёт анализ участка.':!result?'Проверьте тип записи и черновика, затем запустите анализ.':!sameRecording?'Выберите запись этого анализа во вкладке «Файлы» или запустите новый анализ.':result.stale?'Запись или черновик изменились. Повторите анализ.':pending.length||remainingDisputes.length?'Прослушайте спорные места по одному. Решение остаётся за вами.':'Проверка предложений завершена. Прослушайте результат перед экспортом.'}</p></section>}
+    {guided&&<section className="guidedFlow" aria-label="Пошаговая сверка"><div className="guidedHeading"><strong>Пошаговая сверка</strong><button type="button" className="secondary" onClick={onExitGuided}>Обычный режим</button></div><p role="status">{!asset?'Добавьте запись со звуком.':active||running?'Идёт анализ участка.':!result?'Проверьте тип записи и черновика, затем запустите анализ.':!sameRecording?'Выберите запись этого анализа во вкладке «Файлы» или запустите новый анализ.':result.stale?'Запись или черновик изменились. Повторите анализ.':phrasePreviewReady&&!draftReview?'Проверьте спорные места под распознанной партией.':pending.length||remainingDisputes.length?'Прослушайте спорные места по одному. Решение остаётся за вами.':'Проверка предложений завершена. Прослушайте результат перед экспортом.'}</p></section>}
     <div className="formGrid"><label>Запись<select aria-label="Профиль аудио" value={profile} onChange={e=>setProfile(e.target.value)}><option value="mono-clean">Гитара / бас без фонограммы</option><option value="mix">С фонограммой</option></select></label><label>Черновик<select aria-label="Режим выравнивания" value={mode} onChange={e=>setMode(e.target.value)}><option value="order">Доверять порядку нот</option><option value="rhythm">Ритм примерно верный</option></select></label></div>
     {guided&&<><button type="button" className="secondary full guidedDisclosure" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}>Дополнительные параметры</button><small className="guidedConfig">Канал: {({auto:'автовыбор',left:'левый / моно',right:'правый',sum:'сумма'} as Record<string,string>)[channel]} · Высота: {({preserved:'сохранена',changed:'менялась',unknown:'неизвестно'} as Record<string,string>)[speedPitch]} · {techniques?'с техниками':'без техник'} · {fusionMode==='auto'?'автоматическая область (эксперимент)':fusionMode==='manual'?'ручная область руки':'звук + черновик'}</small></>}
     {(!guided||advanced)&&<><div className="formGrid"><label>Канал<select aria-label="Канал анализа" value={channel} onChange={e=>setChannel(e.target.value)}><option value="auto">Автовыбор</option><option value="left">Левый / моно</option><option value="right">Правый</option><option value="sum">Сумма каналов</option></select></label><label>Высота при замедлении<select aria-label="Высота при замедлении" value={speedPitch} onChange={e=>setSpeedPitch(e.target.value)}><option value="preserved">Сохранялась</option><option value="changed">Менялась со скоростью</option><option value="unknown">Неизвестно</option></select></label></div>
@@ -199,6 +202,9 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
       <small>Линия — непрерывная высота · фон — спектр. Щелчок переводит запись к этому времени.</small></>}
       {result.features.tuning_cents!==null&&<small>Отклонение устойчивых участков от полутона: {result.features.tuning_cents.toFixed(1)} цента. Это не определение строя всех струн.</small>}
       {result.warnings.filter(w=>w!==result.alignment.synchronization?.fallback_reason).map((w,i)=><p className="analysisWarning" key={i}>{w}</p>)}
+      {guided&&phrasePreviewReady&&<button type="button" className="secondary full" aria-expanded={draftReview}
+        onClick={()=>{onStopReview();setDraftReview(!draftReview);}}>Предложения для черновика</button>}
+      <div hidden={!showDraftReview}>
       <section className="reviewOverview" aria-label="Сводка проверки">
         <strong>Проверка предложений</strong>
         <div className="reviewCounts">
@@ -248,6 +254,7 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
           ?<><p role="status">В очереди спорных мест пусто.</p>
             {pending.some(p=>!backgroundGap(p))&&<button type="button" className="secondary" onClick={()=>changeFilter('pending')}>К остальным предложениям</button>}</>
           :!proposals.length?<p>Расхождений не найдено. Это не подтверждение правильности всей партии.</p>:<p role="status">В этой категории нет предложений.</p>)}
+      </div>
       </div>
     </>}
   </section>;

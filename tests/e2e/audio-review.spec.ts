@@ -590,6 +590,10 @@ test('guided score review exposes one next action while keeping settings and exp
   expect(requests).toEqual([]);
   const imported=await read();
   await analyze.click();
+  const draftReview=page.getByRole('button',{name:'Предложения для черновика',exact:true});
+  await expect(draftReview).toBeVisible({timeout:120000});
+  await expect(page.getByLabel('Фильтр предложений',{exact:true})).toBeHidden();
+  await draftReview.click();
   const nav=page.getByLabel('Навигация по предложениям',{exact:true});
   await expect(nav.getByRole('checkbox',{name:'Проверять по одному',exact:true})).toBeChecked({timeout:120000});
   await page.getByLabel('Фильтр предложений',{exact:true}).selectOption('pitch');
@@ -942,4 +946,55 @@ test('disputed review groups one attack, plays bounded original sound and opens 
   await evidence.getByRole('button',{name:'Отметить место просмотренным'}).click();
   await expect(nav.getByText('1 из 1')).toBeVisible();
   expect(await read()).toEqual(before);
+});
+
+test('phrase review keeps clear notes out of the queue and applies only the selected preview change',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  const snapshot=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  await expect.poll(async()=> (await snapshot()).assets[0]?.status).toBe('ready');
+  const before=await snapshot(), id='phrase-review-fixture';
+  const chosen={midi:64,string:1,fret:0};
+  const option={midi:65,string:1,fret:1};
+  const pulse={observation_id:'obs-0',onset_us:300000,offset_us:600000,selected:chosen,reasons:['pitch'],alternatives:[option]};
+  const missing={observation_id:'obs-3',onset_us:1700000,offset_us:1900000,selected:null,reasons:['missing'],alternatives:[]};
+  const preview={
+    score_json:before.score.score_json, note_count:4, excluded_count:1, bar_count:1,
+    subdivision:16,bpm:120,tempo_source:'estimated',addresses:{},
+    anchors:[{beat:{num:0,den:1},time_us:300000},{beat:{num:4,den:1},time_us:2300000}],
+    review_points:[pulse,missing],
+  };
+  await page.route(`**/api/v1/projects/${pid}/analyses`,route=>route.fulfill({json:[{id}]}));
+  await page.route(`**/api/v1/projects/${pid}/analyses/${id}?performance=true`,route=>route.fulfill({json:{
+    id,project_id:pid,asset_id:before.assets[0].id,stale:false,input_revision:before.revision,warnings:[],
+    transcription:{status:'provisional',notes:[{}],excluded:[]},
+    config:{profile:'mono-clean',alignment:'order',fmin:65,fmax:1400,a4:440},proposals:[],matches:[],
+    alignment:{matched:4,unmatched:0,observations:5},
+    features:{frames:[],start_us:0,step_us:10000,spectrogram:[],spectrogram_step_us:10000,tuning_cents:null,cache_hit:false,preprocess:{pitch_scale:1},channel:{selected:0},warnings:[]}
+  }}));
+  const choices:unknown[]=[];
+  await page.route(`**/api/v1/projects/${pid}/analyses/${id}/phrase-preview`,async route=>{
+    if(route.request().method()==='POST')choices.push(route.request().postDataJSON());
+    await route.fulfill({json:preview});
+  });
+  await page.getByRole('button',{name:'Проверить исполнение',exact:true}).click();
+  const review=page.getByRole('region',{name:'Спорные места партии'});
+  await expect(review).toContainText('Проверить 2 из 2');
+  await expect(review.getByRole('checkbox')).toHaveCount(0);
+  await review.getByRole('combobox',{name:'Вариант в предпросмотре',exact:true}).selectOption('0');
+  await review.getByRole('button',{name:'Заменить в предпросмотре',exact:true}).click();
+  await expect(review).toContainText('Проверить 1 из 2');
+  expect(choices).toEqual([[{...option,observation_id:'obs-0'}]]);
+  await review.getByRole('button',{name:'Отметить просмотренным',exact:true}).click();
+  await expect(review).toContainText('Проверить 0 из 2');
+  await review.getByRole('button',{name:'Показать проверенные',exact:true}).click();
+  await expect(review).toContainText('F4 · 1 струна · 1 лад');
+  await review.getByRole('button',{name:'Вернуть исходный вариант',exact:true}).click();
+  await expect(review).toContainText('E4 · 1 струна · открытая');
+  expect(choices).toEqual([[{...option,observation_id:'obs-0'}],[]]);
+  expect(await snapshot()).toEqual(before);
 });

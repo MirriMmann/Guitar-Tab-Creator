@@ -31,7 +31,8 @@ from .gp import ROOT, call_worker, import_gp
 from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
 from .performance_model import build_performance_model
-from .phrase_preview import MAX_VIDEO_BYTES, phrase_preview, video_preview
+from .phrase_preview import MAX_VIDEO_BYTES, extract_video_phrase, phrase_preview
+from .phrase_review import PhraseChoices
 from .project import Conflict, Projects, public_project, utc_now
 from .research_partial_input import prepare_partial_audio
 from .research_partial_media import original_media_status, prepare_original_media
@@ -395,6 +396,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         )
 
     draft_lock = threading.Lock()
+    video_snapshot = None
     draft_previews = DraftPreviews(projects)
 
     def preview_audio_draft(data, bpm, tuning):
@@ -418,6 +420,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     @app.post("/api/v1/recording-preview")
     async def prepare_video_preview(request: Request, tuning: str, bpm: Annotated[int | None, Query(ge=40, le=240)] = None):
+        nonlocal video_snapshot
         if request.headers.get("content-type", "").split(";")[0].strip() != "video/mp4":
             raise ValueError("Отправьте запись в формате MP4")
         if not draft_lock.acquire(blocking=False):
@@ -432,13 +435,26 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     if size > MAX_VIDEO_BYTES:
                         return JSONResponse({"detail": "MP4 больше 128 МиБ"}, 413)
                     fp.write(chunk)
-            return await run_in_threadpool(video_preview, path, tuning, bpm)
+            phrase, track = await run_in_threadpool(extract_video_phrase, path, tuning)
+            rendered = await run_in_threadpool(phrase_preview, phrase, track, 24, bpm)
+            token = uuid4().hex
+            # Keep only the latest extracted phrase in RAM; the temporary MP4 is removed below.
+            video_snapshot = (token, phrase, track, bpm)
+            return {**rendered, "preview_id": token}
         finally:
             try:
                 if path is not None:
                     path.unlink(missing_ok=True)
             finally:
                 draft_lock.release()
+
+    @app.post("/api/v1/recording-preview/{preview_id}")
+    def change_video_preview(preview_id: str, choices: PhraseChoices):
+        snapshot = video_snapshot
+        if snapshot is None or snapshot[0] != preview_id:
+            return JSONResponse({"detail": "Предпросмотр больше не в памяти"}, 410)
+        _, phrase, track, bpm = snapshot
+        return {**phrase_preview(phrase, track, 24, bpm, choices=choices), "preview_id": preview_id}
 
     # Experimental audio-first path. The existing strict draft route is unchanged.
     @app.post("/api/v1/research/audio-draft/preview")
@@ -563,8 +579,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             if j.get("analysis_id") and j["status"] == "completed"
         ]
 
-    @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
-    def get_phrase_preview(project_id: str, analysis_id: str):
+    def build_phrase_preview(project_id: str, analysis_id: str, choices=()):
         state = projects.get(project_id)
         result = load_analysis(projects.directory(project_id), analysis_id, state)
         if result["stale"]:
@@ -572,7 +587,17 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         if not result.get("transcription"):
             raise ValueError("Запустите аудиосверку, чтобы собрать партию")
         track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
-        return phrase_preview(result["transcription"], track, state["fret_count"])
+        return phrase_preview(result["transcription"], track, state["fret_count"], choices=choices)
+
+    @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
+    def get_phrase_preview(project_id: str, analysis_id: str):
+        return build_phrase_preview(project_id, analysis_id)
+
+    @app.post("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
+    def change_phrase_preview(
+        project_id: str, analysis_id: str, choices: PhraseChoices
+    ):
+        return build_phrase_preview(project_id, analysis_id, choices)
 
     @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}")
     def get_analysis(project_id: str, analysis_id: str, performance: bool = False):
