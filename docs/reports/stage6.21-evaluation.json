@@ -1,0 +1,628 @@
+{
+  "dataset_sha256": "9076397f0d9dc936b5cd3c698d20009d1f0aa6ade744c0ed561800a90e1264bb",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "algorithms": {
+    "audio": "audio-baseline-6.15.1",
+    "alignment": "draft-alignment-6.19.2",
+    "fusion": "fingering-beam-6.19.1",
+    "automatic_hand": "visible-hand-range-6.17.3"
+  },
+  "scope": "development paired replay and reference-assisted local walkthrough",
+  "pitch_and_onset": {
+    "audio_draft": {
+      "matched": 32,
+      "predicted": 35,
+      "references": 38,
+      "precision": 0.9142857142857143,
+      "recall": 0.8421052631578947,
+      "f1": 0.8767123287671232
+    },
+    "phrase_without_video": {
+      "matched": 32,
+      "predicted": 35,
+      "references": 38,
+      "precision": 0.9142857142857143,
+      "recall": 0.8421052631578947,
+      "f1": 0.8767123287671232
+    },
+    "audio_video_draft": {
+      "matched": 32,
+      "predicted": 35,
+      "references": 38,
+      "precision": 0.9142857142857143,
+      "recall": 0.8421052631578947,
+      "f1": 0.8767123287671232
+    }
+  },
+  "exact_pitch_onset_string_fret": {
+    "phrase_without_video": {
+      "matched": 31,
+      "references": 37
+    },
+    "audio_video_draft": {
+      "matched": 31,
+      "references": 37
+    }
+  },
+  "review_load": {
+    "audio_draft": {
+      "reference_positions": 9,
+      "reference_option_available_for_review": 6,
+      "pending_cards_total": 121,
+      "pending_excluding_background": 92,
+      "actionable_strong_audio_pitch_on_reference_positions": {
+        "correct": 0,
+        "wrong": 0,
+        "unverified": 0
+      }
+    },
+    "audio_video_draft": {
+      "reference_positions": 9,
+      "reference_option_available_for_review": 6,
+      "pending_cards_total": 121,
+      "pending_excluding_background": 92,
+      "actionable_strong_audio_pitch_on_reference_positions": {
+        "correct": 0,
+        "wrong": 0,
+        "unverified": 0
+      }
+    }
+  },
+  "browser_reference_assisted_methods": {
+    "reference-assisted manual editor": 3,
+    "reference-assisted proposal": 6
+  },
+  "browser_ranges_ms": {
+    "media_import_to_ready": {
+      "min": 25353,
+      "median": 27777,
+      "max": 45527
+    },
+    "first_analysis": {
+      "min": 17206,
+      "median": 27830,
+      "max": 33165
+    },
+    "scripted_reference_assisted_review": {
+      "min": 1536,
+      "median": 4343,
+      "max": 6525
+    },
+    "repeat_analysis_to_verified_state": {
+      "min": 7154,
+      "median": 9775,
+      "max": 14613
+    },
+    "workflow_to_verified_restore": {
+      "min": 94242,
+      "median": 107515,
+      "max": 129558
+    }
+  },
+  "backend_ranges_s": {
+    "first_audio_draft": {
+      "min": 2.3062,
+      "median": 3.4245,
+      "max": 5.1218
+    },
+    "first_tracking_from_existing_keys": {
+      "min": 7.1796,
+      "median": 10.5235,
+      "max": 16.8618
+    },
+    "first_auto_with_cached_audio": {
+      "min": 11.2571,
+      "median": 14.9521,
+      "max": 24.7446
+    },
+    "warm_audio_draft_median": {
+      "min": 0.1205,
+      "median": 0.1733,
+      "max": 0.2992
+    },
+    "warm_audio_video_draft_median": {
+      "min": 0.212,
+      "median": 0.3007,
+      "max": 0.5133
+    }
+  },
+  "real_workflows": {
+    "bass-finger-full-melody": {
+      "draft_notes": 23,
+      "reference_notes": 23,
+      "analysis_matches": 13,
+      "timings_ms": {
+        "media_import_to_ready": 27777,
+        "first_analysis": 27830,
+        "scripted_reference_assisted_review": 4343,
+        "repeat_analysis_to_verified_state": 9842,
+        "workflow_to_verified_restore": 107515
+      },
+      "decisions": {
+        "reference-assisted manual editor": 2
+      }
+    },
+    "bass-pick-full-melody": {
+      "draft_notes": 23,
+      "reference_notes": 23,
+      "analysis_matches": 15,
+      "timings_ms": {
+        "media_import_to_ready": 26049,
+        "first_analysis": 24110,
+        "scripted_reference_assisted_review": 6388,
+        "repeat_analysis_to_verified_state": 14613,
+        "workflow_to_verified_restore": 113499
+      },
+      "decisions": {
+        "reference-assisted proposal": 2
+      }
+    },
+    "first-easy-two-notes": {
+      "draft_notes": 2,
+      "reference_notes": 6,
+      "analysis_matches": 2,
+      "timings_ms": {
+        "media_import_to_ready": 45527,
+        "first_analysis": 17206,
+        "scripted_reference_assisted_review": 1536,
+        "repeat_analysis_to_verified_state": 7154,
+        "workflow_to_verified_restore": 97126
+      },
+      "decisions": {
+        "reference-assisted proposal": 1
+      }
+    },
+    "second-medium-temp-test": {
+      "draft_notes": 11,
+      "reference_notes": 15,
+      "analysis_matches": 11,
+      "timings_ms": {
+        "media_import_to_ready": 25353,
+        "first_analysis": 28058,
+        "scripted_reference_assisted_review": 4177,
+        "repeat_analysis_to_verified_state": 9775,
+        "workflow_to_verified_restore": 94242
+      },
+      "decisions": {
+        "reference-assisted proposal": 2
+      }
+    },
+    "third-hard-full-melody": {
+      "draft_notes": 17,
+      "reference_notes": 44,
+      "analysis_matches": 16,
+      "timings_ms": {
+        "media_import_to_ready": 40956,
+        "first_analysis": 33165,
+        "scripted_reference_assisted_review": 6525,
+        "repeat_analysis_to_verified_state": 7671,
+        "workflow_to_verified_restore": 129558
+      },
+      "decisions": {
+        "reference-assisted proposal": 1,
+        "reference-assisted manual editor": 1
+      }
+    }
+  },
+  "prepared_case_results": [
+    {
+      "id": "bass-finger-full-melody",
+      "duration_s": 9.848267,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "tracking": {
+        "sample_fps": 15,
+        "source_frames": 583,
+        "sampled_frames": 149,
+        "valid_frames": 149,
+        "matched_attacks_with_hand_range": 12,
+        "contact_candidate_frames": 0
+      },
+      "timings_s": {
+        "first_audio_draft": 5.1218,
+        "first_tracking_from_existing_keys": 11.7873,
+        "first_auto_with_cached_audio": 15.8497,
+        "warm_audio_draft": [
+          0.1986,
+          0.1884,
+          0.1924
+        ],
+        "warm_audio_video_draft": [
+          0.326,
+          0.3214,
+          0.3128
+        ],
+        "warm_audio_draft_median": 0.1924,
+        "warm_audio_video_draft_median": 0.3214
+      },
+      "exact_pitch_onset_string_fret": {
+        "phrase_without_video": {
+          "matched": 0,
+          "references": 0
+        },
+        "audio_video_draft": {
+          "matched": 0,
+          "references": 0
+        }
+      },
+      "review_load": {
+        "audio_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 0,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 34,
+          "pending_excluding_background": 32,
+          "pending_by_kind": {
+            "unmatched": 5,
+            "sync_anchor": 1,
+            "pitch": 13,
+            "timing": 13,
+            "extra_audio": 2
+          }
+        },
+        "audio_video_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 0,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 34,
+          "pending_excluding_background": 32,
+          "pending_by_kind": {
+            "unmatched": 5,
+            "sync_anchor": 1,
+            "pitch": 13,
+            "timing": 13,
+            "extra_audio": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "bass-pick-full-melody",
+      "duration_s": 8.707347,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "tracking": {
+        "sample_fps": 15,
+        "source_frames": 515,
+        "sampled_frames": 131,
+        "valid_frames": 131,
+        "matched_attacks_with_hand_range": 12,
+        "contact_candidate_frames": 0
+      },
+      "timings_s": {
+        "first_audio_draft": 2.7792,
+        "first_tracking_from_existing_keys": 10.5235,
+        "first_auto_with_cached_audio": 13.4348,
+        "warm_audio_draft": [
+          0.3147,
+          0.1733,
+          0.1701
+        ],
+        "warm_audio_video_draft": [
+          0.3007,
+          0.4195,
+          0.2854
+        ],
+        "warm_audio_draft_median": 0.1733,
+        "warm_audio_video_draft_median": 0.3007
+      },
+      "exact_pitch_onset_string_fret": {
+        "phrase_without_video": {
+          "matched": 12,
+          "references": 18
+        },
+        "audio_video_draft": {
+          "matched": 12,
+          "references": 18
+        }
+      },
+      "review_load": {
+        "audio_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 2,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 28,
+          "pending_excluding_background": 22,
+          "pending_by_kind": {
+            "unmatched": 3,
+            "sync_anchor": 1,
+            "pitch": 3,
+            "timing": 15,
+            "extra_audio": 6
+          }
+        },
+        "audio_video_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 2,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 28,
+          "pending_excluding_background": 22,
+          "pending_by_kind": {
+            "unmatched": 3,
+            "sync_anchor": 1,
+            "pitch": 3,
+            "timing": 15,
+            "extra_audio": 6
+          }
+        }
+      }
+    },
+    {
+      "id": "first-easy-two-notes",
+      "duration_s": 6.4366,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "tracking": {
+        "sample_fps": 15,
+        "source_frames": 382,
+        "sampled_frames": 98,
+        "valid_frames": 98,
+        "matched_attacks_with_hand_range": 0,
+        "contact_candidate_frames": 0
+      },
+      "timings_s": {
+        "first_audio_draft": 2.3062,
+        "first_tracking_from_existing_keys": 7.1796,
+        "first_auto_with_cached_audio": 11.2571,
+        "warm_audio_draft": [
+          0.1465,
+          0.1177,
+          0.1205
+        ],
+        "warm_audio_video_draft": [
+          0.2071,
+          0.212,
+          0.2177
+        ],
+        "warm_audio_draft_median": 0.1205,
+        "warm_audio_video_draft_median": 0.212
+      },
+      "exact_pitch_onset_string_fret": {
+        "phrase_without_video": {
+          "matched": 2,
+          "references": 2
+        },
+        "audio_video_draft": {
+          "matched": 2,
+          "references": 2
+        }
+      },
+      "review_load": {
+        "audio_draft": {
+          "reference_positions": 1,
+          "reference_option_available_for_review": 1,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 4,
+          "pending_excluding_background": 4,
+          "pending_by_kind": {
+            "sync_anchor": 1,
+            "timing": 2,
+            "pitch": 1
+          }
+        },
+        "audio_video_draft": {
+          "reference_positions": 1,
+          "reference_option_available_for_review": 1,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 4,
+          "pending_excluding_background": 4,
+          "pending_by_kind": {
+            "sync_anchor": 1,
+            "timing": 2,
+            "pitch": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "second-medium-temp-test",
+      "duration_s": 8.452063,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "tracking": {
+        "sample_fps": 15,
+        "source_frames": 503,
+        "sampled_frames": 127,
+        "valid_frames": 127,
+        "matched_attacks_with_hand_range": 9,
+        "contact_candidate_frames": 0
+      },
+      "timings_s": {
+        "first_audio_draft": 3.4245,
+        "first_tracking_from_existing_keys": 9.1363,
+        "first_auto_with_cached_audio": 14.9521,
+        "warm_audio_draft": [
+          0.1697,
+          0.1565,
+          0.1614
+        ],
+        "warm_audio_video_draft": [
+          0.2833,
+          0.273,
+          0.4
+        ],
+        "warm_audio_draft_median": 0.1614,
+        "warm_audio_video_draft_median": 0.2833
+      },
+      "exact_pitch_onset_string_fret": {
+        "phrase_without_video": {
+          "matched": 11,
+          "references": 11
+        },
+        "audio_video_draft": {
+          "matched": 11,
+          "references": 11
+        }
+      },
+      "review_load": {
+        "audio_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 2,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 15,
+          "pending_excluding_background": 14,
+          "pending_by_kind": {
+            "sync_anchor": 1,
+            "timing": 11,
+            "pitch": 2,
+            "extra_audio": 1
+          }
+        },
+        "audio_video_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 2,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 15,
+          "pending_excluding_background": 14,
+          "pending_by_kind": {
+            "sync_anchor": 1,
+            "timing": 11,
+            "pitch": 2,
+            "extra_audio": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "third-hard-full-melody",
+      "duration_s": 16.049944,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "tracking": {
+        "sample_fps": 15,
+        "source_frames": 955,
+        "sampled_frames": 242,
+        "valid_frames": 242,
+        "matched_attacks_with_hand_range": 14,
+        "contact_candidate_frames": 0
+      },
+      "timings_s": {
+        "first_audio_draft": 4.3259,
+        "first_tracking_from_existing_keys": 16.8618,
+        "first_auto_with_cached_audio": 24.7446,
+        "warm_audio_draft": [
+          0.316,
+          0.2975,
+          0.2992
+        ],
+        "warm_audio_video_draft": [
+          0.5062,
+          0.5133,
+          0.5373
+        ],
+        "warm_audio_draft_median": 0.2992,
+        "warm_audio_video_draft_median": 0.5133
+      },
+      "exact_pitch_onset_string_fret": {
+        "phrase_without_video": {
+          "matched": 6,
+          "references": 6
+        },
+        "audio_video_draft": {
+          "matched": 6,
+          "references": 6
+        }
+      },
+      "review_load": {
+        "audio_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 1,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 40,
+          "pending_excluding_background": 20,
+          "pending_by_kind": {
+            "sync_anchor": 1,
+            "pitch": 2,
+            "timing": 16,
+            "unmatched": 1,
+            "extra_audio": 20
+          }
+        },
+        "audio_video_draft": {
+          "reference_positions": 2,
+          "reference_option_available_for_review": 1,
+          "actionable_strong_audio_pitch_on_reference_positions": {
+            "correct": 0,
+            "wrong": 0,
+            "unverified": 0
+          },
+          "pending_cards_total": 40,
+          "pending_excluding_background": 20,
+          "pending_by_kind": {
+            "sync_anchor": 1,
+            "pitch": 2,
+            "timing": 16,
+            "unmatched": 1,
+            "extra_audio": 20
+          }
+        }
+      }
+    }
+  ],
+  "multimodal_browser_check": {
+    "reference_positions_confirmed": 2,
+    "video_supported_matches": 9,
+    "matched_notes": 11,
+    "other_notes_preserved": true,
+    "undo_redo": true,
+    "reopened": true,
+    "rhythmic_structure_explicitly_repaired": true,
+    "gp_export_reimport": true,
+    "errors": []
+  },
+  "human_review_time_reduction": null,
+  "independent_acceptance": "not_assessed",
+  "verification": {
+    "playwright_scenarios": 9,
+    "pytest_passed": 76,
+    "gp_adapter_passed": 13,
+    "frontend_build_passed": true,
+    "recorded_gp7_semantic_differences": 0
+  }
+}

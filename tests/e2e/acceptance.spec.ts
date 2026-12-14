@@ -5,7 +5,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
 // Private files are optional and never uploaded beyond the loopback test server.
-const folder=resolve('artifacts/stage6.13');
+const folder=resolve(process.env.TAB_REFINER_ACCEPTANCE_ARTIFACTS||'artifacts/stage6.13');
 const python=resolve(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
 const real=process.env.TAB_REFINER_REAL_ACCEPTANCE==='1';
 const execute=(args:string[])=>{
@@ -17,7 +17,7 @@ const get=async(page:Page,url:string)=>{
   const response=await page.request.get(url,{maxRetries:2});expect(response.ok(),await response.text()).toBeTruthy();return response.json();
 };
 const state=async(page:Page,id:string)=>get(page,`/api/v1/projects/${id}`);
-const post=async(page:Page,url:string,data?:unknown)=>page.request.post(url,{headers:{Origin:'http://127.0.0.1:8766'},data});
+const post=async(page:Page,url:string,data?:unknown)=>page.request.post(url,{headers:{Origin:new URL(page.url()).origin},data});
 const command=async(page:Page,action:()=>Promise<unknown>)=>{
   const pending=page.waitForResponse(r=>r.url().endsWith('/commands')&&r.request().method()==='POST');
   await action();const response=await pending;expect(response.ok(),await response.text()).toBeTruthy();return response.json();
@@ -52,7 +52,7 @@ async function download(page:Page,label:string,path:string){
   await expect(page.locator(".exportMenu")).not.toHaveAttribute("open", "");
 }
 async function reopenExport(page:Page,path:string){
-  const response=await page.request.post('/api/v1/projects',{headers:{Origin:'http://127.0.0.1:8766'},multipart:{file:{name:'acceptance-export.gp',mimeType:'application/octet-stream',buffer:readFileSync(path)}}});
+  const response=await page.request.post('/api/v1/projects',{headers:{Origin:new URL(page.url()).origin},multipart:{file:{name:'acceptance-export.gp',mimeType:'application/octet-stream',buffer:readFileSync(path)}}});
   expect(response.ok(),await response.text()).toBeTruthy();return response.json();
 }
 async function backupRestore(page:Page,project:any,prefix:string){
@@ -132,6 +132,7 @@ for(let number=0;number<5;number++)test(`private recording ${number+1}: referenc
   expect((await state(page,id)).revision).toBe(before.revision);
   console.info(`${input.name}: analysis complete, ${result.matches.length} matches`);
   const decisions:any[]=[];
+  const reviewStart=performance.now();
   let manuallyChanged=false;
   for(const target of input.targets){
     const event=before.events.filter((e:any)=>e.track===before.selected_track)[target.index];
@@ -155,6 +156,7 @@ for(let number=0;number<5;number++)test(`private recording ${number+1}: referenc
     expect([actual.string,actual.fret,actual.base_midi]).toEqual([target.string,target.fret,target.base_midi]);
   }
   console.info(`${input.name}: ${decisions.map(d=>d.method).join(', ')}`);
+  const scriptedReviewMs=performance.now()-reviewStart;
   let corrected=await state(page,id);
   if(input.expected_written)expect(written(corrected)).toEqual(input.expected_written);
   const changedIDs=new Set(input.targets.map((t:any)=>before.events.filter((e:any)=>e.track===before.selected_track)[t.index].id));
@@ -167,6 +169,7 @@ for(let number=0;number<5;number++)test(`private recording ${number+1}: referenc
   expect((await state(page,id)).events).toEqual(corrected.events);
   corrected=await state(page,id);
   await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
+  const repeatStart=performance.now();
   const repeatResponse=page.waitForResponse(r=>r.url().endsWith('/analyze')&&r.request().method()==='POST');
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   const repeat=await repeatResponse;expect(repeat.ok(),await repeat.text()).toBeTruthy();const repeatJob=await repeat.json();
@@ -176,6 +179,7 @@ for(let number=0;number<5;number++)test(`private recording ${number+1}: referenc
   },{timeout:240000,intervals:[500,1000,2000]}).toBe('completed');
   expect((await state(page,id)).events).toEqual(corrected.events);
   expect((await state(page,id)).revision).toBe(corrected.revision);
+  const repeatMs=performance.now()-repeatStart;
   for(const kind of ['gp','midi']){
     const response=await post(page,`/api/v1/projects/${id}/export/${kind}?revision=${corrected.revision}`);
     expect(response.status()).toBe(422);
@@ -206,6 +210,6 @@ for(let number=0;number<5;number++)test(`private recording ${number+1}: referenc
   execute([python,'-c','import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); expected={"original.gp":sys.argv[2]}; media=[n for n in z.namelist() if n.startswith("assets/") and n.endswith("/source.mp4")]; assert len(media)==1; expected[media[0]]=sys.argv[3];\nfor name,value in expected.items():\n with z.open(name) as f: assert hashlib.file_digest(f,"sha256").hexdigest()==value',(path),input.hashes.draft,input.hashes.video]);
   for(const key of ['draft','video','reference'])expect(hash(input[key])).toBe(input.hashes[key]);
   expect(errors).toEqual([]);
-  writeFileSync(resolve(folder,`${input.name}-result.json`),JSON.stringify({name:input.name,hashes:input.hashes,draft_notes:input.draft_notes,reference_notes:input.reference_notes,scope:input.scope,decisions,analysis_matches:result.matches.length,analysis_proposals:result.proposals.length,analysis_non_mutating:true,reanalysis_preserves_edits:true,undo_redo:true,reopen:true,invalid_bars_blocked:true,explicit_structural_rhythm_repair:true,rhythm_not_independently_validated:true,gp_midi_json_export:true,alphatab_reimport:true,backup_restore_history:true,archive_original_hashes:true,source_hashes_unchanged:true,page_errors:errors,timings_ms:{media_import_to_ready:Math.round(mediaMs),first_analysis:Math.round(analysisMs),workflow_to_verified_restore:Math.round(performance.now()-workflowStart)}},null,2));
+  writeFileSync(resolve(folder,`${input.name}-result.json`),JSON.stringify({name:input.name,hashes:input.hashes,draft_notes:input.draft_notes,reference_notes:input.reference_notes,scope:input.scope,decisions,analysis_matches:result.matches.length,analysis_proposals:result.proposals.length,analysis_non_mutating:true,reanalysis_preserves_edits:true,undo_redo:true,reopen:true,invalid_bars_blocked:true,explicit_structural_rhythm_repair:true,rhythm_not_independently_validated:true,gp_midi_json_export:true,alphatab_reimport:true,backup_restore_history:true,archive_original_hashes:true,source_hashes_unchanged:true,page_errors:errors,timings_ms:{media_import_to_ready:Math.round(mediaMs),first_analysis:Math.round(analysisMs),scripted_reference_assisted_review:Math.round(scriptedReviewMs),repeat_analysis_to_verified_state:Math.round(repeatMs),workflow_to_verified_restore:Math.round(performance.now()-workflowStart)}},null,2));
   await page.screenshot({path:resolve(folder,`${input.name}.png`),fullPage:true});
 });
