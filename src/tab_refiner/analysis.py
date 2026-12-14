@@ -224,6 +224,11 @@ def review_proposal(state, directory, payload):
             "measurement": proposal["measurement"],
             "notation_choice": choice,
         }
+    elif proposal["kind"] == "sync_map":
+        if state["anchors"] or state["timing"] or any("time" in e["locked_fields"] for e in events):
+            raise Conflict("В проекте уже есть ручная привязка. Повторите анализ")
+        patch = {"anchors": validate_anchors(proposal["target_anchors"])}
+        state["anchors"] = patch["anchors"]
     elif proposal["kind"] == "sync_anchor":
         beat = proposal["target_beat"]
         if rational_value(note["beat_position"]) != rational_value(beat):
@@ -263,7 +268,7 @@ def review_proposal(state, directory, payload):
             accepted_midi=selected["midi"],
             pitch_confirmed_manually=bool(selected.get("requires_pitch_confirmation")),
         )
-    if proposal["kind"] == "sync_anchor":
+    if proposal["kind"] in ("sync_anchor", "sync_map"):
         # A changed clock requires new correspondence, unlike a pitch-only review.
         state.setdefault("analysis_sessions", {}).pop(result["id"], None)
     else:

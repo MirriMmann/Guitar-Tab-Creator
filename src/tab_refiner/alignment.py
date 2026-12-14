@@ -10,9 +10,9 @@ from .audio import AudioConfig, check_cancel
 from .domain import events_with_time, rational_value
 from .note_gaps import gap_evidence, independent_attack, solid_positions
 from .pitch_review import fingering_candidates, pitch_hypotheses, review_choices
-from .synchronization import activity_report, anchor_candidate, tempo_report
+from .synchronization import activity_report, anchor_candidate, phrase_anchors, tempo_report
 
-ALIGNMENT_VERSION = "draft-alignment-6.19.2"
+ALIGNMENT_VERSION = "draft-alignment-6.23.1"
 
 
 def draft_groups(state, start_us, end_us, mode):
@@ -390,6 +390,26 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
                 actionable=not bool(candidate["blocked"]),
                 reason=candidate["blocked"]
                 or "Привязать первую ноту к первой распознанной атаке. Прослушайте: это может быть другая нота или инструмент. Сохранится только якорь; ритм GP и ручные метки сохраняются. После принятия нужен повторный анализ",
+            )
+        )
+
+    anchors = (
+        phrase_anchors(state, groups, observations, path, start_us, end_us)
+        if config.profile == "mono-clean" and not global_shift
+        else []
+    )
+    if anchors:
+        proposals.append(
+            proposal(
+                "sync_map",
+                groups[0],
+                None,
+                time_us=anchors[0]["time_us"],
+                target_anchors=anchors,
+                pitch_status="alternatives",
+                alternatives=[],
+                actionable=True,
+                reason="Точки начала и продолжения фразы получены из сопоставленных атак. Проверьте начало и конец записи перед сохранением.",
             )
         )
 

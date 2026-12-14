@@ -5,7 +5,7 @@ import pytest
 
 from tab_refiner import alignment
 from tab_refiner.audio import AudioConfig
-from tab_refiner.synchronization import activity_report, anchor_candidate, tempo_report
+from tab_refiner.synchronization import activity_report, anchor_candidate, phrase_anchors, tempo_report
 
 
 def exercise():
@@ -156,3 +156,15 @@ def test_tempo_difference_is_diagnostic_and_variable_tempo_has_no_single_bpm():
     assert report["recording_bpm"] == 96 and state == before
     state["score"]["tempo"].append({"beat": 2, "bpm": 140})
     assert tempo_report(state, groups, features["observations"], path)["recording_bpm"] is None
+
+
+def test_phrase_clock_uses_the_full_recording_timeline_and_preserves_manual_sync():
+    state, groups, features = exercise()
+    observations = features["observations"]
+    path = [(i, [i]) for i in range(len(groups))]
+    anchors = phrase_anchors(state, groups, observations, path, 0, 4000000)
+    assert len(anchors) == len(groups)
+    assert [a["time_us"] for a in anchors] == [o["onset_us"] for o in observations]
+    assert not phrase_anchors(state, groups, observations, [(0, [0, 1]), *path[1:]], 0, 4000000)
+    state["anchors"] = anchors[:1]
+    assert not phrase_anchors(state, groups, observations, path, 0, 4000000)

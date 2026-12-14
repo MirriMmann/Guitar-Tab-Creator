@@ -119,3 +119,40 @@ def tempo_report(state, groups, observations, path):
         "recording_bpm": round(bpm / scale, 1) if usable and bpm else None,
         "approximate": True,
     }
+
+
+def phrase_anchors(state, groups, observations, path, start_us, end_us):
+    """Propose a recording clock only for a well supported, complete correspondence."""
+    if state["anchors"] or state.get("timing") or not 4 <= len(groups) <= 64:
+        return []
+    if any("time" in fields for fields in state.get("locks", {}).values()) or any(
+        "time" in e["locked_fields"] for g in groups for e in g["members"]
+    ):
+        return []
+    written = state["score"].get("events")
+    if written is not None and sum(len(g["members"]) for g in groups) != sum(
+        e["track"] == state["selected_track"] for e in written
+    ):
+        return []
+    chosen = [(i, js) for i, js in path if i is not None]
+    if len(observations) > len(groups) * 1.5 or len(chosen) != len(groups):
+        return []
+    anchors = []
+    for expected, (index, indexes) in enumerate(chosen):
+        if index != expected or len(indexes) != 1:
+            return []
+        group, obs = groups[index], observations[indexes[0]]
+        distance = abs(obs["midi"] - group["base_midi"])
+        # A stable final octave discrepancy may be a wrong written fret;
+        # only use it when the preceding phrase is already supported.
+        octave_at_end = index == len(groups) - 1 and abs(distance - 12) <= 0.5 and obs["periodicity"] >= 0.97
+        if obs["periodicity"] < 0.9 or (distance > 1.5 and not octave_at_end):
+            return []
+        time = obs["onset_us"]
+        if not start_us <= time < end_us or (anchors and time - anchors[-1]["time_us"] < 50_000):
+            return []
+        anchors.append({"beat": group["beat_position"], "time_us": time})
+    try:
+        return validate_anchors(anchors)
+    except ValueError:
+        return []

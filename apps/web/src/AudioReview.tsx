@@ -31,7 +31,7 @@ type NoteGap={
   midi?:number;
 };
 
-type Proposal={observation_ids?:string[];gap?:NoteGap;visual_evidence?:{reason:string;weight:number};id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_offset_us?:number;member_ids?:string[];accepted_patch?:{base_midi?:number;string?:number;fret?:number;onset_us?:number;offset_us?:number};target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number;offset_us?:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
+type Proposal={target_anchors?:{beat:{num:number;den:number};time_us:number}[];observation_ids?:string[];gap?:NoteGap;visual_evidence?:{reason:string;weight:number};id:string;kind:string;event_id:string|null;time_us:number;status:string;reason:string;actionable:boolean;manual_reviewable?:boolean;blocked_by_locks?:boolean;pitch_hypotheses?:PitchHypothesis[];accepted_midi?:number;pitch_status:string;target_midi?:number;target_onset_us?:number;target_offset_us?:number;member_ids?:string[];accepted_patch?:{base_midi?:number;string?:number;fret?:number;onset_us?:number;offset_us?:number};target_beat?:{num:number;den:number};before?:{base_midi:number;string:number;fret:number;onset_us:number;offset_us?:number};alternatives:PitchChoice[]}&Partial<TechniqueProposal>;
 type Frame={time_us:number;midi:number|null;raw_midi:number|null};
 type Candidate={
   kind:string;midi?:number;string?:number;fret?:number;cost:number;
@@ -41,7 +41,7 @@ type Candidate={
 type VisualContact={status:'unknown'|'possible';occluded_strings:number[];candidates?:{string:number;physical_fret:number}[];time_us?:number};
 type Fusion={mode?:string;video_asset_id?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;window?:'attack'|'sustain';conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number;transition_cost?:number}[]}[]};
 type Analysis={range?:{start_us:number;end_us:number};id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
-const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
+const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',sync_map:'Привязка всей фразы',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
 
 function backgroundGap(p:Proposal){
   return p.gap?.status==='outside_alignment'||p.gap?.status==='uncertain_audio';
@@ -69,7 +69,7 @@ function disputedSpots(analysis:Analysis){
     const eventId=group[0].event_id||undefined,segment=eventId?segments.get(eventId):undefined;
     const match=eventId?matches.get(eventId):undefined;
     const proposals=group.filter(p=>p.status==='pending');
-    const difficult=group.some(p=>!p.actionable||p.blocked_by_locks||
+    const difficult=group.some(p=>p.kind==='sync_map'||!p.actionable||p.blocked_by_locks||
       p.alternatives.some(c=>c.requires_pitch_confirmation)||p.kind==='pitch'&&p.pitch_status!=='strong_audio');
     if(!proposals.length||!(difficult||conflict(segment)))continue;
     spots.push({id,eventId,proposals,segment,match,timeUs:match?.onset_us??proposals[0].time_us,
@@ -234,6 +234,7 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
             setCursor({analysisId:result.id,proposalId:spot.id,index:queue.indexOf(spot)});
             onSeek(p.time_us/1e6,p.event_id||undefined);
           }}
+          onSeekAt={onSeek}
           onReview={async(decision,choice)=>{onStopReview();const updated=await onCommand('review',{analysis_id:result.id,proposal_id:p.id,decision,choice});if(updated)void load(result.id);}}/>)}
       </div>)}
         {!shown.length&&(filter==='disputed'
@@ -275,7 +276,7 @@ function SpotEvidence({spot,analysis,project,picture,onDismiss}:{spot:ReviewSpot
   </section>;
 }
 
-function ProposalCard({proposal:p,visual,disabled,onSeek,onReview}:{proposal:Proposal;visual?:Fusion['segments'][number]['visual'];disabled:boolean;onSeek:()=>void;onReview:(decision:string,choice?:PitchChoice|string)=>Promise<void>}){
+function ProposalCard({proposal:p,visual,disabled,onSeek,onSeekAt,onReview}:{proposal:Proposal;visual?:Fusion['segments'][number]['visual'];disabled:boolean;onSeek:()=>void;onSeekAt?:(time:number)=>void;onReview:(decision:string,choice?:PitchChoice|string)=>Promise<void>}){
   const [choice,setChoice]=useState(''),[confirmed,setConfirmed]=useState(false);
   const selected=p.alternatives[Number(choice)];
   const pitchKind=p.kind==='pitch'||p.kind==='fingering',reviewable=p.actionable||!!p.manual_reviewable;
@@ -288,14 +289,18 @@ function ProposalCard({proposal:p,visual,disabled,onSeek,onReview}:{proposal:Pro
     {p.kind==='sync_anchor'&&<h4>Первая нота → {seconds(p.target_onset_us!)} с</h4>}
     {pitchKind&&p.before&&<small className="reviewBefore">Черновик: {p.before.string} струна · {p.before.fret} лад</small>}
     <span className="miniTag">{p.status==='accepted'?'ПРИНЯТО ВРУЧНУЮ':p.status==='rejected'?'ОТКЛОНЕНО':choice!==''&&selected?.requires_pitch_confirmation?(p.kind==='fingering'?'АППЛИКАТУРА НЕ ПОДТВЕРЖДЕНА':'НЕОДНОЗНАЧНАЯ ВЫСОТА'):p.pitch_status==='strong_audio'?'УСТОЙЧИВАЯ ВЫСОТА':p.pitch_status==='insufficient'?'НЕДОСТАТОЧНО ДАННЫХ':'ЕСТЬ АЛЬТЕРНАТИВЫ'}</span><p>{p.reason}</p>
-    <ProposalChange proposal={p} selected={choice!==''?selected:undefined} visual={visual}/>
+    {p.kind==='sync_map'&&p.target_anchors?<div className="proposalChange">
+      <strong>{p.target_anchors.length} точек по записи</strong>
+      <small>{seconds(p.target_anchors[0].time_us)}–{seconds(p.target_anchors.at(-1)!.time_us)} с. Сохраняется привязка курсора, BPM и длительности GP сохраняются.</small>
+      <details><summary>Проверить точки</summary>{p.target_anchors.map(a=><button key={a.time_us} type="button" onClick={()=>onSeekAt?.(a.time_us/1e6)}>Доля {a.beat.num/a.beat.den} · {seconds(a.time_us)} с</button>)}</details>
+    </div>:<ProposalChange proposal={p} selected={choice!==''?selected:undefined} visual={visual}/>}
     {p.kind==='technique'&&p.measurement&&<TechniqueCandidate proposal={p as Proposal&TechniqueProposal} disabled={disabled||!p.actionable||p.status!=='pending'} onReview={onReview}/>}
     {p.pitch_hypotheses&&<PitchEvidence hypotheses={p.pitch_hypotheses} locked={!!p.blocked_by_locks}/>}
     {pitchKind&&reviewable&&p.status==='pending'&&<><label>Подтвердите высоту и аппликатуру<select aria-label="Аппликатура предложения" value={choice} onChange={e=>{setChoice(e.target.value);setConfirmed(false);}}><option value="">Выберите высоту, струну и лад</option>{p.alternatives.map((a,i)=><option key={i} value={i}>{pitch(a.midi)} · {fingeringText(a)}{a.requires_pitch_confirmation?(p.kind==='fingering'?' · проверить аппликатуру':' · неоднозначная высота'):''}</option>)}</select><small>По звуку конкретная струна не установлена. Другие высоты требуют отдельного подтверждения.</small></label>
       {choice!==''&&selected&&<p className="pitchReviewPreview">Будет записано: {pitch(selected.midi)} · {fingeringText(selected)}. Времена и ритм GP сохраняются.</p>}
       {choice!==''&&selected?.requires_pitch_confirmation&&<label className="check pitchConfirmation"><input type="checkbox" aria-label={p.kind==='fingering'?'Подтверждение аппликатуры':'Подтверждение неоднозначной высоты'} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{p.kind==='fingering'?'Я проверил запись и подтверждаю выбранные струну и лад. Прижатие автоматически не установлено.':'Я прослушал запись и подтверждаю выбранную высоту и струну. Октава автоматически не подтверждена.'}</label>}
     </>}
-    {p.status==='pending'&&<div className="inline">{p.kind!=='technique'&&<button className="primary" disabled={disabled||!reviewable||p.kind==='technique'||pitchKind&&(choice===''||!!selected?.requires_pitch_confirmation&&!confirmed)} onClick={()=>void onReview('accept',pitchKind?{...selected,confirm_pitch:confirmed}:undefined)}>{p.kind==='sync_anchor'?'Сохранить якорь начала':'Принять'}</button>}<button className="secondary" disabled={disabled} onClick={()=>void onReview('reject')}>Отклонить</button></div>}
+    {p.status==='pending'&&<div className="inline">{p.kind!=='technique'&&<button className="primary" disabled={disabled||!reviewable||p.kind==='technique'||pitchKind&&(choice===''||!!selected?.requires_pitch_confirmation&&!confirmed)} onClick={()=>void onReview('accept',pitchKind?{...selected,confirm_pitch:confirmed}:undefined)}>{p.kind==='sync_anchor'?'Сохранить якорь начала':p.kind==='sync_map'?'Сохранить привязку фразы':'Принять'}</button>}<button className="secondary" disabled={disabled} onClick={()=>void onReview('reject')}>Отклонить</button></div>}
   </article>;
 }
 
