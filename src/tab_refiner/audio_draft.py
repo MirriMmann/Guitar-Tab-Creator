@@ -83,7 +83,7 @@ def make_adaptive_grid(items, tuning, fret_count, capo, bpm, origin_us):
     return baseline
 
 
-def render_gp(report):
+def render_gp(report, *, include_score=False):
     """Create GP through the existing semantic round-trip gate and verify attacks."""
     if report.get("schema") != "draft-export-d1.v1" or report.get("exportable") is not True:
         raise ValueError("unresolved draft; GP export refused")
@@ -94,20 +94,31 @@ def render_gp(report):
         {key: n[key] for key in ("midi", "start_tick", "end_tick", "fingering")}
         for n in report["notes"]
     ]
-    response = call_worker("audio_draft", **payload)
+    response = call_worker("audio_draft", compact=include_score, **payload)
     data = base64.b64decode(response["data"], validate=True)
     score = import_gp(data)
     expected = [
         (tick, n["midi"], n["fingering"]["string"], n["fingering"]["fret"], tick != n["start_tick"])
         for n in report["notes"] for tick in range(n["start_tick"], n["end_tick"])
     ]
-    actual = [
-        (report["subdivision"] / 4 * n["beat_position"]["num"] / n["beat_position"]["den"], n["base_midi"],
-         n["string"], n["fret"], n["tie"]) for n in score["events"]
-    ]
+    actual = []
+    for n in score["events"]:
+        units = report["subdivision"] / 4
+        position, duration = n["beat_position"], n["duration_beats"]
+        start = units * position["num"] / position["den"]
+        length = units * duration["num"] / duration["den"]
+        if not start.is_integer() or not length.is_integer() or length < 1:
+            raise ValueError("GP reimport is off the provisional grid")
+        actual.extend(
+            (start + offset, n["base_midi"], n["string"], n["fret"], n["tie"] or offset > 0)
+            for offset in range(int(length))
+        )
     if actual != expected or score["diagnostics"] or score["bar_count"] != report["bars"]:
         raise ValueError("GP reimport differs from provisional grid")
-    return {"data": response["data"], "score_verified": True}
+    result = {"data": response["data"], "score_verified": True}
+    if include_score:
+        result["score"] = score
+    return result
 
 
 

@@ -83,3 +83,6 @@
 .spotEvidence figure{margin:0}
 .spotEvidence img{display:block;width:100%;max-height:240px;object-fit:contain;background:#0a1118}
 .spotEvidence figcaption{margin-top:4px;font-size:11px}
+
+.phraseSummary{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:10px 16px;color:var(--muted);font-size:12px}
+.phraseVideo{display:block;width:100%;max-height:300px;background:#090e13}

@@ -88,12 +88,12 @@ function disputedSpots(analysis:Analysis){
   return spots.sort((a,b)=>a.timeUs-b.timeUs);
 }
 
-export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId,picture,reviewPlayback,onPlayReview,onStopReview}:{
+export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId,picture,reviewPlayback,onPlayReview,onStopReview,onPhraseAnalysis}:{
   selectedEventId:string;guided:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;
   job:Job|null;busy:boolean;revisionPending:boolean;time:number;onJob:(job:Job)=>void;
   onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;
   onError:(message:string)=>void;picture:Asset|undefined;reviewPlayback:ReviewPlayback|null;
-  onPlayReview:(excerpt:ReviewPlayback)=>Promise<void>;onStopReview:()=>void;
+  onPlayReview:(excerpt:ReviewPlayback)=>Promise<void>;onStopReview:()=>void;onPhraseAnalysis:(id:string)=>void;
 }){
   const [result,setResult]=useState<Analysis|null>(null),[profile,setProfile]=useState('mono-clean'),[mode,setMode]=useState('order'),[channel,setChannel]=useState('auto'),[speedPitch,setSpeedPitch]=useState('preserved');
   const [filter,setFilter]=useState(guided?'disputed':'pending'),[running,setRunning]=useState(false),[history,setHistory]=useState<{id:string;created_at:string}[]>([]);
@@ -115,6 +115,8 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   const active=!!job&&['queued','running'].includes(job.status);
   // A valid historical analysis can belong to another locally selected recording.
   const sameRecording=!!result&&result.project_id===project.id&&!!asset&&result.asset_id===asset.id;
+  const phraseId=sameRecording&&!result?.stale&&result?.transcription?.notes.length?result.id:'';
+  useEffect(()=>{onPhraseAnalysis(phraseId);return()=>onPhraseAnalysis('');},[phraseId,onPhraseAnalysis]);
   const disputed=useMemo(()=>result&&sameRecording?disputedSpots(result):[],[result,sameRecording]);
   const remainingDisputes=disputed.filter(spot=>seen?.analysisId!==result?.id||!seen?.ids.includes(spot.id));
   const analyzedAsset=project.assets.find(a=>a.id===result?.asset_id);

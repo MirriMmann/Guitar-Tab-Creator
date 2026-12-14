@@ -28,10 +28,18 @@ export function renderAudioDraft(p){
     if(b===0)master.tempoAutomations.push(model.Automation.buildTempoAutomation(false,0,p.bpm,2));
     score.addMasterBar(master);
     const bar=new model.Bar();staff.addBar(bar);const voice=new model.Voice();bar.addVoice(voice);
-    for(let i=b*subdivision;i<(b+1)*subdivision;i++){
-      const beat=new model.Beat();beat.duration=subdivision;beat.isEmpty=false;voice.addBeat(beat);
+    const barEnd=(b+1)*subdivision;
+    for(let i=b*subdivision;i<barEnd;){
+      let length=1;
+      if(p.compact===true){
+        let end=i+1;
+        while(end<barEnd && (ticks[i] ? ticks[end]?.tie===true : ticks[end]===null))end++;
+        while(length*2<=end-i && i%(length*2)===0)length*=2;
+      }
+      const beat=new model.Beat();beat.duration=subdivision/length;beat.isEmpty=false;voice.addBeat(beat);
       if(ticks[i]){const n=new model.Note();n.string=toAlphaString(ticks[i].string,p.tuning.length);
         n.fret=ticks[i].fret;n.isTieDestination=ticks[i].tie;beat.addNote(n);}
+      i+=length;
     }
   }
   score.finish(settings());

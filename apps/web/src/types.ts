@@ -52,7 +52,9 @@ export const value = (r: Rational) => r.num / r.den;
 export const seconds = (us: number) => (us / 1e6).toFixed(3);
 export const pitch = (midi: number) => `${['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
 
-export function beatTime(beat: number, p: Project): number {
+type ScoreClock = Pick<Project, "anchors"> & {score: Pick<Project["score"], "tempo">};
+
+export function beatTime(beat: number, p: ScoreClock): number {
   const scoreTime = (b: number) => {
     let time = 0, previous = 0, bpm = p.score.tempo[0]?.bpm || 120;
     for (const t of p.score.tempo) {
@@ -69,7 +71,7 @@ export function beatTime(beat: number, p: Project): number {
   for (let i=1;i<anchors.length;i++) { left=anchors[i-1]; right=anchors[i]; if (beat<=value(right.beat)) break; }
   return (left.time_us + (beat-value(left.beat))*(right.time_us-left.time_us)/(value(right.beat)-value(left.beat)))/1e6;
 }
-export function timeBeat(time: number, p: Project): number {
+export function timeBeat(time: number, p: ScoreClock): number {
   let lo=-100, hi=100000;
   for(let i=0;i<45;i++){const mid=(lo+hi)/2;if(beatTime(mid,p)<time)lo=mid;else hi=mid;}
   return (lo+hi)/2;

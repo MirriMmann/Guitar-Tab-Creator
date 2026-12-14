@@ -12,6 +12,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Annotated
 from uuid import uuid4
 
@@ -30,6 +31,7 @@ from .gp import ROOT, call_worker, import_gp
 from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
 from .performance_model import build_performance_model
+from .phrase_preview import MAX_VIDEO_BYTES, phrase_preview, video_preview
 from .project import Conflict, Projects, public_project, utc_now
 from .research_partial_input import prepare_partial_audio
 from .research_partial_media import original_media_status, prepare_original_media
@@ -414,6 +416,30 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             data.extend(chunk)
         return await run_in_threadpool(preview_audio_draft, bytes(data), bpm, tuning)
 
+    @app.post("/api/v1/recording-preview")
+    async def prepare_video_preview(request: Request, tuning: str, bpm: Annotated[int | None, Query(ge=40, le=240)] = None):
+        if request.headers.get("content-type", "").split(";")[0].strip() != "video/mp4":
+            raise ValueError("Отправьте запись в формате MP4")
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего предпросмотра")
+        path = None
+        try:
+            with NamedTemporaryFile(suffix=".mp4", delete=False) as fp:
+                path = Path(fp.name)
+                size = 0
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > MAX_VIDEO_BYTES:
+                        return JSONResponse({"detail": "MP4 больше 128 МиБ"}, 413)
+                    fp.write(chunk)
+            return await run_in_threadpool(video_preview, path, tuning, bpm)
+        finally:
+            try:
+                if path is not None:
+                    path.unlink(missing_ok=True)
+            finally:
+                draft_lock.release()
+
     # Experimental audio-first path. The existing strict draft route is unchanged.
     @app.post("/api/v1/research/audio-draft/preview")
     async def prepare_research_draft(request: Request, tuning: str, bpm: int | None = None):
@@ -536,6 +562,17 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             for j in projects.jobs(project_id)
             if j.get("analysis_id") and j["status"] == "completed"
         ]
+
+    @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
+    def get_phrase_preview(project_id: str, analysis_id: str):
+        state = projects.get(project_id)
+        result = load_analysis(projects.directory(project_id), analysis_id, state)
+        if result["stale"]:
+            raise Conflict("Запустите аудиосверку для текущей версии проекта")
+        if not result.get("transcription"):
+            raise ValueError("Запустите аудиосверку, чтобы собрать партию")
+        track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
+        return phrase_preview(result["transcription"], track, state["fret_count"])
 
     @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}")
     def get_analysis(project_id: str, analysis_id: str, performance: bool = False):
