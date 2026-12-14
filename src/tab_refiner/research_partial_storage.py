@@ -90,7 +90,7 @@ def _remove_staging(stage, root, identity):
 
 def create_draft_project(store, wav, gp, ledger, name, *, _publication_id=None):
     """Validate before visibility; no external score, path, media job or HTTP endpoint."""
-    decode_ledger(ledger, wav, gp)
+    report = decode_ledger(ledger, wav, gp)["report"]
     score = import_gp(gp)
     origin = _metadata(wav, gp, ledger)
     with store.lock:
@@ -111,6 +111,8 @@ def create_draft_project(store, wav, gp, ledger, name, *, _publication_id=None):
                     row = db.execute(f"SELECT state FROM {table}").fetchone()
                     state = json.loads(row[0])
                     state["draft_evidence"] = origin
+                    if report["grid"]["origin_us"]:
+                        state["anchors"] = [{"beat": {"num": 0, "den": 1}, "time_us": report["grid"]["origin_us"]}]
                     if _publication_id is not None:
                         state["draft_publication_id"] = project_id
                     db.execute(f"UPDATE {table} SET state=?", (json.dumps(state, ensure_ascii=False),))

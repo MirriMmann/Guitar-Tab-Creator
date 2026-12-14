@@ -111,6 +111,7 @@ def apply_command(state: dict, command: Command) -> dict:
         if not isinstance(payload.get("anchors"), list) or len(payload["anchors"]) > 128:
             raise ValueError("Нужно от 0 до 128 точек синхронизации")
         state["anchors"] = validate_anchors(payload["anchors"])
+        state["manual_sync_override"] = True
     elif command.kind == "range":
         start, end = payload.get("start_us"), payload.get("end_us")
         if type(start) is not int or type(end) is not int or not 0 <= start < end <= 600_000_000:
@@ -403,7 +404,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             draft_lock.release()
 
     @app.post("/api/v1/audio-draft")
-    async def create_audio_draft(request: Request, bpm: int, tuning: str):
+    async def create_audio_draft(request: Request, tuning: str, bpm: int | None = None):
         if request.headers.get("content-type", "").split(";")[0].strip() != "audio/wav":
             raise ValueError("Отправьте WAV-запись")
         data = bytearray()
@@ -415,7 +416,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     # Experimental audio-first path. The existing strict draft route is unchanged.
     @app.post("/api/v1/research/audio-draft/preview")
-    async def prepare_research_draft(request: Request, bpm: int, tuning: str):
+    async def prepare_research_draft(request: Request, tuning: str, bpm: int | None = None):
         if request.headers.get("content-type", "").split(";")[0].strip() != "audio/wav":
             raise ValueError("Отправьте WAV-запись")
         # Admit at most one research upload/recognition operation, not just one

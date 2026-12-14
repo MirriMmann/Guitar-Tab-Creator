@@ -9,6 +9,7 @@ import numpy as np
 
 from .audio import AudioConfig, extract_features
 from .gp import call_worker, import_gp
+from .recording_tempo import estimate_grid
 from .research_audio import ALGORITHM, short_window_observations
 from .research_draft_free import candidates
 
@@ -111,7 +112,7 @@ def render_gp(report):
 
 
 def read_draft_items(data, bpm, tuning):
-    if tuning not in TUNINGS or type(bpm) is not int or not 40 <= bpm <= 240:
+    if tuning not in TUNINGS or (bpm is not None and (type(bpm) is not int or not 40 <= bpm <= 240)):
         raise ValueError("Выберите строй и темп от 40 до 240 BPM")
     if not 0 < len(data) <= MAX_AUDIO_BYTES:
         raise ValueError("Запись превышает допустимый размер")
@@ -136,16 +137,23 @@ def read_draft_items(data, bpm, tuning):
     return candidates(observations, TUNINGS[tuning], 24, 0)
 
 
+def draft_grid_clock(items, bpm):
+    return (bpm, 0) if bpm is not None else estimate_grid(
+        item["onset_us"] for item in items if item["fingerings"]
+    )
+
+
 def audio_draft(data, bpm, tuning, *, adaptive_grid=False):
     items = read_draft_items(data, bpm, tuning)
     grid = make_adaptive_grid if adaptive_grid else make_grid
-    report = grid(items, TUNINGS[tuning], 24, 0, bpm, 0)
+    bpm, origin = draft_grid_clock(items, bpm)
+    report = grid(items, TUNINGS[tuning], 24, 0, bpm, origin)
     if not report["exportable"]:
         raise ValueError("Черновик не создан: нет пригодных нот или есть конфликт ритмической сетки/высоты")
     rendered = render_gp(report)
     return {
         **({"subdivision": report["subdivision"]} if adaptive_grid else {}),
-        "provisional": True, "recognizer": ALGORITHM, "gp_roundtrip_verified": True,
+        "provisional": True, "recognizer": ALGORITHM, "bpm": bpm, "origin_us": origin, "gp_roundtrip_verified": True,
         "gp_base64": rendered["data"], "note_count": len(report["notes"]),
         "duration_shortened_count": sum(n["duration_shortened"] for n in report["notes"]),
     }

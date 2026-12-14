@@ -16,8 +16,9 @@ from .alignment import draft_groups
 from .domain import Anchor, StrictModel, rational_value, validate_anchors
 from .gp import call_worker
 from .project import Conflict, utc_now
+from .recording_tempo import estimate_grid
 
-ALGORITHM = "rhythm-grid-5.2"
+ALGORITHM = "rhythm-grid-6.24.1"
 
 
 class RhythmGrid(StrictModel):
@@ -45,6 +46,7 @@ class RhythmGrid(StrictModel):
 
 class RhythmRequest(StrictModel):
     analysis_id: str | None = None
+    auto_grid: bool = False
     source: Literal["analysis", "manual"] = "analysis"
 
 
@@ -272,11 +274,24 @@ def check_supported(state):
 def make_plan(state, directory, request):
     raw = check_supported(state)
     grid = current_grid(state)
-    for anchor in state["anchors"]:
-        if abs(clock_time(rational_value(anchor["beat"]), grid) - anchor["time_us"]) > 1000:
-            raise ValueError(
-                f"Сетка противоречит принятому якорю на доле {rational_value(anchor['beat'])}; согласуйте точки сетки"
-            )
+    anchors = state["anchors"]
+    derived_clock = (
+        request.auto_grid
+        and not state.get("manual_sync_override")
+        and any(
+            review.get("status") == "accepted"
+            and review.get("accepted_patch", {}).get("anchors") == anchors
+            and review.get("event_id")
+            in {
+                state["event_ids"][event["address"]]
+                for event in state["score"]["events"]
+                if event["track"] == state["selected_track"]
+            }
+            for review in state.get("reviews", {}).values()
+        )
+    )
+    if derived_clock:
+        anchors = []
     groups = draft_groups(state, 0, 600000000, "order")
     if not 1 <= len(groups) <= 256:
         raise ValueError("Восстановление ограничено 1–256 звуками выбранной партии")
@@ -326,11 +341,7 @@ def make_plan(state, directory, request):
             }
         )
         anchor = next(
-            (
-                a
-                for a in state["anchors"]
-                if rational_value(a["beat"]) == rational_value(group["beat_position"])
-            ),
+            (a for a in anchors if rational_value(a["beat"]) == rational_value(group["beat_position"])),
             None,
         )
         if anchor is not None:
@@ -342,10 +353,21 @@ def make_plan(state, directory, request):
         e["offset_us"] <= e["onset_us"] for e in events
     ):
         raise ValueError("Времена звуков должны возрастать и иметь положительную длительность")
+    if request.auto_grid:
+        bpm, origin = estimate_grid(e["onset_us"] for e in events)
+        grid = RhythmGrid(bpm=float(bpm), origin_us=origin)
+    for anchor in anchors:
+        if abs(clock_time(rational_value(anchor["beat"]), grid) - anchor["time_us"]) > 1000:
+            raise ValueError(
+                f"Сетка противоречит принятому якорю на доле {rational_value(anchor['beat'])}; согласуйте точки сетки"
+            )
     if events[0]["onset_us"] < grid.origin_us - 60000000 / grid.bpm / 8:
         raise ValueError("Первый звук раньше нулевой доли сетки; сдвиньте начало сетки")
     variants = []
-    for subdivision, sustain in ((16, "next"), (16, "acoustic"), (8, "next")):
+    modes = ((16, "next"), (16, "acoustic"), (8, "next"))
+    if request.auto_grid:
+        modes = ((16, "acoustic"), (16, "next"), (8, "next"))
+    for subdivision, sustain in modes:
         variant = {
             "subdivision": subdivision,
             "sustain": sustain,
@@ -378,6 +400,8 @@ def make_plan(state, directory, request):
         "project_id": state["id"],
         "input_fingerprint": plan_fingerprint(state),
         "grid": grid.model_dump(),
+        "auto_grid": request.auto_grid,
+        "replaces_phrase_clock": derived_clock,
         "analysis_id": request.analysis_id if request.source == "analysis" else None,
         "source": request.source,
         "variants": variants,
@@ -394,7 +418,7 @@ def make_plan(state, directory, request):
     return result
 
 
-def build_score(state, variant, grid, raw=None):
+def build_score(state, variant, grid, raw=None, *, preserve_recording=False):
     raw = deepcopy(raw) if raw is not None else check_supported(state)
     track = state["selected_track"]
     staff = raw["tracks"][track]["staves"][0]
@@ -426,7 +450,7 @@ def build_score(state, variant, grid, raw=None):
     ]
     mapping, timeline = {}, {}
 
-    def append(part, beat, source_id=None, source_address=None):
+    def append(part, beat, source_id=None, source_address=None, recording=None):
         beat.update(id=fresh(), duration=part["duration"], dots=part["dots"], isempty=False)
         for key in ("displaystart", "playbackstart", "displayduration", "playbackduration"):
             beat.pop(key, None)
@@ -435,10 +459,15 @@ def build_score(state, variant, grid, raw=None):
             beat["notes"][0]["id"] = fresh()
             address = f"{track}/0/{part['bar']}/0/{len(voice['beats'])}/0"
             mapping[address] = (source_id, source_address)
-            timeline[address] = {
-                "onset_us": clock_time(part["start_tick"] / 4, grid),
-                "offset_us": clock_time((part["start_tick"] + part["ticks"]) / 4, grid),
-            }
+            start, end = part["start_tick"], part["start_tick"] + part["ticks"]
+            if recording is None:
+                onset, offset = clock_time(start / 4, grid), clock_time(end / 4, grid)
+            else:
+                a, b = recording["start_tick"], recording["end_tick"]
+                duration = recording["offset_us"] - recording["onset_us"]
+                onset = recording["onset_us"] + round((start - a) * duration / (b - a))
+                offset = recording["onset_us"] + round((end - a) * duration / (b - a))
+            timeline[address] = {"onset_us": onset, "offset_us": max(onset + 1, offset)}
         voice["beats"].append(beat)
 
     tie_links = ("tieoriginnoteid", "tiedestinationnoteid")
@@ -493,7 +522,13 @@ def build_score(state, variant, grid, raw=None):
             if i:
                 beat.update(text="", lyrics=None, automations=[])
                 beat["notes"][0]["slideintype"] = 0
-            append(part, beat, event["event_id"] if i == 0 else str(uuid4()), event["address"])
+            append(
+                part,
+                beat,
+                event["event_id"] if i == 0 else str(uuid4()),
+                event["address"],
+                event if preserve_recording else None,
+            )
             if previous_note is not None:
                 previous_note["tiedestinationnoteid"] = rebuilt_note["id"]
                 rebuilt_note["tieoriginnoteid"] = previous_note["id"]
@@ -555,7 +590,9 @@ def apply_plan(state, directory, payload):
     if not variant["actionable"]:
         raise ValueError(variant["blocked_reason"])
     grid = RhythmGrid.model_validate(plan["grid"])
-    score, mapping, timeline = build_score(state, variant, grid)
+    score, mapping, timeline = build_score(
+        state, variant, grid, preserve_recording=plan.get("auto_grid", False)
+    )
     old_ids = state["event_ids"].copy()
     old_origins = state.get("event_origins", {}).copy()
     old_locks = state["locks"].copy()
@@ -577,9 +614,20 @@ def apply_plan(state, directory, payload):
     points = clock_points(grid)
     if len(points) < 2:
         points = [(0, grid.origin_us), (4, clock_time(4, grid))]
+    if plan.get("auto_grid") and (not state["anchors"] or plan.get("replaces_phrase_clock")):
+        attacks = variant["events"]
+        stride = max(1, (len(attacks) + 125) // 126)
+        selected = attacks[:-1:stride] + attacks[-1:]
+        points = [(e["start_tick"] / 4, e["onset_us"]) for e in selected]
     new_anchors = [{"beat": {"num": round(b * 1000000), "den": 1000000}, "time_us": t} for b, t in points]
     combined = {rational_value(a["beat"]): a for a in new_anchors}
-    combined.update({rational_value(a["beat"]): a for a in state["anchors"]})
+    if plan.get("replaces_phrase_clock"):
+        if state.get("manual_sync_override"):
+            raise Conflict("Синхронизация была изменена вручную; повторите предпросмотр")
+    else:
+        combined.update({rational_value(a["beat"]): a for a in state["anchors"]})
+    if plan.get("auto_grid"):
+        save_grid(state, plan["grid"])
     state["anchors"] = validate_anchors(list(combined.values()))
     state.setdefault("rhythm_edits", []).append(
         {"plan_id": plan["id"], "variant": index, "source_events": variant["events"], "grid": plan["grid"]}

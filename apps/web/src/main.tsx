@@ -77,11 +77,17 @@ function App(){
     finally{setBusy(false);}
   };
   const create=async(file?:File)=>{setBusy(true);setError('');try{let p:Project;if(file){const data=new FormData();data.append('file',file);p=await api<Project>('/projects',{method:'POST',body:data});}else p=await api<Project>('/example',{method:'POST'});setProject(p);setSelected(p.events[0]?.id||'');localStorage.setItem('lastProject',p.id);setTime(0);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
-  const openAudioDraft=async(gp:File,recording:File)=>{
+  const openAudioDraft=async(gp:File,recording:File,originUs=0)=>{
     setBusy(true);setError('');
     try{
       const data=new FormData();data.append('file',gp);
       let p=await api<Project>('/projects',{method:'POST',body:data});
+      if(originUs>0){
+        p=await api<Project>(`/projects/${p.id}/commands`,jsonPost({
+          kind:'sync',expected_revision:p.revision,idempotency_key:crypto.randomUUID(),
+          payload:{anchors:[{beat:{num:0,den:1},time_us:originUs}]},
+        }));
+      }
       let nextJob:Job|null=null;
       let attachmentError='';
       try{

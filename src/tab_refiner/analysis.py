@@ -229,6 +229,7 @@ def review_proposal(state, directory, payload):
             raise Conflict("В проекте уже есть ручная привязка. Повторите анализ")
         patch = {"anchors": validate_anchors(proposal["target_anchors"])}
         state["anchors"] = patch["anchors"]
+        state["manual_sync_override"] = False
     elif proposal["kind"] == "sync_anchor":
         beat = proposal["target_beat"]
         if rational_value(note["beat_position"]) != rational_value(beat):

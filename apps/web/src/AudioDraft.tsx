@@ -1,10 +1,10 @@
 import {useRef,useState} from 'react';
 import {api,type ResearchPreview} from './types';
 
-type Preview={provisional:boolean;recognizer:string;gp_roundtrip_verified:boolean;gp_base64:string;note_count:number;duration_shortened_count:number};
+type Preview={bpm?:number;origin_us?:number;provisional:boolean;recognizer:string;gp_roundtrip_verified:boolean;gp_base64:string;note_count:number;duration_shortened_count:number};
 const recoveryKey='researchDraftPending';
 
-export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;onOpen:(gp:File,recording:File)=>Promise<void>;onResearchOpen:(id:string,checkFirst:boolean)=>Promise<void>}){
+export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;onOpen:(gp:File,recording:File,originUs?:number)=>Promise<void>;onResearchOpen:(id:string,checkFirst:boolean)=>Promise<void>}){
   const [recoveryId,setRecoveryId]=useState(()=>sessionStorage.getItem(recoveryKey)||'');
   const [expanded,setExpanded]=useState(!!recoveryId),[file,setFile]=useState<File|null>(null);
   const [research,setResearch]=useState(!!recoveryId);
@@ -19,7 +19,7 @@ export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;on
     active.current=true;setPending(true);reset();
     try{
       if(file.size>11*1024*1024)throw Error('WAV больше 11 МиБ');
-      const query='?bpm='+encodeURIComponent(bpm)+'&tuning='+encodeURIComponent(tuning);
+      const query='?tuning='+encodeURIComponent(tuning)+(bpm.trim()?'&bpm='+encodeURIComponent(bpm):'');
       const options={method:'POST',headers:{'Content-Type':'audio/wav'},body:file};
       if(research){
         const result=await api<ResearchPreview>('/research/audio-draft/preview'+query,options);
@@ -46,7 +46,7 @@ export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;on
         sessionStorage.removeItem(recoveryKey);setRecoveryId('');
       }else if(preview&&file){
         const bytes=Uint8Array.from(atob(preview.gp_base64),c=>c.charCodeAt(0));
-        await onOpen(new File([bytes],'audio-draft.gp',{type:'application/octet-stream'}),file);
+        await onOpen(new File([bytes],'audio-draft.gp',{type:'application/octet-stream'}),file,preview.origin_us);
       }
     }catch(e){setError((e as Error).message);}
     finally{active.current=false;setPending(false);}
@@ -64,14 +64,14 @@ export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;on
       <label>Запись WAV<input type="file" accept=".wav,audio/wav" disabled={inputsLocked} onChange={e=>{setFile(e.target.files?.[0]||null);reset();}}/></label>
       <small>Mono PCM16 · 44,1 кГц · до 120 секунд</small>
       <div className="audioDraftFields">
-        <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="120" disabled={inputsLocked} onChange={e=>{setBpm(e.target.value);reset();}}/></label>
+        <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={inputsLocked} onChange={e=>{setBpm(e.target.value);reset();}}/></label>
         <label>Строй<select value={tuning} disabled={inputsLocked} onChange={e=>{setTuning(e.target.value);reset();}}><option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option></select></label>
       </div>
       <small>{research?'Размер 4/4, сетка 1/16 или 1/32. Аппликатура предварительная.':'Размер 4/4, сетка 1/16. Аппликатура предварительная.'}</small>
-      <button type="button" disabled={inputsLocked||!file||!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240} onClick={()=>void prepare()}>Подготовить черновик</button>
+      <button type="button" disabled={inputsLocked||!file||!!bpm.trim()&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Подготовить черновик</button>
       {pending&&<p role="status">{preview||researchPreview||recoveryId?'Создание проекта и подготовка записи…':'Обработка записи…'}</p>}
       {error&&<p role="alert">{error}</p>}
-      {preview&&<div className="audioDraftResult"><p role="status">Черновик готов · {preview.note_count} нот</p>
+      {preview&&<div className="audioDraftResult"><p role="status">Черновик готов · {preview.note_count} нот{preview.bpm?` · ${preview.bpm} BPM`:''}</p>
         <small>Проверьте высоты и аппликатуру. {preview.duration_shortened_count>0?'Укорочены длительности: '+preview.duration_shortened_count+'. ':''}Открытие создаст новый проект и прикрепит эту запись для сверки.</small>
         <button type="button" className="primary" disabled={locked} onClick={()=>void open()}>Открыть черновик</button></div>}
       {(researchPreview||recoveryId)&&<div className="audioDraftResult">
