@@ -414,3 +414,114 @@ def test_corpus_size_alone_never_grants_independent_acceptance():
     assert report["corpus"]["independent_fragments"] == 0
     assert report["independent_acceptance"] == "not_assessed"
     assert report["summary"]["pitch_onset"]["recall"] == 0
+
+
+def test_exact_fingering_is_end_to_end_and_missing_predictions_reduce_recall():
+    reference = clip()
+    reference["notes"].append(
+        {
+            "id": "b",
+            "onset_us": 800_000,
+            "onset_uncertainty_us": 20_000,
+            "midi": 65,
+            "string": 1,
+            "fret": 2,
+        }
+    )
+    summary = score(
+        [
+            {"id": "right", "onset_us": 100_000, "midi": 63, "string": 1, "fret": 0},
+            {"id": "same-pitch-wrong-string", "onset_us": 800_000, "midi": 65, "string": 2, "fret": 7},
+            {"id": "extra", "onset_us": 1_200_000, "midi": 65, "string": 1, "fret": 2},
+        ],
+        reference=reference,
+    )["summary"]
+    assert summary["pitch_onset"]["matched"] == 2
+    assert summary["fingering_exact"] == {
+        "matched": 1,
+        "predicted": 3,
+        "references": 2,
+        "precision": 1 / 3,
+        "recall": 1 / 2,
+        "f1": 2 / 5,
+    }
+
+
+def test_unknown_positions_do_not_become_false_precision_or_f1():
+    reference = clip()
+    reference["notes"].append(
+        {
+            "id": "unknown-position",
+            "onset_us": 800_000,
+            "onset_uncertainty_us": 20_000,
+            "midi": 65,
+        }
+    )
+    summary = score(
+        [
+            {"id": "right", "onset_us": 100_000, "midi": 63, "string": 1, "fret": 0},
+            {"id": "unknown", "onset_us": 800_000, "midi": 65, "string": 1, "fret": 2},
+        ],
+        reference=reference,
+    )["summary"]
+    assert summary["fingering_exact"]["recall"] == 1
+    assert summary["fingering_exact"]["references"] == 1
+    assert summary["fingering_exact"]["precision"] is None
+    assert summary["fingering_exact"]["f1"] is None
+
+
+def test_duration_error_uses_labelled_releases_and_reports_coverage():
+    reference = clip()
+    reference["notes"].append(
+        {
+            "id": "b",
+            "onset_us": 800_000,
+            "onset_uncertainty_us": 20_000,
+            "midi": 65,
+            "offset_us": 1_100_000,
+        }
+    )
+    summary = score(
+        [{"id": "p", "onset_us": 120_000, "offset_us": 650_000, "midi": 63}],
+        reference=reference,
+    )["summary"]
+    assert summary["onset_mae_us"] == 20_000
+    assert summary["duration"]["labelled"] == 2
+    assert summary["duration"]["compared"] == 1
+    assert summary["duration"]["coverage"] == 1 / 2
+    assert summary["duration"]["offset_mae_us"] == 50_000
+    assert summary["duration"]["length_mae_us"] == 30_000
+
+
+def test_reference_edit_bound_counts_wrong_fields_and_extra_attacks_without_inventing_review():
+    reference = clip()
+    reference["notes"].append(
+        {
+            "id": "unknown-position",
+            "onset_us": 800_000,
+            "onset_uncertainty_us": 20_000,
+            "midi": 65,
+        }
+    )
+    summary = score(
+        [
+            {
+                "id": "wrong-length",
+                "onset_us": 100_000,
+                "offset_us": 400_000,
+                "midi": 63,
+                "string": 1,
+                "fret": 0,
+            },
+            {"id": "known-pitch", "onset_us": 800_000, "midi": 65, "string": 2, "fret": 7},
+            {"id": "extra", "onset_us": 1_200_000, "midi": 65},
+        ],
+        reference=reference,
+    )["summary"]
+    assert summary["reference_edits"] == {
+        "fully_matching": 1,
+        "reference_changes_at_least": 1,
+        "extra_attacks_at_least": 1,
+        "note_actions_lower_bound": 2,
+    }
+    assert summary["manual_review"]["decisions"] is None

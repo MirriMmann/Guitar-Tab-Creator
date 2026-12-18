@@ -257,7 +257,14 @@ class PredictedClip(StrictModel):
 class Predictions(StrictModel):
     schema_version: Literal[PREDICTIONS] = PREDICTIONS
     dataset_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    mode: Literal["audio_only", "audio_draft", "audio_video_draft", "audio_video_contact_draft"]
+    mode: Literal[
+        "audio_only",
+        "audio_draft",
+        "audio_video_draft",
+        "audio_video_contact_draft",
+        "audio_video_only",
+        "audio_observations",
+    ]
     algorithm: str = Field(min_length=1, max_length=256)
     clips: list[PredictedClip] = Field(max_length=1000)
 
@@ -301,6 +308,33 @@ def note_counts(tp, predicted, references):
     }
 
 
+def exact_fingering_counts(matched, predicted, labelled, total_attacks):
+    counts = note_counts(matched, predicted, labelled)
+    if labelled != total_attacks:
+        # Missing position labels cannot establish false positives.
+        counts.update(precision=None, f1=None)
+    return counts
+
+
+def agrees_with_labelled_fields(prediction, reference):
+    return (
+        prediction.midi is not None
+        and abs(prediction.midi - reference.midi) <= PITCH_SEMITONES
+        and (
+            reference.string is None
+            or (prediction.string, prediction.fret) == (reference.string, reference.fret)
+        )
+        and (
+            reference.offset_us is None
+            or (
+                prediction.offset_us is not None
+                and abs(prediction.offset_us - reference.offset_us)
+                <= max(ONSET_US, 0.2 * (reference.offset_us - reference.onset_us))
+            )
+        )
+    )
+
+
 def wilson(correct, total):
     if not total:
         return None
@@ -325,6 +359,19 @@ def evaluate_clip(clip, prediction):
             for n in p.candidates + ([p.midi] if p.midi is not None else [])
         ),
     )
+    known_positions = [t for t in truth if t.string is not None]
+    exact_positions = match(
+        pred,
+        known_positions,
+        lambda p, t: (
+            p.midi is not None
+            and abs(p.midi - t.midi) <= PITCH_SEMITONES
+            and (p.string, p.fret) == (t.string, t.fret)
+        ),
+    )
+    all_labelled_fields = match(pred, truth, agrees_with_labelled_fields)
+    reference_changes = len(truth) - len(all_labelled_fields)
+    unmatched_predictions = len(pred) - len(onset)
     by_pred = dict(onset)
     paired = [(pred[i], truth[j]) for i, j in onset]
     fingers = [(p, t) for p, t in paired if p.string is not None and t.string is not None]
@@ -379,7 +426,26 @@ def evaluate_clip(clip, prediction):
             "labelled": sum(t.string is not None for t in truth),
             "accuracy": ratio(correct_fingers, len(fingers)),
         },
-        "duration": {"correct": duration_correct, "compared": len(durations)},
+        "reference_edits": {
+            "fully_matching": len(all_labelled_fields),
+            "reference_changes_at_least": reference_changes,
+            "extra_attacks_at_least": unmatched_predictions,
+            "note_actions_lower_bound": reference_changes + unmatched_predictions,
+        },
+        "fingering_exact": exact_fingering_counts(
+            len(exact_positions), sum(p.string is not None for p in pred), len(known_positions), len(truth)
+        ),
+        "onset_abs_error_us_sum": sum(abs(p.onset_us - t.onset_us) for p, t in paired),
+        "onset_mae_us": ratio(sum(abs(p.onset_us - t.onset_us) for p, t in paired), len(paired)),
+        "duration": {
+            "correct": duration_correct,
+            "compared": len(durations),
+            "labelled": sum(t.offset_us is not None for t in truth),
+            "offset_abs_error_us_sum": sum(abs(p.offset_us - t.offset_us) for p, t in durations),
+            "length_abs_error_us_sum": sum(
+                abs((p.offset_us - p.onset_us) - (t.offset_us - t.onset_us)) for p, t in durations
+            ),
+        },
         "strong_notes": strong,
         "review": (
             {**prediction.review.model_dump(), "fragment_us": clip.end_us - clip.start_us}
@@ -402,12 +468,33 @@ def summarize(rows):
     )
     for metric, keys in (
         ("fingering", ("correct", "compared", "labelled")),
-        ("duration", ("correct", "compared")),
+        (
+            "duration",
+            ("correct", "compared", "labelled", "offset_abs_error_us_sum", "length_abs_error_us_sum"),
+        ),
     ):
         totals = {key: sum(row[metric][key] for row in rows) for key in keys}
         result[metric] = {**totals, "accuracy": ratio(totals["correct"], totals["compared"])}
-        if metric == "fingering":
-            result[metric]["coverage"] = ratio(totals["compared"], totals["labelled"])
+        result[metric]["coverage"] = ratio(totals["compared"], totals["labelled"])
+    result["onset_mae_us"] = ratio(
+        sum(row["onset_abs_error_us_sum"] for row in rows), result["onset"]["matched"]
+    )
+    positions = [
+        sum(row["fingering_exact"][key] for row in rows) for key in ("matched", "predicted", "references")
+    ]
+    result["fingering_exact"] = exact_fingering_counts(*positions, references)
+    result["reference_edits"] = {
+        key: sum(row["reference_edits"][key] for row in rows)
+        for key in (
+            "fully_matching",
+            "reference_changes_at_least",
+            "extra_attacks_at_least",
+            "note_actions_lower_bound",
+        )
+    }
+    duration = result["duration"]
+    duration["offset_mae_us"] = ratio(duration["offset_abs_error_us_sum"], duration["compared"])
+    duration["length_mae_us"] = ratio(duration["length_abs_error_us_sum"], duration["compared"])
     result["strong_notes"] = {}
     for field in ("pitch", "fingering"):
         counts = {
