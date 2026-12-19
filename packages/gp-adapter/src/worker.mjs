@@ -1,7 +1,7 @@
 // Single-request, stdin/stdout JSON protocol shared by API and CLI. No HTTP here.
 import { readFileSync } from 'node:fs';
 import { Settings, LogLevel, model, midi } from '@coderline/alphatab';
-import { exportGp, loadGp, noteAddress, notesOf, settings, toAlphaString, toDomainString } from './adapter.mjs';
+import { exportGp, loadGp, noteAddress, notesOf, settings, toAlphaString, toDomainString, semanticSnapshot, differences } from './adapter.mjs';
 
 import {renderAudioDraft} from './audio-draft.mjs';
 
@@ -97,6 +97,104 @@ function patchScore(score, request) {
   return rebuilt;
 }
 
+// Merge the rendered melody into the full score. The shared clock and every
+// existing bar of the other tracks survive a multi-track replacement.
+function mergePhrase(score, request, options) {
+  const raw = JSON.parse(model.JsonConverter.scoreToJson(score));
+  const phrase = JSON.parse(request.phrase_score_json);
+  const index = request.track;
+  const staff = raw.tracks[index]?.staves[0];
+  if (!staff || raw.tracks[index].staves.length !== 1 || phrase.tracks.length !== 1) {
+    throw Error('Выберите одну гитарную или басовую дорожку');
+  }
+  const before = semanticSnapshot(score);
+  const keepClock = request.keep_clock;
+  if (raw.tracks.length > 1 && !keepClock) throw Error('Нельзя изменить общий темп остальных дорожек');
+  if (keepClock && raw.masterbars.some(b =>
+      b.timesignaturenumerator !== 4 || b.timesignaturedenominator !== 4 ||
+      b.isrepeatstart || b.repeatcount || b.alternateendings || b.isanacrusis || b.isfreetime)) {
+    throw Error('Для замены с сохранением общей сетки требуется партия 4/4 без повторов и затакта');
+  }
+  let numeric = 0;
+  const scan = object => {
+    if (object && typeof object === 'object') {
+      if (Number.isInteger(object.id)) numeric = Math.max(numeric, object.id);
+      for (const value of Object.values(object)) scan(value);
+    }
+  };
+  scan(raw);
+  const fresh = () => ++numeric;
+  const bars = phrase.tracks[0].staves[0].bars;
+  const noteIds = new Map();
+  for (const [i, bar] of bars.entries()) {
+    bar.id = fresh();
+    const template = staff.bars[Math.min(i, staff.bars.length - 1)];
+    if (template) {
+      for (const key of ['clef', 'clefottava', 'keysignature', 'keysignaturetype']) bar[key] = template[key];
+    }
+    for (const voice of bar.voices) {
+      voice.id = fresh();
+      for (const beat of voice.beats) {
+        beat.id = fresh();
+        // The generated GP has its own initial program automation. Use the
+        // selected instrument's playback settings in the parent score instead.
+        beat.automations = [];
+        for (const note of beat.notes) {
+          const old = note.id;
+          note.id = fresh();
+          noteIds.set(old, note.id);
+        }
+      }
+    }
+  }
+  for (const bar of bars) for (const voice of bar.voices) for (const beat of voice.beats) {
+    for (const note of beat.notes) for (const field of ['tieoriginnoteid', 'tiedestinationnoteid']) {
+      if (field in note) {
+        if (!noteIds.has(note[field])) throw Error('Связь лиги распознанной партии потеряна');
+        note[field] = noteIds.get(note[field]);
+      }
+    }
+  }
+  staff.bars = bars;
+  if (!keepClock) raw.masterbars = phrase.masterbars;
+  while (raw.masterbars.length < bars.length) {
+    raw.masterbars.push({timesignaturenumerator:4, timesignaturedenominator:4, tempoautomations:[]});
+  }
+  for (const track of raw.tracks) for (const s of track.staves) {
+    while (s.bars.length < raw.masterbars.length) {
+      const last = s.bars.at(-1) || {};
+      s.bars.push({
+        id:fresh(), clef:last.clef, clefottava:last.clefottava,
+        keysignature:last.keysignature, keysignaturetype:last.keysignaturetype,
+        voices:[{id:fresh(), beats:[{id:fresh(), duration:1, notes:[], isempty:false}]}],
+      });
+    }
+  }
+  const merged = model.JsonConverter.jsonToScore(JSON.stringify(raw), options);
+  const after = semanticSnapshot(merged);
+  if (keepClock && differences(before.masterBars, after.masterBars.slice(0, before.masterBars.length)).length) {
+    throw Error('Общая нотная сетка изменилась при объединении');
+  }
+  for (const [i, original] of before.tracks.entries()) {
+    if (i === index) continue;
+    const current = after.tracks[i];
+    const trimmed = {
+      ...current,
+      staves:current.staves.map((s, si)=>{
+        const count = original.staves[si].bars.length;
+        if (s.bars.slice(count).some(b=>b.voices.some(v=>v.beats.some(beat=>beat.notes.length)))) {
+          throw Error('В другой дорожке появились новые ноты');
+        }
+        return {...s, bars:s.bars.slice(0,count)};
+      }),
+    };
+    if (differences(original, trimmed).length) throw Error('Содержимое другой дорожки изменилось при объединении');
+  }
+  const described = describe(merged);
+  if (described.diagnostics.some(d=>d.track===index)) throw Error('Распознанная партия содержит неполный такт');
+  return {score:described, data:Buffer.from(exportGp(merged)).toString('base64')};
+}
+
 async function main(request) {
   const options = new Settings();
   options.core.logLevel = LogLevel.None;
@@ -106,6 +204,7 @@ async function main(request) {
   if (request.action === 'audio_draft') return {data: renderAudioDraft(request)};
   const score = model.JsonConverter.jsonToScore(request.score_json, options);
   if (request.action === 'patch') return describe(patchScore(score, request));
+  if (request.action === 'merge_phrase') return mergePhrase(score, request, options);
   if (request.action === 'instrument') {
     const staff = score.tracks[request.track]?.staves[0];
     if (!staff || ![4,5,6].includes(staff.tuning.length) || request.tuning.length!==staff.tuning.length) throw new Error('Нужна гитарная или басовая дорожка с 4–6 струнами; число струн при смене строя сохраняется');

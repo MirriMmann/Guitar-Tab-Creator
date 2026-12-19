@@ -12,7 +12,7 @@ from .audio import ALGORITHM as AUDIO_ALGORITHM
 from .audio import AudioConfig, analyze_asset, check_cancel, midi_frequency
 from .automatic_hand import analyze_hand
 from .domain import events_with_time, rational_value, validate_anchors
-from .fusion import combine, fusion_stale, recording_phrase
+from .fusion import TRANSCRIPTION_VERSION, combine, fusion_stale, recording_phrase
 from .gp import call_worker
 from .media import Cancelled
 from .project import Conflict, Projects, utc_now
@@ -25,6 +25,7 @@ def fingerprint(state):
     data = {
         "alignment_algorithm": ALIGNMENT_VERSION,
         "audio_algorithm": AUDIO_ALGORITHM,
+        "transcription_algorithm": TRANSCRIPTION_VERSION,
         "score": state["score"]["score_json"],
         "track": state["selected_track"],
         "frets": state["fret_count"],

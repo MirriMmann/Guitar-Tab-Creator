@@ -1,43 +1,52 @@
 import {useEffect,useRef,useState} from 'react';
 import {Score,type TabApi} from './Score';
-import {api,jsonPost,pitch,seconds,timeBeat,type Project} from './types';
+import {API,api,jsonPost,pitch,seconds,timeBeat,type Project} from './types';
 
 type Position={midi:number;string:number;fret:number};
 export type PhraseChoice=Position&{observation_id:string};
+export type PhraseDecision={observation_id:string;choice:Position|null};
 export type PhrasePoint={
   observation_id:string; onset_us:number; offset_us:number; selected:Position|null;
   reasons:('pitch'|'hand_position'|'missing')[]; alternatives:Position[];
 };
 export type PhrasePreviewData={
   score_json:string;gp_base64:string;preview_id?:string;note_count:number;excluded_count:number;bar_count:number;
-  subdivision:number;bpm:number;tempo_source:'estimated'|'manual'|'fallback';
+  subdivision:number;bpm:number;tempo_source:'estimated'|'manual'|'fallback'|'project';
   anchors:Project['anchors'];addresses:Record<string,number>;review_points:PhrasePoint[];
+  version:string;reviewed:string[];choices:PhraseChoice[];project_revision?:number;project?:Project;
+  start_us:number;end_us:number;track_index:number;tempo:Project['score']['tempo'];
+  can_apply?:boolean;apply_error?:string|null;replaced_count?:number;target_track?:string;
 };
+type PreparedVideo=PhrasePreviewData&{status:'prepared';preview_id:string;name:string;tuning:string;requested_bpm:number|null};
+type PublishedVideo={status:'committed';preview_id:string;project_id:string;version:string};
+type VideoResult=PreparedVideo|PublishedVideo;
 
-export function PhraseScore({preview,time,onSeek}:{preview:PhrasePreviewData;time:number;onSeek:(time:number)=>void}){
+export function phraseClock(preview:PhrasePreviewData){
+  return {anchors:preview.anchors,score:{tempo:preview.tempo||[{beat:0,bpm:preview.bpm}]}};
+}
+export const phraseStart=(preview:PhrasePreviewData)=>preview.start_us??preview.anchors[0]?.time_us??0;
+export const phraseEnd=(preview:PhrasePreviewData)=>preview.end_us??preview.anchors.at(-1)?.time_us??0;
+
+export function PhraseScore({preview,time,onSeek,onApi}:{preview:PhrasePreviewData;time:number;onSeek:(time:number)=>void;onApi?:(api:TabApi|null)=>void}){
   const [score,setScore]=useState<TabApi|null>(null);
   const [error,setError]=useState('');
   useEffect(()=>{
-    if(!score)return;
-    const update=()=>{
-      const clock={anchors:preview.anchors,score:{tempo:[{beat:0,bpm:preview.bpm}]}};
-      const end=preview.anchors.at(-1)!.time_us/1e6;
-      score.tickPosition=Math.max(0,Math.round(timeBeat(Math.min(time,end),clock)*960));
-    };
+    if(!score||onApi)return;
+    const update=()=>{score.tickPosition=Math.max(0,Math.round(timeBeat(Math.min(time,phraseEnd(preview)/1e6),phraseClock(preview))*960));};
     update();
     score.playerReady.on(update);
     return()=>score.playerReady.off(update);
-  },[score,preview,time]);
-  const origin=preview.anchors[0].time_us;
-  const tempo=preview.tempo_source==='estimated'?'оценка по записи':preview.tempo_source==='manual'?'задано вручную':'временный темп';
+  },[score,preview,time,onApi]);
+  const tempo=preview.tempo_source==='estimated'?'оценка по записи':preview.tempo_source==='manual'?'задано вручную':
+    preview.tempo_source==='project'?'сетка проекта':'временный темп';
   return <>
     <div className="phraseSummary" role="status">
       <span>{preview.note_count} нот · {preview.bar_count} такт(а) · 4/4 · {preview.bpm} BPM ({tempo})</span>
-      <span>Начало в записи {seconds(origin)} с{preview.excluded_count>0&&` · пропущено наблюдений: ${preview.excluded_count}`}</span>
+      <span>Начало в записи {seconds(phraseStart(preview))} с{preview.excluded_count>0&&` · пропущено наблюдений: ${preview.excluded_count}`}</span>
     </div>
     {error&&<p role="alert">{error}</p>}
     <div className="scoreScroll">
-      <Score scoreJson={preview.score_json} track={0} showRhythm onApi={setScore} onError={setError}
+      <Score scoreJson={preview.score_json} track={preview.track_index??0} showRhythm onApi={instance=>{setScore(instance);onApi?.(instance);}} onError={setError}
         onNote={address=>{const onset=preview.addresses[address];if(onset!==undefined)onSeek(onset/1e6);}}/>
     </div>
   </>;
@@ -52,10 +61,10 @@ const reasonLabels={pitch:'Высота неоднозначна',hand_position:
 
 export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
   preview:PhrasePreviewData;onSeek:(time:number)=>void;
-  onListen:(point:PhrasePoint)=>void;onChange:(choices:PhraseChoice[])=>Promise<void>;disabled?:boolean;
+  onListen:(point:PhrasePoint)=>void;onChange:(decision:PhraseDecision)=>Promise<void>;disabled?:boolean;
 }){
-  const [reviewed,setReviewed]=useState<string[]>([]);
-  const [choices,setChoices]=useState<PhraseChoice[]>([]);
+  const reviewed=preview.reviewed||[],choices=preview.choices||[];
+  const savingRef=useRef(false);
   const [current,setCurrent]=useState('');
   const [showReviewed,setShowReviewed]=useState(false);
   const [selected,setSelected]=useState('');
@@ -72,20 +81,13 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
     setCurrent(next.observation_id);setSelected('');setError('');onSeek(next.onset_us/1e6);
   };
   const decide=async(alternative?:Position)=>{
-    if(!point||locked)return;
-    const key=point.observation_id;
-    const next=choices.filter(choice=>choice.observation_id!==key);
-    if(alternative)next.push({...alternative,observation_id:key});
-    setError('');
-    if(alternative||adjustment){
-      setSaving(true);
-      try{await onChange(next);}
-      catch(e){setError((e as Error).message);return;}
-      finally{setSaving(false);}
-      setChoices(next);
-    }
-    if(!reviewed.includes(key))setReviewed([...reviewed,key]);
-    setSelected('');
+    if(!point||locked||savingRef.current)return;
+    savingRef.current=true;setSaving(true);setError('');
+    try{
+      await onChange({observation_id:point.observation_id,choice:alternative||null});
+      setSelected('');
+    }catch(e){setError((e as Error).message);}
+    finally{savingRef.current=false;setSaving(false);}
   };
   return <section className="phraseReview" aria-label="Спорные места партии">
     <div className="phraseReviewHeading">
@@ -122,52 +124,70 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
   </section>;
 }
 
-export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(gp:File,video:File,origin:number,anchors:Project['anchors'])=>Promise<void>}){
-  const [expanded,setExpanded]=useState(false);
+const videoRecoveryKey='recordingPreviewPending';
+
+export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(id:string)=>Promise<void>}){
+  const [identifier,setIdentifier]=useState(()=>localStorage.getItem(videoRecoveryKey)||'');
+  const [expanded,setExpanded]=useState(!!identifier);
   const [file,setFile]=useState<File|null>(null);
   const [tuning,setTuning]=useState('standard');
   const [bpm,setBpm]=useState('');
-  const [preview,setPreview]=useState<PhrasePreviewData|null>(null);
-  const [url,setUrl]=useState('');
+  const [result,setResult]=useState<VideoResult|null>(null);
   const [time,setTime]=useState(0);
-  const [pending,setPending]=useState(false);
+  const [pending,setPending]=useState(!!identifier);
   const [error,setError]=useState('');
+  const active=useRef(false);
   const player=useRef<HTMLVideoElement>(null);
   const excerptEnd=useRef<number|null>(null);
+  const preview=result?.status==='prepared'?result:null;
+  const route=(id:string)=>`/recording-preview/${encodeURIComponent(id)}`;
   useEffect(()=>{
-    if(!file)return;
-    const source=URL.createObjectURL(file);
-    setUrl(source);
-    return()=>URL.revokeObjectURL(source);
-  },[file]);
-  const reset=()=>{setPreview(null);setError('');setTime(0);};
-  const locked=disabled||pending;
-  const loadPreview=async(choices:PhraseChoice[]=[],reuse=true)=>{
-    if(!file)throw Error('Выберите MP4');
-    if(file.size>128*1024*1024)throw Error('MP4 больше 128 МиБ');
-    const query=new URLSearchParams({tuning});
-    if(bpm)query.set('bpm',bpm);
+    if(!identifier||result?.preview_id===identifier)return;
+    const controller=new AbortController();
     setPending(true);
+    api<VideoResult>(route(identifier),{signal:controller.signal}).then(value=>{
+      if(controller.signal.aborted)return;
+      setResult(value);
+      if(value.status==='prepared'){setTuning(value.tuning);setBpm(value.requested_bpm===null?'':String(value.requested_bpm));}
+    }).catch(e=>{
+      if(!controller.signal.aborted)setError((e as Error).message);
+    }).finally(()=>{if(!controller.signal.aborted)setPending(false);});
+    return()=>controller.abort();
+  },[identifier]);
+  const locked=disabled||pending;
+  const prepare=async()=>{
+    if(!file||locked||active.current)return;
+    active.current=true;setPending(true);setError('');setTime(0);
     try{
-      if(reuse&&preview?.preview_id){
-        try{
-          setPreview(await api<PhrasePreviewData>(`/recording-preview/${preview.preview_id}`,jsonPost(choices)));
-          return;
-        }catch(e){if((e as {status?:number}).status!==410)throw e;}
-      }
-      const uploaded=await api<PhrasePreviewData>(`/recording-preview?${query}`,{
+      if(file.size>128*1024*1024)throw Error('MP4 больше 128 МиБ');
+      const query=new URLSearchParams({tuning,name:file.name});
+      if(bpm)query.set('bpm',bpm);
+      const uploaded=await api<PreparedVideo>(`/recording-preview?${query}`,{
         method:'POST',headers:{'Content-Type':'video/mp4'},body:file,
       });
-      const rendered=choices.length&&uploaded.preview_id
-        ?await api<PhrasePreviewData>(`/recording-preview/${uploaded.preview_id}`,jsonPost(choices)):uploaded;
-      setPreview(rendered);
-    }finally{setPending(false);}
+      localStorage.setItem(videoRecoveryKey,uploaded.preview_id);
+      setResult(uploaded);setIdentifier(uploaded.preview_id);
+    }catch(e){setError((e as Error).message);}
+    finally{active.current=false;setPending(false);}
   };
-  const prepare=async()=>{
-    if(!file||locked)return;
-    reset();
-    try{await loadPreview([],false);}
-    catch(e){setError((e as Error).message);}
+  const decide=async(decision:PhraseDecision)=>{
+    if(!preview||active.current||locked)throw Error('Дождитесь сохранения');
+    active.current=true;setPending(true);
+    const path=route(preview.preview_id);
+    try{
+      setResult(await api<PreparedVideo>(path,jsonPost({
+        ...decision,expected_version:preview.version,idempotency_key:crypto.randomUUID(),
+      })));
+    }catch(e){
+      try{
+        const saved=await api<VideoResult>(path);setResult(saved);
+        if(saved.status==='prepared'&&saved.reviewed.includes(decision.observation_id)){
+          const choice=saved.choices.find(c=>c.observation_id===decision.observation_id);
+          if(decision.choice?choice?.midi===decision.choice.midi&&choice.string===decision.choice.string&&choice.fret===decision.choice.fret:!choice)return;
+        }
+      }catch{/* Keep the operation ID for a retry. */}
+      throw e;
+    }finally{active.current=false;setPending(false);}
   };
   const seek=(t:number)=>{
     excerptEnd.current=null;
@@ -175,44 +195,73 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(g
   };
   const listen=(point:PhrasePoint)=>{
     if(!player.current)return;
-    seek(Math.max(0,point.onset_us/1e6-.18));
-    excerptEnd.current=point.offset_us/1e6+.12;
+    seek(Math.max(0,point.onset_us/1e6-.18));excerptEnd.current=point.offset_us/1e6+.12;
     void player.current.play().catch(e=>setError((e as Error).message));
   };
   const open=async()=>{
-    if(!preview||!file||locked)return;
-    setPending(true);setError('');
+    if(!result||locked||active.current)return;
+    active.current=true;setPending(true);setError('');
     try{
-      const data=Uint8Array.from(atob(preview.gp_base64),c=>c.charCodeAt(0));
-      await onOpen(new File([data],file.name.replace(/\.mp4$/i,'')+'.gp'),file,preview.anchors[0].time_us,preview.anchors);
+      let receipt:VideoResult=result;
+      if(result.status==='prepared'){
+        try{receipt=await api<PublishedVideo>(route(result.preview_id)+'/commit',jsonPost({version:result.version}));}
+        catch(e){
+          receipt=await api<VideoResult>(route(result.preview_id));
+          setResult(receipt);
+          if(receipt.status!=='committed')throw e;
+        }
+      }
+      if(receipt.status!=='committed'||receipt.project_id!==identifier)throw Error('Не удалось подтвердить сохранение партии');
+      await onOpen(receipt.project_id);
+      localStorage.removeItem(videoRecoveryKey);setIdentifier('');setResult(null);
     }catch(e){setError((e as Error).message);}
-    finally{setPending(false);}
+    finally{active.current=false;setPending(false);}
+  };
+  const reset=async()=>{
+    if(locked||active.current)return;
+    active.current=true;setPending(true);setError('');
+    try{
+      if(identifier){
+        try{
+          const current=await api<VideoResult>(route(identifier));
+          if(current.status==='committed'){setResult(current);throw Error('Партия уже сохранена. Откройте её в проекте.');}
+          const response=await fetch(API+route(identifier),{method:'DELETE'});
+          if(!response.ok&&response.status!==404)throw Error('Не удалось удалить предпросмотр');
+        }catch(e){if((e as {status?:number}).status!==404)throw e;}
+      }
+      localStorage.removeItem(videoRecoveryKey);setIdentifier('');setResult(null);setFile(null);setTime(0);
+    }catch(e){setError((e as Error).message);}
+    finally{active.current=false;setPending(false);}
   };
   return <section className="audioDraft" aria-label="Табулатура из видео">
     <button className="primary large full" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(!expanded)}>Создать из видео</button>
     {expanded&&<div className="audioDraftBody">
-      <label>Запись MP4<input type="file" accept=".mp4,video/mp4" disabled={locked} onChange={e=>{setFile(e.target.files?.[0]||null);reset();}}/></label>
-      <small>До 120 секунд и 128 МиБ. Одиночные ноты распознаются по звуку видео. Кадры можно использовать после калибровки грифа в проекте.</small>
-      <div className="audioDraftFields">
-        <label>Строй<select value={tuning} disabled={locked} onChange={e=>{setTuning(e.target.value);reset();}}>
-          <option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option>
-        </select></label>
-        <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={locked} onChange={e=>{setBpm(e.target.value);reset();}}/></label>
-      </div>
-      <button disabled={locked||!file||!!bpm&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Собрать табулатуру</button>
-      {pending&&<small role="status">{preview?'Создаём проект…':'Анализируем запись…'}</small>}
+      {!identifier&&<>
+        <label>Запись MP4<input type="file" accept=".mp4,video/mp4" disabled={locked} onChange={e=>{setFile(e.target.files?.[0]||null);setError('');}}/></label>
+        <small>До 120 секунд и 128 МиБ. Одиночные ноты распознаются по звуку видео. Кадры можно использовать после калибровки грифа в проекте.</small>
+        <div className="audioDraftFields">
+          <label>Строй<select value={tuning} disabled={locked} onChange={e=>setTuning(e.target.value)}>
+            <option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option>
+          </select></label>
+          <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={locked} onChange={e=>setBpm(e.target.value)}/></label>
+        </div>
+        <button disabled={locked||!file||!!bpm&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Собрать табулатуру</button>
+      </>}
+      {pending&&<small role="status">{identifier?'Сохраняем или восстанавливаем партию…':'Анализируем запись…'}</small>}
       {error&&<p role="alert">{error}</p>}
       {preview&&<>
-        <video className="phraseVideo" aria-label="Видео для сверки партии" ref={player} controls src={url}
+        <small role="status">{preview.name} · решения проверки сохранены</small>
+        <video className="phraseVideo" aria-label="Видео для сверки партии" ref={player} controls src={API+route(preview.preview_id)+'/source'}
           onTimeUpdate={e=>{
             const element=e.currentTarget;
             if(excerptEnd.current!==null&&element.currentTime>=excerptEnd.current){element.pause();excerptEnd.current=null;}
             setTime(element.currentTime);
           }}/>
         <PhraseScore preview={preview} time={time} onSeek={seek}/>
-        <PhraseReview preview={preview} onSeek={seek} onListen={listen} onChange={loadPreview} disabled={locked}/>
-        <button className="primary" disabled={locked} onClick={()=>void open()}>Открыть партию в проекте</button>
+        <PhraseReview key={preview.preview_id} preview={preview} onSeek={seek} onListen={listen} onChange={decide} disabled={locked}/>
       </>}
+      {result&&<button className="primary" disabled={locked} onClick={()=>void open()}>{preview?'Открыть партию в проекте':'Открыть сохранённый проект'}</button>}
+      {identifier&&result?.status!=='committed'&&<button className="secondary" disabled={locked} onClick={()=>void reset()}>Удалить предпросмотр и начать заново</button>}
     </div>}
   </section>;
 }

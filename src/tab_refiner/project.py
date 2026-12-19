@@ -58,7 +58,9 @@ class Projects:
             finally:
                 connection.close()
 
-    def create(self, score: dict, gp_data: bytes, name: str, filename: str, *, _project_id=None) -> dict:
+    def create(
+        self, score: dict, gp_data: bytes, name: str, filename: str, *, _project_id=None, _initialize=None
+    ) -> dict:
         # Internal preallocated identity for staged publication, never an API parameter.
         project_id = str(uuid4()) if _project_id is None else _project_id
         if type(project_id) is not str or str(UUID(project_id)) != project_id:
@@ -87,6 +89,8 @@ class Projects:
             "range_auto": True,
             "original": {"filename": Path(filename).name, "sha256": hashlib.sha256(gp_data).hexdigest()},
         }
+        if _initialize is not None:
+            state = _initialize(state, directory)
         with closing(sqlite3.connect(directory / "project.sqlite")) as db, db:
             db.executescript("""
                 PRAGMA user_version=2;

@@ -17,6 +17,7 @@ export type Asset = {
   peaks: number[][]; peak_step_us: number;
 };
 export type Project = {
+  recording_publication?:{id:string;version:string;source_sha256:string;gp_sha256:string};
   draft_evidence?:{schema:string;provisional:boolean;audio_sha256:string;gp_sha256:string;ledger_sha256:string};
   rhythm_grids?:Record<string,{bpm:number;origin_us:number;beat_times:{beat:Rational;time_us:number}[]}>;
   id: string; name: string; revision: number; can_undo: boolean; can_redo: boolean;

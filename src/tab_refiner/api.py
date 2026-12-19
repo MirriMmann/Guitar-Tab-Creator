@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import errno
+import hashlib
 import json
 import logging
 import os
@@ -32,8 +33,18 @@ from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
 from .performance_model import build_performance_model
 from .phrase_preview import MAX_VIDEO_BYTES, extract_video_phrase, phrase_preview
-from .phrase_review import PhraseChoices
+from .phrase_project import apply_saved_phrase, project_phrase_plan, save_phrase_decision
+from .phrase_review import PhraseDecision
 from .project import Conflict, Projects, public_project, utc_now
+from .recording_preview import (
+    RecordingCommit,
+    RecordingDecision,
+    RecordingPreviews,
+    canonical_id,
+    file_digest,
+    json_digest,
+    publish_recording,
+)
 from .research_partial_input import prepare_partial_audio
 from .research_partial_media import original_media_status, prepare_original_media
 from .research_partial_preview import DraftPreviews
@@ -59,6 +70,11 @@ class Command(StrictModel):
     idempotency_key: str = Field(min_length=8, max_length=128)
     kind: str
     payload: dict = Field(default_factory=dict)
+
+
+class ProjectPhraseDecision(PhraseDecision):
+    expected_revision: int = Field(ge=0)
+    idempotency_key: str = Field(min_length=8, max_length=128)
 
 
 class LocalMedia(StrictModel):
@@ -396,7 +412,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         )
 
     draft_lock = threading.Lock()
-    video_snapshot = None
+    recording_previews = RecordingPreviews(projects)
     draft_previews = DraftPreviews(projects)
 
     def preview_audio_draft(data, bpm, tuning):
@@ -419,15 +435,19 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         return await run_in_threadpool(preview_audio_draft, bytes(data), bpm, tuning)
 
     @app.post("/api/v1/recording-preview")
-    async def prepare_video_preview(request: Request, tuning: str, bpm: Annotated[int | None, Query(ge=40, le=240)] = None):
-        nonlocal video_snapshot
+    async def prepare_video_preview(
+        request: Request,
+        tuning: str,
+        bpm: Annotated[int | None, Query(ge=40, le=240)] = None,
+        name: Annotated[str, Query(max_length=255)] = "recording.mp4",
+    ):
         if request.headers.get("content-type", "").split(";")[0].strip() != "video/mp4":
             raise ValueError("Отправьте запись в формате MP4")
         if not draft_lock.acquire(blocking=False):
             raise Conflict("Дождитесь завершения текущего предпросмотра")
         path = None
         try:
-            with NamedTemporaryFile(suffix=".mp4", delete=False) as fp:
+            with NamedTemporaryFile(suffix=".mp4", dir=recording_previews.root, delete=False) as fp:
                 path = Path(fp.name)
                 size = 0
                 async for chunk in request.stream():
@@ -437,10 +457,9 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     fp.write(chunk)
             phrase, track = await run_in_threadpool(extract_video_phrase, path, tuning)
             rendered = await run_in_threadpool(phrase_preview, phrase, track, 24, bpm)
-            token = uuid4().hex
-            # Keep only the latest extracted phrase in RAM; the temporary MP4 is removed below.
-            video_snapshot = (token, phrase, track, bpm)
-            return {**rendered, "preview_id": token}
+            return await run_in_threadpool(
+                recording_previews.prepare, path, name, tuning, bpm, phrase, track, rendered
+            )
         finally:
             try:
                 if path is not None:
@@ -448,13 +467,85 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             finally:
                 draft_lock.release()
 
+    def recording_operation(method, *args):
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего предпросмотра")
+        try:
+            return method(*args)
+        finally:
+            draft_lock.release()
+
+    @app.get("/api/v1/recording-preview/{preview_id}")
+    def video_preview_status(preview_id: str):
+        return recording_previews.status(preview_id)
+
+    @app.get("/api/v1/recording-preview/{preview_id}/source")
+    def video_preview_source(preview_id: str):
+        return FileResponse(recording_previews.folder(preview_id) / "source.mp4", media_type="video/mp4")
+
     @app.post("/api/v1/recording-preview/{preview_id}")
-    def change_video_preview(preview_id: str, choices: PhraseChoices):
-        snapshot = video_snapshot
-        if snapshot is None or snapshot[0] != preview_id:
-            return JSONResponse({"detail": "Предпросмотр больше не в памяти"}, 410)
-        _, phrase, track, bpm = snapshot
-        return {**phrase_preview(phrase, track, 24, bpm, choices=choices), "preview_id": preview_id}
+    def change_video_preview(preview_id: str, body: RecordingDecision):
+        return recording_operation(recording_previews.change, preview_id, body)
+
+    @app.post("/api/v1/recording-preview/{preview_id}/commit")
+    def commit_video_preview(preview_id: str, body: RecordingCommit):
+        return recording_operation(recording_previews.commit, preview_id, body.version)
+
+    @app.delete("/api/v1/recording-preview/{preview_id}", status_code=204)
+    def discard_video_preview(preview_id: str):
+        recording_operation(recording_previews.discard, preview_id)
+        return Response(status_code=204)
+
+    @app.post("/api/v1/recording-project")
+    async def open_audio_recording(
+        gp: Annotated[UploadFile, File()],
+        recording: Annotated[UploadFile, File()],
+        operation_id: str,
+        origin_us: Annotated[int, Query(ge=0, le=120_000_000)] = 0,
+    ):
+        identifier = canonical_id(operation_id)
+        if not draft_lock.acquire(blocking=False):
+            raise Conflict("Дождитесь завершения текущего сохранения")
+        path = None
+        try:
+            data = await gp.read(32 * 1024 * 1024 + 1)
+            if not 0 < len(data) <= 32 * 1024 * 1024:
+                raise ValueError("GP больше 32 МиБ")
+            with NamedTemporaryFile(suffix=".wav", dir=recording_previews.root, delete=False) as fp:
+                path = Path(fp.name)
+                size = 0
+                while chunk := await recording.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > MAX_AUDIO_BYTES:
+                        return JSONResponse({"detail": "WAV больше 11 МиБ"}, 413)
+                    fp.write(chunk)
+            anchors = [{"beat": {"num": 0, "den": 1}, "time_us": origin_us}] if origin_us else []
+            receipt = {
+                "id": identifier,
+                "version": "audio-draft",
+                "source_sha256": file_digest(path),
+                "gp_sha256": hashlib.sha256(data).hexdigest(),
+                "clock_sha256": json_digest([anchors, {}]),
+                "review": {"choices": [], "reviewed": []},
+            }
+            state = await run_in_threadpool(
+                publish_recording,
+                projects,
+                identifier,
+                data,
+                path,
+                recording.filename or "recording.wav",
+                anchors,
+                {},
+                receipt,
+            )
+            return public_project(state)
+        finally:
+            try:
+                if path is not None:
+                    path.unlink(missing_ok=True)
+            finally:
+                draft_lock.release()
 
     # Experimental audio-first path. The existing strict draft route is unchanged.
     @app.post("/api/v1/research/audio-draft/preview")
@@ -552,6 +643,8 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 if body.kind == "rhythm_apply"
                 else apply_initial_review_decision(state, projects.directory(project_id), body.payload)
                 if body.kind == "initial_review_decision"
+                else apply_saved_phrase(state, projects.directory(project_id), body.payload)
+                if body.kind == "phrase_apply"
                 else apply_command(state, body)
             ),
             body.kind,
@@ -579,25 +672,32 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             if j.get("analysis_id") and j["status"] == "completed"
         ]
 
-    def build_phrase_preview(project_id: str, analysis_id: str, choices=()):
-        state = projects.get(project_id)
-        result = load_analysis(projects.directory(project_id), analysis_id, state)
-        if result["stale"]:
-            raise Conflict("Запустите аудиосверку для текущей версии проекта")
-        if not result.get("transcription"):
-            raise ValueError("Запустите аудиосверку, чтобы собрать партию")
-        track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
-        return phrase_preview(result["transcription"], track, state["fret_count"], choices=choices)
-
     @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
     def get_phrase_preview(project_id: str, analysis_id: str):
-        return build_phrase_preview(project_id, analysis_id)
+        with projects.lock:
+            state = projects.get(project_id)
+            plan = project_phrase_plan(state, projects.directory(project_id), analysis_id)
+            return {**plan["preview"], "project_revision": state["revision"]}
 
     @app.post("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
-    def change_phrase_preview(
-        project_id: str, analysis_id: str, choices: PhraseChoices
-    ):
-        return build_phrase_preview(project_id, analysis_id, choices)
+    def change_phrase_preview(project_id: str, analysis_id: str, body: ProjectPhraseDecision):
+        decision = PhraseDecision(observation_id=body.observation_id, choice=body.choice)
+        with projects.lock:
+            directory = projects.directory(project_id)
+            state = projects.change(
+                project_id,
+                body.expected_revision,
+                body.idempotency_key,
+                {"kind": "phrase_review", "analysis_id": analysis_id, "decision": decision.model_dump()},
+                lambda state: save_phrase_decision(state, directory, analysis_id, decision),
+                "Проверка распознанной партии",
+            )
+            plan = project_phrase_plan(state, directory, analysis_id)
+            return {
+                **plan["preview"],
+                "project_revision": state["revision"],
+                "project": public_project(state),
+            }
 
     @app.get("/api/v1/projects/{project_id}/analyses/{analysis_id}")
     def get_analysis(project_id: str, analysis_id: str, performance: bool = False):
@@ -866,10 +966,13 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     "rhythm_edits": state.get("rhythm_edits", []),
                     "rhythm_plans": export_rhythm_plans(projects.directory(project_id), state),
                     "analysis_sessions": state.get("analysis_sessions", {}),
+                    "phrase_reviews": state.get("phrase_reviews", {}),
+                    "phrase_applications": state.get("phrase_applications", []),
+                    "recording_publication": state.get("recording_publication"),
                     "vision": state.get("vision", {"calibrations": []}),
                     "tracking_reports": export_vision_reports(projects.directory(project_id), state),
                     "analyses": export_analysis_reports(projects.directory(project_id), state),
-                    "history": "Manual edits and explicitly accepted audio proposals; analysis never applies automatically",
+                    "history": "Manual edits, explicitly accepted audio proposals and applied recognized versions",
                 },
                 ensure_ascii=False,
                 indent=2,

@@ -43,16 +43,29 @@ test('audio-first preview opens a new project with the exact recording',async({p
   expect((await current()).assets).toHaveLength(1);
 });
 
-test('attachment failure preserves exactly one new draft and reports recovery',async({page})=>{
-  const {before}=await prepare(page);
-  await page.route('**/api/v1/projects/*/media',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'test attachment unavailable'})}));
+test('recording publication retries the same operation after a failed synchronization request',async({page})=>{
+  const {before,buffer}=await prepare(page);
+  const operations:string[]=[];
+  await page.route('**/api/v1/recording-project*',async route=>{
+    operations.push(new URL(route.request().url()).searchParams.get('operation_id')!);
+    if(operations.length===1){
+      await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'test synchronization unavailable'})});
+    }else await route.continue();
+  });
+  await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
+  await expect(page.getByRole('alert').filter({hasText:'test synchronization unavailable'})).toBeVisible({timeout:120000});
+  expect(await (await page.request.get('/api/v1/projects')).json()).toEqual(before);
   await page.getByRole('button',{name:'Открыть черновик',exact:true}).click();
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
-  await expect(page.getByText('Черновик создан, но запись не прикреплена.',{exact:false})).toBeVisible();
+  expect(operations).toHaveLength(2);
+  expect(operations[0]).toBe(operations[1]);
   const after=await (await page.request.get('/api/v1/projects')).json();
   expect(after.length).toBe(before.length+1);
   const id=after.find((p:{id:string})=>!before.some((b:{id:string})=>b.id===p.id)).id;
-  expect((await (await page.request.get(`/api/v1/projects/${id}`)).json()).assets).toEqual([]);
+  expect(id).toBe(operations[0]);
+  const project=await (await page.request.get(`/api/v1/projects/${id}`)).json();
+  expect(project.assets[0].status).toBe('ready');
+  expect(await (await page.request.get(`/api/v1/projects/${id}/assets/${project.assets[0].id}/file/source`)).body()).toEqual(buffer);
 });
 
 

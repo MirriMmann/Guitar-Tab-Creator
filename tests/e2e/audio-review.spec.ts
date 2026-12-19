@@ -976,10 +976,18 @@ test('phrase review keeps clear notes out of the queue and applies only the sele
     alignment:{matched:4,unmatched:0,observations:5},
     features:{frames:[],start_us:0,step_us:10000,spectrogram:[],spectrogram_step_us:10000,tuning_cents:null,cache_hit:false,preprocess:{pitch_scale:1},channel:{selected:0},warnings:[]}
   }}));
-  const choices:unknown[]=[];
+  const decisions:unknown[]=[];
+  let saved={...preview,version:'0',reviewed:[] as string[],choices:[] as ({observation_id:string}&typeof option)[],
+    project_revision:before.revision,can_apply:false};
   await page.route(`**/api/v1/projects/${pid}/analyses/${id}/phrase-preview`,async route=>{
-    if(route.request().method()==='POST')choices.push(route.request().postDataJSON());
-    await route.fulfill({json:preview});
+    if(route.request().method()==='POST'){
+      const decision=route.request().postDataJSON();
+      decisions.push({observation_id:decision.observation_id,choice:decision.choice});
+      const choices=saved.choices.filter(c=>c.observation_id!==decision.observation_id);
+      if(decision.choice)choices.push({...decision.choice,observation_id:decision.observation_id});
+      saved={...saved,version:String(decisions.length),choices,reviewed:[...new Set([...saved.reviewed,decision.observation_id])]};
+    }
+    await route.fulfill({json:saved});
   });
   await page.getByRole('button',{name:'Проверить исполнение',exact:true}).click();
   const review=page.getByRole('region',{name:'Спорные места партии'});
@@ -988,13 +996,59 @@ test('phrase review keeps clear notes out of the queue and applies only the sele
   await review.getByRole('combobox',{name:'Вариант в предпросмотре',exact:true}).selectOption('0');
   await review.getByRole('button',{name:'Заменить в предпросмотре',exact:true}).click();
   await expect(review).toContainText('Проверить 1 из 2');
-  expect(choices).toEqual([[{...option,observation_id:'obs-0'}]]);
+  expect(decisions).toEqual([{observation_id:'obs-0',choice:option}]);
+  // Leaving the analysis page used to unmount and erase both the selected
+  // alternative and the reviewed flag. The backend now owns the decisions.
+  await page.getByRole('button',{name:'Ноты',exact:true}).click();
+  await page.getByRole('button',{name:'Проверить исполнение',exact:true}).click();
+  await expect(review).toContainText('Проверить 1 из 2');
+  await review.getByRole('button',{name:'Показать проверенные',exact:true}).click();
+  await expect(review).toContainText('F4 · 1 струна · 1 лад');
+  await page.reload();
+  await page.getByRole('button',{name:'Проверить исполнение',exact:true}).click();
+  await expect(review).toContainText('Проверить 1 из 2');
   await review.getByRole('button',{name:'Отметить просмотренным',exact:true}).click();
   await expect(review).toContainText('Проверить 0 из 2');
   await review.getByRole('button',{name:'Показать проверенные',exact:true}).click();
   await expect(review).toContainText('F4 · 1 струна · 1 лад');
   await review.getByRole('button',{name:'Вернуть исходный вариант',exact:true}).click();
   await expect(review).toContainText('E4 · 1 струна · открытая');
-  expect(choices).toEqual([[{...option,observation_id:'obs-0'}],[]]);
+  expect(decisions).toEqual([{observation_id:'obs-0',choice:option},{observation_id:'obs-3',choice:null},{observation_id:'obs-0',choice:null}]);
   expect(await snapshot()).toEqual(before);
+});
+
+
+test('applying the displayed recognized score updates the saved project and enables its export',async({page})=>{
+  await page.goto('/');
+  await page.locator('input[type=file]').first().setInputFiles(resolve(folder,'ui-draft.gp'));
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('2');
+  const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
+  await page.locator('input[type=file]').nth(1).setInputFiles(resolve(folder,'ui-audio.wav'));
+  await expect(page.locator('.mediaStrip')).toContainText('ui-audio.wav',{timeout:120000});
+  const read=async()=>await (await page.request.get(`/api/v1/projects/${pid}`)).json();
+  await expect.poll(async()=> (await read()).assets[0]?.status).toBe('ready');
+  const before=await read();
+  await page.getByRole('button',{name:'Проверить исполнение',exact:true}).click();
+  await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
+  const apply=page.getByRole('button',{name:'Применить партию к дорожке',exact:true});
+  await expect(apply).toBeEnabled({timeout:120000});
+  await expect(page.locator('.scorePanel .notation')).toHaveCount(1);
+  const analyses=await (await page.request.get(`/api/v1/projects/${pid}/analyses`)).json();
+  const preview=await (await page.request.get(`/api/v1/projects/${pid}/analyses/${analyses.at(-1).id}/phrase-preview`)).json();
+  await page.locator('.exportMenu summary').click();
+  await expect(page.getByRole('button',{name:'Guitar Pro · .gp',exact:true})).toBeDisabled();
+  await page.locator('.exportMenu summary').click();
+  await apply.click();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible({timeout:120000});
+  const after=await read();
+  expect(after.score.score_json).toBe(preview.score_json);
+  expect(after.events.filter((event:{track:number})=>event.track!==after.selected_track))
+    .toEqual(before.events.filter((event:{track:number})=>event.track!==before.selected_track));
+  await page.locator('.exportMenu summary').click();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Guitar Pro · .gp',exact:true}).click();
+  expect((await download).suggestedFilename()).toMatch(/-corrected\.gp$/);
+  await page.reload();
+  await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible();
+  expect((await read()).score.score_json).toBe(preview.score_json);
 });

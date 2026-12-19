@@ -3,17 +3,19 @@ import {api,type ResearchPreview} from './types';
 
 type Preview={bpm?:number;origin_us?:number;provisional:boolean;recognizer:string;gp_roundtrip_verified:boolean;gp_base64:string;note_count:number;duration_shortened_count:number};
 const recoveryKey='researchDraftPending';
+const audioRecoveryKey='audioRecordingPending';
 
-export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;onOpen:(gp:File,recording:File,originUs?:number)=>Promise<void>;onResearchOpen:(id:string,checkFirst:boolean)=>Promise<void>}){
+export function AudioDraft({disabled,onOpen,onResearchOpen,onResumeLegacy}:{disabled:boolean;onOpen:(gp:File,recording:File,originUs:number,operationId:string)=>Promise<void>;onResearchOpen:(id:string,checkFirst:boolean)=>Promise<void>;onResumeLegacy:(id:string)=>Promise<void>}){
   const [recoveryId,setRecoveryId]=useState(()=>sessionStorage.getItem(recoveryKey)||'');
-  const [expanded,setExpanded]=useState(!!recoveryId),[file,setFile]=useState<File|null>(null);
+  const [legacyId,setLegacyId]=useState(()=>localStorage.getItem(audioRecoveryKey)||'');
+  const [expanded,setExpanded]=useState(!!recoveryId||!!legacyId),[file,setFile]=useState<File|null>(null);
   const [research,setResearch]=useState(!!recoveryId);
   const [bpm,setBpm]=useState(''),[tuning,setTuning]=useState('standard');
   const [pending,setPending]=useState(false),[preview,setPreview]=useState<Preview|null>(null),[error,setError]=useState('');
   const [researchPreview,setResearchPreview]=useState<ResearchPreview|null>(null);
   const active=useRef(false);
   const reset=()=>{setPreview(null);setResearchPreview(null);setError('');};
-  const locked=disabled||pending,inputsLocked=locked||!!recoveryId;
+  const locked=disabled||pending,inputsLocked=locked||!!recoveryId||!!legacyId;
   const prepare=async()=>{
     if(active.current||!file||inputsLocked)return;
     active.current=true;setPending(true);reset();
@@ -36,7 +38,7 @@ export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;on
   const open=async()=>{
     if(active.current||locked)return;
     const id=recoveryId||researchPreview?.preview_id;
-    if(!id&&(!preview||!file))return;
+    if(!id&&!legacyId&&(!preview||!file))return;
     active.current=true;setPending(true);setError('');
     try{
       if(id){
@@ -45,8 +47,14 @@ export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;on
         await onResearchOpen(id,!!recoveryId);
         sessionStorage.removeItem(recoveryKey);setRecoveryId('');
       }else if(preview&&file){
+        const operationId=legacyId||crypto.randomUUID();
+        localStorage.setItem(audioRecoveryKey,operationId);setLegacyId(operationId);
         const bytes=Uint8Array.from(atob(preview.gp_base64),c=>c.charCodeAt(0));
-        await onOpen(new File([bytes],'audio-draft.gp',{type:'application/octet-stream'}),file,preview.origin_us);
+        await onOpen(new File([bytes],'audio-draft.gp',{type:'application/octet-stream'}),file,preview.origin_us||0,operationId);
+        localStorage.removeItem(audioRecoveryKey);setLegacyId('');
+      }else if(legacyId){
+        await onResumeLegacy(legacyId);
+        localStorage.removeItem(audioRecoveryKey);setLegacyId('');
       }
     }catch(e){setError((e as Error).message);}
     finally{active.current=false;setPending(false);}
@@ -74,6 +82,15 @@ export function AudioDraft({disabled,onOpen,onResearchOpen}:{disabled:boolean;on
       {preview&&<div className="audioDraftResult"><p role="status">Черновик готов · {preview.note_count} нот{preview.bpm?` · ${preview.bpm} BPM`:''}</p>
         <small>Проверьте высоты и аппликатуру. {preview.duration_shortened_count>0?'Укорочены длительности: '+preview.duration_shortened_count+'. ':''}Открытие создаст новый проект и прикрепит эту запись для сверки.</small>
         <button type="button" className="primary" disabled={locked} onClick={()=>void open()}>Открыть черновик</button></div>}
+      {legacyId&&!preview&&<div className="audioDraftResult">
+        <p role="status">Сохранение записи требует проверки.</p>
+        <button className="primary" disabled={locked} onClick={()=>void open()}>Открыть сохранённый проект</button>
+      </div>}
+      {legacyId&&<button className="secondary" disabled={locked} onClick={()=>{
+        if(window.confirm('Сначала проверьте список проектов. Начать новую операцию сохранения?')){
+          localStorage.removeItem(audioRecoveryKey);setLegacyId('');reset();
+        }
+      }}>Начать новое сохранение</button>}
       {(researchPreview||recoveryId)&&<div className="audioDraftResult">
         {researchPreview&&<><p role="status">Черновик готов</p><p>В черновике: {researchPreview.retained} {researchPreview.retained%100>=11&&researchPreview.retained%100<=14?'нот':researchPreview.retained%10===1?'нота':researchPreview.retained%10>=2&&researchPreview.retained%10<=4?'ноты':'нот'}</p>
           <p>Исключено наблюдений: {researchPreview.excluded}</p><small>Некоторые звуки могли не распознаться.</small>
