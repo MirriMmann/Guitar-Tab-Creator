@@ -60,3 +60,18 @@ Basic Pitch **0.4.0**, Copyright 2022–2024 Spotify AB, исходный ком
 У ONNX Runtime лицензия MIT, в установленном wheel присутствуют `onnxruntime/LICENSE` и `onnxruntime/ThirdPartyNotices.txt`. Соответствие версии, API и Windows x64 CPU проверено на установленной сборке. Источник — [ONNX Runtime 1.23.2 на PyPI](https://pypi.org/project/onnxruntime/1.23.2/).
 
 Референсное окружение использует оригинальный код Basic Pitch из проверенного wheel в локальном каталоге, Librosa 0.11.0 (ISC), pretty-midi 0.2.11 (MIT), mir_eval 0.8.2 (MIT) и resampy 0.4.2 (ISC), с закреплёнными хешами в `benchmarks/basic-pitch-reference.lock`. Минимальное окружение CPU использует `benchmarks/basic-pitch-runtime.lock`. Веса, эталонные исходники, бинарный ONNX Runtime и его транзитивные зависимости загружаются локально по явной команде. Для их будущего распространения потребуется включить соответствующие лицензии и notices конкретных поставляемых wheels. Текущий эксперимент не включён в поставку установщика. Сводные результаты и хеши дополнительных файлов — [отчёт Issue #7](issue-7-report.md).
+
+## Опциональный эксперимент Issue #8
+
+MediaPipe Tasks **0.10.32**, исходный коммит релиза `8317ba78778738ba90a521e7e4580a2ba0129c81`, лицензия Apache-2.0. Для Windows x64 и Python 3.12 проверен CPU Hand Landmarker в режиме IMAGE с оригинальными кадрами и областью грифа. Модель Hand Landmarker Full, float16, версия артефакта 1, также обозначена Apache-2.0 в материалах авторов. Источники — [релиз MediaPipe](https://github.com/google-ai-edge/mediapipe/releases/tag/v0.10.32), [лицензия SDK](https://github.com/google-ai-edge/mediapipe/blob/8317ba78778738ba90a521e7e4580a2ba0129c81/LICENSE), [официальная модель](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task), [карточка модели](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Hand%20Tracking%20%28Lite_Full%29%20with%20Fairness%20Oct%202021.pdf) и [карточка Hand Landmarker Full](https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full).
+
+| Артефакт | Закреплённый SHA-256 |
+| --- | --- |
+| `mediapipe-0.10.32-py3-none-win_amd64.whl`, 10 211 344 байта | `438d98977a4e1b0f88070ad16537a328912f847ce9debf236da047b0b483cbfd` |
+| `hand_landmarker.task`, 7 819 105 байт | `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1` |
+| Вложенный `hand_detector.tflite` | `945f713bc23570bd4ed60f848c401dc8eaf95713183d43ba14cf12e467d27a7d` |
+| Вложенный `hand_landmarks_detector.tflite` | `6acda74af3fbf40e68265c20c7394b2bad81a16a481dcd79ad7a081887c3d6b9` |
+
+Транзитивные зависимости закреплены в `benchmarks/mediapipe-hand.lock`. Отдельный интерпретатор использует `opencv-contrib-python==5.1.0.95` (упаковка MIT, OpenCV Apache-2.0, дополнительные лицензии в wheel), NumPy 2.5.5 и PyAV 19.0.2. Основное приложение использует свой `uv.lock` с headless OpenCV. Это исключает конфликт двух поставок модуля `cv2`.
+
+Тексты лицензий находятся в установленном окружении в `mediapipe-0.10.32.dist-info/licenses/LICENSE`, `cv2/LICENSE.txt`, `cv2/LICENSE-3RD-PARTY.txt` и соответствующих metadata-каталогах остальных wheels. Подготовка явно скачивает веса с проверкой длины и SHA-256. Видеокадры, веса, модельные координаты и среда исполнения хранятся локально вне Git. Для будущей поставки потребуется комплект лицензий и notices именно включённых версий, в том числе нативных зависимостей. Текущий результат используется как экспериментальный источник видеосвидетельств по ADR 0008. Подробнее в [отчёте Issue #8](issue-8-report.md).

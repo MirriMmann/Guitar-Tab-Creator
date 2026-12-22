@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
 
-import av
 import cv2
 import numpy as np
 from pydantic import Field, model_validator
@@ -22,6 +21,7 @@ from scipy.optimize import least_squares
 from .audio import check_cancel
 from .domain import StrictModel
 from .project import Conflict, utc_now
+from .video_frames import iter_indexed_frames
 
 ALGORITHM = "fretboard-lk-3.3"
 cv2.setNumThreads(1)
@@ -372,33 +372,16 @@ def sample_video_pts(asset, start_us, end_us, config, key_pts):
 
 def iter_video(source, asset, start_us, end_us, config, key_pts, cancel, pixel_format="gray"):
     """Stream selected original PTS, retaining exact keyframes and bounded memory."""
-    with av.open(str(source)) as container:
-        stream = container.streams.video[0]
-        container.seek(
-            max(0, round((start_us + asset["source_start_us"]) / 1e6 / float(stream.time_base))),
-            stream=stream,
-            backward=True,
-        )
-        selected = set(sample_video_pts(asset, start_us, end_us, config, key_pts))
-        for frame in container.decode(stream):
-            check_cancel(cancel)
-            if frame.pts is None:
-                continue
-            pts = round(float(frame.pts * frame.time_base) * 1e6) - asset["source_start_us"]
-            # ffprobe's decimal timestamp and PyAV's rational PTS can round one
-            # microsecond apart. Match the indexed PTS without shifting a key.
-            if pts < start_us - 1:
-                continue
-            if pts > end_us + 1:
-                break
-            indexed_pts = next((p for p in (pts, pts - 1, pts + 1) if p in selected), None)
-            if indexed_pts is None:
-                continue
-            selected.remove(indexed_pts)
-            width = min(config.max_width, frame.width)
-            height = max(2, round(frame.height * width / frame.width))
-            image = frame.reformat(width=width, height=height, format=pixel_format).to_ndarray()
-            yield indexed_pts, image
+    yield from iter_indexed_frames(
+        source,
+        asset["source_start_us"],
+        start_us,
+        end_us,
+        sample_video_pts(asset, start_us, end_us, config, key_pts),
+        cancel,
+        max_width=config.max_width,
+        pixel_format=pixel_format,
+    )
 
 
 def feature_mask(shape, matrix, calibration, corners, taper=0.0):

@@ -10,6 +10,7 @@ import pytest
 
 from scripts.vision_fixture import board_frame, calibration
 from tab_refiner.media import Cancelled
+from tab_refiner.video_frames import iter_indexed_frames
 from tab_refiner.vision import (
     BoardTracker,
     Calibration,
@@ -57,13 +58,32 @@ def test_sampling_matches_timestamp_rounding_and_emits_each_index_once(monkeypat
         seek=lambda *args, **kwargs: None,
         decode=lambda stream: iter([frame, frame]),
     )
-    monkeypatch.setattr("tab_refiner.vision.av.open", lambda source: nullcontext(container))
+    monkeypatch.setattr("tab_refiner.video_frames.av.open", lambda source: nullcontext(container))
     records = list(
         iter_video(
             "unused", {"source_start_us": 0, "frames_us": [313]}, 313, 313, TrackingConfig(), {313}, Event()
         )
     )
     assert [pts for pts, _ in records] == [313]
+
+
+def test_indexed_decoder_keeps_original_resolution_for_model_roi(monkeypatch):
+    resized = []
+    frame = SimpleNamespace(pts=313, time_base=Fraction(1, 1000000), width=1920, height=1080)
+    frame.reformat = lambda **kwargs: resized.append(kwargs) or frame
+    frame.to_ndarray = lambda: np.zeros((1, 1, 3), np.uint8)
+    container = SimpleNamespace(
+        streams=SimpleNamespace(video=[SimpleNamespace(time_base=frame.time_base)]),
+        seek=lambda *args, **kwargs: None,
+        decode=lambda stream: iter([frame]),
+    )
+    monkeypatch.setattr("tab_refiner.video_frames.av.open", lambda source: nullcontext(container))
+    assert [pts for pts, _ in iter_indexed_frames("unused", 0, 313, 313, [313], Event())] == [313]
+    assert resized == [{"width": 1920, "height": 1080, "format": "rgb24"}]
+    cancel = Event()
+    cancel.set()
+    with pytest.raises(Cancelled):
+        list(iter_indexed_frames("unused", 0, 313, 313, [313], cancel))
 
 
 def test_projective_frets_controls_and_nonuniform_strings():
