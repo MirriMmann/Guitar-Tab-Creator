@@ -94,7 +94,7 @@ def evaluate(root, *, preview=audio_draft):
                 if not report["gp_roundtrip_verified"] or not report["provisional"]:
                     raise ValueError("preview verification missing")
                 predictions = [
-                    {"midi": n["base_midi"], "onset_us": round(
+                    {"midi": n["base_midi"], "onset_us": report.get("origin_us", 0) + round(
                         n["beat_position"]["num"] / n["beat_position"]["den"] * 60_000_000 / bpm)}
                     for n in score["events"] if not n["tie"]
                 ]
@@ -106,7 +106,9 @@ def evaluate(root, *, preview=audio_draft):
             except ValueError as exc:
                 predictions = []
                 error = str(exc)[:300]
-                status = "grid_refused" if error.startswith("Черновик не создан:") else "other_refused"
+                status = "grid_refused" if error.startswith((
+                    "Черновик не создан:", "Ритмическая сетка не вмещает", "Для предпросмотра нужны"
+                )) else "other_refused"
             elapsed = perf_counter() - start
             labels = checked_read(annotations, ann[identity])
             truth = read_notes(json.loads(labels))

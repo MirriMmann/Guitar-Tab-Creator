@@ -12,7 +12,7 @@ import numpy as np
 from pydantic import Field, model_validator
 
 from .alignment import draft_groups
-from .audio import AudioConfig, check_cancel
+from .audio import AudioConfig, check_cancel, extract_features, instrument_fmin
 from .automatic_hand import ALGORITHM as AUTO_HAND_ALGORITHM
 from .automatic_hand import automatic_range_evidence
 from .domain import StrictModel
@@ -557,7 +557,7 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-6.27.1"
+TRANSCRIPTION_VERSION = "recording-phrase-7.0"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -578,17 +578,17 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
     frames = features["frames"]
     times = [f["time_us"] for f in frames]
     segments, excluded = [], []
-    for index, obs in enumerate(observations):
+    for obs in observations:
         check_cancel(cancel)
         identity, onset, offset = obs["id"], obs["onset_us"], obs["offset_us"]
         matched = roots.get(identity)
         reason = None
         if offset <= onset or not start_us <= onset < end_us:
             reason = "outside_or_empty"
-        elif not matched and (
-            not independent_attack(obs)
-            or (index and onset - observations[index - 1]["onset_us"] < 100_000)
-            or (index + 1 < len(observations) and observations[index + 1]["onset_us"] - onset < 100_000)
+        elif (
+            not matched
+            and not independent_attack(obs)
+            and obs.get("attack_evidence", {}).get("status") != "ambiguous"
         ):
             reason = "unconfirmed_attack"
         if reason:
@@ -616,6 +616,7 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
                 "onset_us": onset,
                 "offset_us": offset,
                 "primary_midi": round(obs["midi"]),
+                "attack_evidence": obs.get("attack_evidence"),
                 "visual": visual,
                 "candidates": options,
             }
@@ -655,6 +656,28 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
     }
 
 
+def recognize_recording(samples, track, fret_count, duration_us, cancel):
+    """Transcribe an original PCM recording without a draft prior."""
+    config = AnalysisConfig(fmin=instrument_fmin(track["tuning"]))
+    features = extract_features(samples, config, cancel=cancel)
+    state = {
+        "score": {"tracks": [track], "events": []},
+        "selected_track": track["index"],
+        "fret_count": fret_count,
+        "anchors": [],
+    }
+    phrase = recording_phrase(
+        state,
+        features,
+        {"matches": [], "alignment": {"mode": "order"}},
+        config,
+        cancel,
+        0,
+        duration_us,
+    )
+    return phrase, features
+
+
 def phrase_note_review(segments, path, index):
     """A local comparison with the adjacent choices fixed, not a probability."""
     segment, chosen = segments[index], path[index]
@@ -672,7 +695,8 @@ def phrase_note_review(segments, path, index):
         return candidate["cost"] + before + after
 
     options = [
-        c for c in segment["candidates"]
+        c
+        for c in segment["candidates"]
         if c is not chosen and c["kind"] == "note" and c["pitch_source"] == "audio"
     ]
     alternatives = sorted(options, key=cost)
@@ -684,18 +708,24 @@ def phrase_note_review(segments, path, index):
         if c["midi"] != chosen["midi"]:
             alternatives_by_pitch.setdefault(c["midi"], c)
     pitch = [
-        c for c in alternatives_by_pitch.values()
-        if cost(c) - best <= 0.45 or (
-            c["midi"] == segment["primary_midi"] and chosen["midi"] != segment["primary_midi"]
-        )
+        c
+        for c in alternatives_by_pitch.values()
+        if cost(c) - best <= 0.45
+        or (c["midi"] == segment["primary_midi"] and chosen["midi"] != segment["primary_midi"])
     ][:2]
     fingering = [
-        c for c in alternatives if c["midi"] == chosen["midi"]
+        c
+        for c in alternatives
+        if c["midi"] == chosen["midi"]
         and c["components"]["visual"] < chosen["components"]["visual"]
         and cost(c) - best <= 0.25
     ][:2]
     reasons = []
-    if pitch or chosen["midi"] != segment["primary_midi"]:
+    if (
+        pitch
+        or chosen["midi"] != segment["primary_midi"]
+        or (segment.get("attack_evidence") or {}).get("status") == "ambiguous"
+    ):
         reasons.append("pitch")
     if chosen["components"]["visual"] >= 0.15:
         reasons.append("hand_position")
@@ -703,9 +733,7 @@ def phrase_note_review(segments, path, index):
         return None
     return {
         "reasons": reasons,
-        "alternatives": [
-            {k: c[k] for k in ("midi", "string", "fret")} for c in [*pitch, *fingering]
-        ],
+        "alternatives": [{k: c[k] for k in ("midi", "string", "fret")} for c in [*pitch, *fingering]],
     }
 
 

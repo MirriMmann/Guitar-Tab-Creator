@@ -7,6 +7,7 @@ from statistics import median
 import numpy as np
 
 from .domain import rational_value, score_time_us, validate_anchors
+from .note_gaps import independent_attack
 
 
 def activity_report(features, start_us, end_us):
@@ -36,9 +37,15 @@ def activity_report(features, start_us, end_us):
         (
             o
             for o in features["observations"]
-            if o.get("frames", 0) >= 5
-            and o["periodicity"] >= 0.85
-            and o["offset_us"] - o["onset_us"] >= 80000
+            if (
+                independent_attack(o)
+                if "attack_evidence" in o
+                else (
+                    o.get("frames", 0) >= 5
+                    and o["periodicity"] >= 0.85
+                    and o["offset_us"] - o["onset_us"] >= 80000
+                )
+            )
         ),
         None,
     )

@@ -4,13 +4,13 @@ import base64
 import io
 import wave
 from itertools import pairwise
+from threading import Event
 
 import numpy as np
 
-from .audio import AudioConfig, extract_features
+from .fusion import TRANSCRIPTION_VERSION, recognize_recording
 from .gp import call_worker, import_gp
 from .recording_tempo import estimate_grid
-from .research_audio import ALGORITHM, short_window_observations
 from .research_draft_free import candidates
 
 MAX_AUDIO_BYTES = 11 * 1024 * 1024
@@ -49,10 +49,16 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16
             issues.append({"source_id": identity, "reason": "outside_grid"})
             continue
         fingering = min(item["fingerings"], key=lambda f: (f["fret"], f["string"]))
-        notes.append({
-            **item, "start_tick": start, "end_tick": end, "fingering": dict(fingering),
-            "fingering_confirmed": False, "duration_shortened": False,
-        })
+        notes.append(
+            {
+                **item,
+                "start_tick": start,
+                "end_tick": end,
+                "fingering": dict(fingering),
+                "fingering_confirmed": False,
+                "duration_shortened": False,
+            }
+        )
     for first, second in pairwise(notes):
         if first["start_tick"] == second["start_tick"]:
             for note in (first, second):
@@ -65,11 +71,19 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16
         note["offset_error_us"] = round(origin_us + note["end_tick"] * tick_us - note["offset_us"])
     bars = (max((n["end_tick"] for n in notes), default=0) + subdivision - 1) // subdivision
     return {
-        "schema": "draft-export-d1.v1", "provisional": True,
-        "tuning": list(tuning), "fret_count": fret_count, "capo": capo, "bpm": bpm,
-        "origin_us": origin_us, "bars": bars, "notes": notes, "issues": issues,
+        "schema": "draft-export-d1.v1",
+        "provisional": True,
+        "tuning": list(tuning),
+        "fret_count": fret_count,
+        "capo": capo,
+        "bpm": bpm,
+        "origin_us": origin_us,
+        "bars": bars,
+        "notes": notes,
+        "issues": issues,
         "subdivision": subdivision,
-        "observations": items, "exportable": bool(notes) and not issues,
+        "observations": items,
+        "exportable": bool(notes) and not issues,
         "rhythm": f"user-specified 4/4, 1/{subdivision} grid",
         "fingering_policy": "lowest relative fret, then highest string; unconfirmed",
     }
@@ -87,19 +101,17 @@ def render_gp(report, *, include_score=False):
     """Create GP through the existing semantic round-trip gate and verify attacks."""
     if report.get("schema") != "draft-export-d1.v1" or report.get("exportable") is not True:
         raise ValueError("unresolved draft; GP export refused")
-    payload = {
-        key: report[key] for key in ("tuning", "fret_count", "capo", "bpm", "bars", "subdivision")
-    }
+    payload = {key: report[key] for key in ("tuning", "fret_count", "capo", "bpm", "bars", "subdivision")}
     payload["notes"] = [
-        {key: n[key] for key in ("midi", "start_tick", "end_tick", "fingering")}
-        for n in report["notes"]
+        {key: n[key] for key in ("midi", "start_tick", "end_tick", "fingering")} for n in report["notes"]
     ]
     response = call_worker("audio_draft", compact=include_score, **payload)
     data = base64.b64decode(response["data"], validate=True)
     score = import_gp(data)
     expected = [
         (tick, n["midi"], n["fingering"]["string"], n["fingering"]["fret"], tick != n["start_tick"])
-        for n in report["notes"] for tick in range(n["start_tick"], n["end_tick"])
+        for n in report["notes"]
+        for tick in range(n["start_tick"], n["end_tick"])
     ]
     actual = []
     for n in score["events"]:
@@ -121,8 +133,7 @@ def render_gp(report, *, include_score=False):
     return result
 
 
-
-def read_draft_items(data, bpm, tuning):
+def read_wav_pcm(data, bpm, tuning):
     if tuning not in TUNINGS or (bpm is not None and (type(bpm) is not int or not 40 <= bpm <= 240)):
         raise ValueError("Выберите строй и темп от 40 до 240 BPM")
     if not 0 < len(data) <= MAX_AUDIO_BYTES:
@@ -131,8 +142,10 @@ def read_draft_items(data, bpm, tuning):
         with wave.open(io.BytesIO(data), "rb") as source:
             count = source.getnframes()
             if (
-                source.getnchannels() != 1 or source.getsampwidth() != 2
-                or source.getframerate() != 44100 or source.getcomptype() != "NONE"
+                source.getnchannels() != 1
+                or source.getsampwidth() != 2
+                or source.getframerate() != 44100
+                or source.getcomptype() != "NONE"
                 or not 4410 <= count <= 44100 * 120
             ):
                 raise ValueError("Нужен WAV mono PCM16 44,1 кГц, от 0,1 до 120 секунд")
@@ -141,30 +154,58 @@ def read_draft_items(data, bpm, tuning):
         raise ValueError("Не удалось прочитать WAV") from exc
     if len(raw) != count * 2:
         raise ValueError("Повреждённый WAV")
-    samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
-    config = AudioConfig(profile="mono-clean")
-    features = extract_features(samples, config)
-    observations = short_window_observations(samples, config, features)
-    return candidates(observations, TUNINGS[tuning], 24, 0)
+    return np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+
+
+def recognize_wav(data, bpm, tuning):
+    samples = read_wav_pcm(data, bpm, tuning)
+    track = {"index": 0, "tuning": TUNINGS[tuning], "capo": 0}
+    phrase, features = recognize_recording(samples, track, 24, round(len(samples) / 44100 * 1e6), Event())
+    return track, phrase, features
+
+
+def read_draft_items(data, bpm, tuning, *, legacy=False):
+    if legacy:
+        # The fixed A5/A6 research baselines still reproduce their original
+        # short-window recognizer. Interactive routes use the current one.
+        from .audio import AudioConfig, extract_features
+        from .research_audio import short_window_observations
+
+        samples = read_wav_pcm(data, bpm, tuning)
+        config = AudioConfig(profile="mono-clean")
+        baseline = extract_features(samples, config)
+        observations = short_window_observations(samples, config, baseline)
+        return candidates(observations, TUNINGS[tuning], 24, 0)
+    # The research evidence route retains the acoustic observations.
+    track, _, features = recognize_wav(data, bpm, tuning)
+    return candidates(features["observations"], track["tuning"], 24, 0)
 
 
 def draft_grid_clock(items, bpm):
-    return (bpm, 0) if bpm is not None else estimate_grid(
-        item["onset_us"] for item in items if item["fingerings"]
-    )
+    onsets = [item["onset_us"] for item in items if item["fingerings"]]
+    if not onsets:
+        raise ValueError("Черновик не создан: нет пригодных нот")
+    if bpm is None:
+        try:
+            bpm, _ = estimate_grid(onsets)
+        except ValueError:
+            bpm = 120
+    return bpm, min(onsets)
 
 
 def audio_draft(data, bpm, tuning, *, adaptive_grid=False):
-    items = read_draft_items(data, bpm, tuning)
-    grid = make_adaptive_grid if adaptive_grid else make_grid
-    bpm, origin = draft_grid_clock(items, bpm)
-    report = grid(items, TUNINGS[tuning], 24, 0, bpm, origin)
-    if not report["exportable"]:
-        raise ValueError("Черновик не создан: нет пригодных нот или есть конфликт ритмической сетки/высоты")
-    rendered = render_gp(report)
+    from .phrase_preview import phrase_preview
+
+    track, phrase, _ = recognize_wav(data, bpm, tuning)
+    rendered = phrase_preview(phrase, track, 24, bpm, adaptive_grid=adaptive_grid)
     return {
-        **({"subdivision": report["subdivision"]} if adaptive_grid else {}),
-        "provisional": True, "recognizer": ALGORITHM, "bpm": bpm, "origin_us": origin, "gp_roundtrip_verified": True,
-        "gp_base64": rendered["data"], "note_count": len(report["notes"]),
-        "duration_shortened_count": sum(n["duration_shortened"] for n in report["notes"]),
+        "subdivision": rendered["subdivision"],
+        "provisional": True,
+        "recognizer": TRANSCRIPTION_VERSION,
+        "bpm": rendered["bpm"],
+        "origin_us": rendered["start_us"],
+        "gp_roundtrip_verified": True,
+        "gp_base64": rendered["gp_base64"],
+        "note_count": rendered["note_count"],
+        "duration_shortened_count": rendered["duration_shortened_count"],
     }

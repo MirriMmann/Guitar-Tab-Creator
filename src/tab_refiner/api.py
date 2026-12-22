@@ -419,7 +419,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         if not draft_lock.acquire(blocking=False):
             raise Conflict("Дождитесь завершения текущего создания черновика")
         try:
-            return audio_draft(data, bpm, tuning)
+            return audio_draft(data, bpm, tuning, adaptive_grid=True)
         finally:
             draft_lock.release()
 

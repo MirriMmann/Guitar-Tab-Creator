@@ -1,0 +1,90 @@
+{
+  "dataset_sha256": "2e1c0fee2ecac10541e86bed371aa55f45a2ed7476ccdcb5210bbc6ef99980e3",
+  "inputs_sha256": "ba0b4d998d53c65fa6ecff9a6d8409c586333aa2f480ed578e38b65b94fc13e9",
+  "packages": {
+    "librosa": "0.11.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "numba": "0.68.1",
+    "llvmlite": "0.50.0"
+  },
+  "parameters": {
+    "rate": 22050,
+    "onset_hop": 110,
+    "onset_fft": 1024,
+    "onset_max_size": 3,
+    "pyin_hop": 220,
+    "pyin_window": 2048,
+    "pitch_window_after_onset_seconds": [
+      0.01,
+      0.24
+    ]
+  },
+  "scope": "Development recordings only; same original PCM channel and normalization. First-call time includes library initialization/JIT. No GP prior.",
+  "recordings": [
+    {
+      "recording": "third",
+      "onset_seconds": 22.848204599999008,
+      "pitch_seconds": 22.911589299998013,
+      "fmin": 62.22539674441619,
+      "fmax": 1400.0,
+      "onset": {
+        "matched": 35,
+        "predicted": 36,
+        "references": 35,
+        "precision": 0.9722222222222222,
+        "recall": 1.0,
+        "f1": 0.9859154929577465
+      },
+      "pitch_onset": {
+        "matched": 35,
+        "predicted": 35,
+        "references": 35,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    {
+      "recording": "four",
+      "onset_seconds": 0.22881749999942258,
+      "pitch_seconds": 19.642200599992066,
+      "fmin": 62.22539674441619,
+      "fmax": 1400.0,
+      "onset": {
+        "matched": 25,
+        "predicted": 28,
+        "references": 25,
+        "precision": 0.8928571428571429,
+        "recall": 1.0,
+        "f1": 0.9433962264150944
+      },
+      "pitch_onset": {
+        "matched": 25,
+        "predicted": 26,
+        "references": 25,
+        "precision": 0.9615384615384616,
+        "recall": 1.0,
+        "f1": 0.9803921568627451
+      }
+    }
+  ],
+  "summary": {
+    "onset": {
+      "matched": 60,
+      "predicted": 64,
+      "references": 60,
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1": 0.967741935483871
+    },
+    "pitch_onset": {
+      "matched": 60,
+      "predicted": 61,
+      "references": 60,
+      "precision": 0.9836065573770492,
+      "recall": 1.0,
+      "f1": 0.9917355371900827
+    }
+  }
+}

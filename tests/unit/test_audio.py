@@ -143,3 +143,75 @@ def test_delayed_bass_periodicity_uses_earlier_attack_once():
     assert [note["onset_us"] for note in result] == [60_000, 295_000]
     assert all(note["offset_us"] > note["onset_us"] for note in result)
     assert result[0]["offset_us"] <= result[1]["onset_us"]
+
+
+def test_adjacent_plucks_and_repeat_survive_selection():
+    from tab_refiner.fusion import recognize_recording
+
+    samples, truth = melody(notes=(64, 67, 67, 71), spacing=0.075)
+    track = {"index": 0, "tuning": [64, 59, 55, 50, 45, 40], "capo": 0}
+    phrase, features = recognize_recording(
+        samples, track, 24, round(len(samples) / 44100 * 1e6), threading.Event()
+    )
+    assert [n["midi"] for n in phrase["notes"]] == [64, 67, 67, 71]
+    assert all(
+        abs(n["onset_us"] - t["onset_us"]) <= 20_000 for n, t in zip(phrase["notes"], truth, strict=True)
+    )
+    assert all(
+        a["offset_us"] <= b["onset_us"]
+        for a, b in zip(features["observations"], features["observations"][1:])
+    )
+    assert len([o for o in features["observations"] if o["attack_evidence"]["kind"] == "repeat"]) == 1
+
+
+def test_quiet_open_strings_between_louder_notes():
+    from tab_refiner.fusion import recognize_recording
+
+    samples, truth = melody(notes=(75, 63, 71, 63), spacing=0.27)
+    for note in truth[1::2]:
+        samples[round(note["onset_us"] * 0.0441) : round(note["offset_us"] * 0.0441)] *= 0.10
+    track = {"index": 0, "tuning": [63, 58, 54, 49, 44, 39], "capo": 0}
+    phrase, _ = recognize_recording(samples, track, 24, round(len(samples) / 44100 * 1e6), threading.Event())
+    assert [n["midi"] for n in phrase["notes"]] == [75, 63, 71, 63]
+    assert all(
+        abs(n["onset_us"] - t["onset_us"]) <= 30_000 for n, t in zip(phrase["notes"], truth, strict=True)
+    )
+
+
+def test_sustained_pitch_with_swell_and_unpitched_click_is_one_attack():
+    t = np.arange(2 * 44100) / 44100
+    elapsed = np.maximum(t - 0.2, 0)
+    envelope = np.clip((t - 0.2) / 0.006, 0, 1) * np.exp(-elapsed * 1.1)
+    envelope *= 1 + 0.65 * np.exp(-(((t - 0.9) / 0.10) ** 2))
+    envelope *= np.clip((1.65 - t) / 0.06, 0, 1)
+    frequency = float(midi_frequency(63))
+    samples = 0.25 * envelope * (np.sin(2 * np.pi * frequency * t) + 0.5 * np.sin(4 * np.pi * frequency * t))
+    noise = np.random.default_rng(7).normal(size=220)
+    samples[44100:44320] += 0.18 * noise * np.hanning(220)
+    result = extract_features(samples.astype(np.float32), AudioConfig())
+    assert [round(n["midi"]) for n in result["observations"]] == [63]
+
+
+@pytest.mark.parametrize("odd_partial", [0.0, 0.2])
+def test_fourth_harmonic_dominance_requires_odd_partial_evidence(odd_partial):
+    t = np.arange(44100) / 44100
+    f = float(midi_frequency(63))
+    samples = 0.3 * (np.sin(8 * np.pi * f * t) + odd_partial * np.sin(6 * np.pi * f * t))
+    samples *= np.clip((t - 0.2) / 0.006, 0, 1) * np.clip((0.85 - t) / 0.04, 0, 1)
+    result = extract_features(samples.astype(np.float32), AudioConfig())
+    assert len(result["observations"]) == 1
+    expected = 63 if odd_partial else 87
+    assert result["observations"][0]["midi"] == pytest.approx(expected, abs=0.5)
+
+
+def test_sustained_slide_has_no_second_attack_without_reexcitation():
+    t = np.arange(44100 * 2) / 44100
+    pitch = 74 + np.clip((t - 0.7) / 0.035, 0, 1)
+    frequency = midi_frequency(pitch)
+    phase = 2 * np.pi * np.cumsum(frequency) / 44100
+    envelope = np.clip((t - 0.3) / 0.005, 0, 1) * np.exp(-np.maximum(t - 0.3, 0) * 1.4)
+    envelope *= np.clip((1.4 - t) / 0.04, 0, 1)
+    samples = 0.3 * envelope * (np.sin(phase) + 0.5 * np.sin(2 * phase) + 0.2 * np.sin(3 * phase))
+    result = extract_features(samples.astype(np.float32), AudioConfig())
+    assert len(result["observations"]) == 1
+    assert result["observations"][0]["midi"] == pytest.approx(74, abs=0.5)

@@ -75,7 +75,7 @@ export function AudioDraft({disabled,onOpen,onResearchOpen,onResumeLegacy}:{disa
         <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={inputsLocked} onChange={e=>{setBpm(e.target.value);reset();}}/></label>
         <label>Строй<select value={tuning} disabled={inputsLocked} onChange={e=>{setTuning(e.target.value);reset();}}><option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option></select></label>
       </div>
-      <small>{research?'Размер 4/4, сетка 1/16 или 1/32. Аппликатура предварительная.':'Размер 4/4, сетка 1/16. Аппликатура предварительная.'}</small>
+      <small>Начало по первой распознанной ноте. Размер 4/4, сетка 1/16 или 1/32. Аппликатура предварительная.</small>
       <button type="button" disabled={inputsLocked||!file||!!bpm.trim()&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Подготовить черновик</button>
       {pending&&<p role="status">{preview||researchPreview||recoveryId?'Создание проекта и подготовка записи…':'Обработка записи…'}</p>}
       {error&&<p role="alert">{error}</p>}

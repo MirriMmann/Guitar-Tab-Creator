@@ -62,7 +62,7 @@ def evaluate(root):
         for identity in roster:
             bpm = track_bpm(identity)
             wav = encode_pcm(pcm(checked_read(audio, aud[identity])))
-            items = read_draft_items(wav, bpm, "standard")
+            items = read_draft_items(wav, bpm, "standard", legacy=True)
             report = partial_grid(items, TUNINGS["standard"], 24, 0, bpm, 0)
             grid = report["grid"]
             gp = base64.b64decode(render_gp(grid)["data"], validate=True)

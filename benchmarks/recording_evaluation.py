@@ -17,7 +17,6 @@ from typing import Literal
 from uuid import uuid4
 
 import av
-import numpy as np
 from pydantic import Field, model_validator
 
 from benchmarks.multimodal_evaluation import (
@@ -40,7 +39,7 @@ from benchmarks.multimodal_evaluation import (
 from benchmarks.runtime_baseline import peak_memory
 from tab_refiner.alignment import ALIGNMENT_VERSION, compare_draft
 from tab_refiner.audio import ALGORITHM as AUDIO_VERSION
-from tab_refiner.audio import extract_features, midi_frequency
+from tab_refiner.audio import decode_pcm, extract_features, instrument_fmin
 from tab_refiner.audio_draft import make_grid, render_gp
 from tab_refiner.automatic_hand import ALGORITHM as HAND_VERSION
 from tab_refiner.automatic_hand import analyze_hand
@@ -181,34 +180,11 @@ def neutral_state(clip):
 
 def extract_audio(source, config, duration_us, cancel):
     """Decode the first original audio stream on the same clock in every mode."""
-    ffmpeg, _ = binaries()
     with av.open(str(source)) as container:
         channels = len(container.streams.audio[0].codec_context.layout.channels)
     if not 1 <= channels <= 8:
         raise ValueError("unsupported original audio channel count")
-    raw = run_process(
-        [
-            ffmpeg,
-            "-nostdin",
-            "-v",
-            "error",
-            "-i",
-            str(source),
-            "-map",
-            "0:a:0",
-            "-af",
-            "aresample=async=1:first_pts=0",
-            "-ar",
-            "44100",
-            "-t",
-            str(duration_us / 1e6),
-            "-f",
-            "f32le",
-            "pipe:1",
-        ],
-        cancel,
-    )
-    samples = np.frombuffer(raw, dtype="<f4").reshape(-1, channels)
+    samples = decode_pcm(source, channels, cancel, duration_seconds=duration_us / 1e6)
     return extract_features(samples, config, cancel=cancel)
 
 
@@ -310,7 +286,7 @@ def mode_result(case, clip, observations, phrase, seconds, comparison=None):
 def run_recording(case, clip, root, work):
     cancel = Event()
     source = (root / clip.source.relative_path).resolve(strict=True)
-    config = AnalysisConfig(fmin=max(25.0, min(65.0, float(midi_frequency(min(clip.tuning))) * 0.8)))
+    config = AnalysisConfig(fmin=instrument_fmin(clip.tuning))
     duration = clip.source.duration_us
     neutral = neutral_state(clip)
     empty = {"matches": [], "alignment": {"mode": "order"}}
@@ -397,6 +373,9 @@ def run_recording(case, clip, root, work):
         "timings_seconds": {k: round(v, 4) for k, v in timings.items()},
         "process_peak_working_set_bytes": peak_memory(),
         "video_summary": video_summary,
+        "attack_diagnostics": dict(
+            Counter(item.get("reason", item["status"]) for item in features.get("attack_candidates", []))
+        ),
         "modes": modes,
     }
 
@@ -520,6 +499,19 @@ def environment_receipt():
         "git_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "recognition_versions": VERSIONS,
         "runner_sha256": digest(Path(__file__)),
+        "audio_source_sha256": {
+            name: digest(Path(__file__).resolve().parents[1] / "src" / "tab_refiner" / name)
+            for name in (
+                "audio.py",
+                "attack_notes.py",
+                "alignment.py",
+                "note_gaps.py",
+                "fusion.py",
+                "synchronization.py",
+                "audio_draft.py",
+                "phrase_preview.py",
+            )
+        },
         "evaluator_sha256": digest(Path(__file__).with_name("multimodal_evaluation.py")),
         "platform": platform.platform(),
         "processor": platform.processor(),

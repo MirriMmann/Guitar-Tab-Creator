@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 from .alignment import ALIGNMENT_VERSION, compare_draft
 from .audio import ALGORITHM as AUDIO_ALGORITHM
-from .audio import AudioConfig, analyze_asset, check_cancel, midi_frequency
+from .audio import AudioConfig, analyze_asset, check_cancel, instrument_fmin
 from .automatic_hand import analyze_hand
 from .domain import events_with_time, rational_value, validate_anchors
 from .fusion import TRANSCRIPTION_VERSION, combine, fusion_stale, recording_phrase
@@ -71,8 +71,11 @@ def export_analysis_reports(directory, state):
             {
                 **{k: v for k, v in result.items() if k != "features"},
                 "audio_evidence": {
-                    k: result["features"][k]
-                    for k in ("algorithm", "cache_key", "channel", "preprocess", "tuning_cents")
+                    **{
+                        k: result["features"][k]
+                        for k in ("algorithm", "cache_key", "channel", "preprocess", "tuning_cents")
+                    },
+                    "attack_candidates": result["features"].get("attack_candidates", []),
                 },
             }
         )
@@ -84,9 +87,7 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         raise ValueError("Участок должен находиться в пределах 0–600 секунд")
     track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
     if track["tuning"] and "fmin" not in config.model_fields_set:
-        config = config.model_copy(
-            update={"fmin": max(25.0, min(65.0, float(midi_frequency(min(track["tuning"]))) * 0.8))}
-        )
+        config = config.model_copy(update={"fmin": instrument_fmin(track["tuning"])})
     asset = next(
         (a for a in state["assets"] if a["id"] == asset_id and a.get("has_audio") and a["status"] == "ready"),
         None,

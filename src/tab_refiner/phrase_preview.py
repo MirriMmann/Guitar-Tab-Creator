@@ -4,12 +4,10 @@ import json
 from fractions import Fraction
 from threading import Event
 
-import numpy as np
-
-from .audio import extract_features, midi_frequency
-from .audio_draft import TUNINGS, make_adaptive_grid, render_gp
+from .audio import decode_pcm
+from .audio_draft import TUNINGS, make_adaptive_grid, make_grid, render_gp
 from .domain import validate_anchors
-from .fusion import AnalysisConfig, recording_phrase
+from .fusion import recognize_recording
 from .media import binaries, run_process
 from .phrase_review import review_points, reviewed_notes
 from .recording_tempo import estimate_grid
@@ -18,7 +16,7 @@ MAX_VIDEO_BYTES = 128 * 1024 * 1024
 MAX_VIDEO_SECONDS = 120
 
 
-def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=()):
+def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=(), adaptive_grid=True):
     points = review_points(phrase)
     notes = reviewed_notes(phrase["notes"], points, choices)
     if phrase["status"] != "provisional" or not notes:
@@ -45,12 +43,15 @@ def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=()):
     relative = [
         {**n, "onset_us": n["onset_us"] - origin, "offset_us": n["offset_us"] - origin} for n in items
     ]
-    grid = make_adaptive_grid(relative, track["tuning"], fret_count, track["capo"], bpm, 0)
+    build_grid = make_adaptive_grid if adaptive_grid else make_grid
+    grid = build_grid(relative, track["tuning"], fret_count, track["capo"], bpm, 0)
     if not grid["exportable"]:
         raise ValueError(
             "Ритмическая сетка не вмещает все атаки. Попробуйте более короткий участок или другой BPM."
         )
-    return render_phrase(phrase, notes, grid, origin, tempo_source, points)
+    rendered = render_phrase(phrase, notes, grid, origin, tempo_source, points)
+    rendered["duration_shortened_count"] = sum(n["duration_shortened"] for n in grid["notes"])
+    return rendered
 
 
 def limited_anchors(anchors):
@@ -115,7 +116,7 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
 def extract_video_phrase(path, tuning):
     if tuning not in TUNINGS:
         raise ValueError("Выберите строй гитары")
-    ffmpeg, ffprobe = binaries()
+    _, ffprobe = binaries()
     cancel = Event()
     metadata = json.loads(
         run_process(
@@ -146,48 +147,9 @@ def extract_video_phrase(path, tuning):
         raise ValueError("Для анализа нужен MP4 со звуковой дорожкой и известной длительностью") from exc
     if not 0.1 <= seconds <= MAX_VIDEO_SECONDS or not 1 <= channels <= 8:
         raise ValueError("Для предпросмотра нужен MP4 от 0,1 до 120 секунд со звуком до 8 каналов")
-    raw = run_process(
-        [
-            ffmpeg,
-            "-nostdin",
-            "-v",
-            "error",
-            "-protocol_whitelist",
-            "file,pipe",
-            "-f",
-            "mov",
-            "-i",
-            str(path),
-            "-map",
-            "0:a:0",
-            "-af",
-            "aresample=async=1:first_pts=0",
-            "-ar",
-            "44100",
-            "-t",
-            str(MAX_VIDEO_SECONDS),
-            "-f",
-            "f32le",
-            "pipe:1",
-        ],
-        cancel,
-        timeout=60,
-    )
-    samples = np.frombuffer(raw, dtype="<f4").reshape(-1, channels)
+    samples = decode_pcm(path, channels, cancel, duration_seconds=seconds, input_format="mov", timeout=60)
     if len(samples) < 4410:
         raise ValueError("В MP4 нет звуковой дорожки для анализа")
     track = {"index": 0, "tuning": TUNINGS[tuning], "capo": 0}
-    fmin = max(25.0, min(65.0, float(midi_frequency(min(track["tuning"]))) * 0.8))
-    config = AnalysisConfig(fmin=fmin)
-    features = extract_features(samples, config, cancel=cancel)
-    state = {"score": {"tracks": [track], "events": []}, "selected_track": 0, "fret_count": 24, "anchors": []}
-    phrase = recording_phrase(
-        state,
-        features,
-        {"matches": [], "alignment": {"mode": "order"}},
-        config,
-        cancel,
-        0,
-        round(seconds * 1e6),
-    )
+    phrase, _ = recognize_recording(samples, track, 24, round(seconds * 1e6), cancel)
     return phrase, track

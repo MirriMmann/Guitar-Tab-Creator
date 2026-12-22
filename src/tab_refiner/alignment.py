@@ -12,7 +12,7 @@ from .note_gaps import gap_evidence, independent_attack, solid_positions
 from .pitch_review import fingering_candidates, pitch_hypotheses, review_choices
 from .synchronization import activity_report, anchor_candidate, phrase_anchors, tempo_report
 
-ALIGNMENT_VERSION = "draft-alignment-6.23.1"
+ALIGNMENT_VERSION = "draft-alignment-7.0"
 
 
 def draft_groups(state, start_us, end_us, mode):
@@ -80,7 +80,7 @@ def match_cost(group, observation, config, *, probe_gaps=False):
 
 
 def reattack(previous, observation):
-    return independent_attack(observation) and observation["onset_us"] - previous["onset_us"] >= 100_000
+    return independent_attack(observation) and observation["onset_us"] > previous["onset_us"]
 
 
 def constrained_dtw(groups, observations, state, config, cancel):
@@ -454,8 +454,10 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             if frames
             else 0.0
         )
+        uncertain_attack = obs.get("attack_evidence", {}).get("status") == "ambiguous"
         strong = (
-            not ambiguous_coverage
+            not uncertain_attack
+            and not ambiguous_coverage
             and not global_shift
             and (
                 config.profile == "mono-clean"
@@ -470,7 +472,13 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
             group["bend_points"] or group["slide_out"] or group["vibrato"] or obs["spread_cents"] > 45
         )
         uncertain_octave = abs(obs["midi"] - group["base_midi"]) >= 10 and agreement < 0.5
-        uncertain = expressive or uncertain_octave or global_shift or bool(shared.intersection(indexes))
+        uncertain = (
+            uncertain_attack
+            or expressive
+            or uncertain_octave
+            or global_shift
+            or bool(shared.intersection(indexes))
+        )
         matches.append(
             {
                 "event_id": group["id"],
@@ -502,6 +510,8 @@ def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel
                         if expressive
                         else "Общее расхождение высоты: возможна ошибка распознавания; проверьте запись, строй и настройки замедления перед исправлением нот"
                         if global_shift
+                        else "Высота короткой или неоднозначной атаки требует проверки"
+                        if uncertain_attack
                         else "Неоднозначная октава или соответствие нескольких нот одному звуку; проверьте запись вручную"
                         if uncertain
                         else f"Устойчивая высота в звуке MIDI {obs['midi']:.2f}; в черновике {group['base_midi']}. Аппликатура по аудио не подтверждена"

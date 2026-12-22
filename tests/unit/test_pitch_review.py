@@ -128,6 +128,8 @@ def test_loud_upper_partials_keep_fundamental_as_a_manual_candidate():
     ) * 0.3
     features = extract_features(samples.astype(np.float32), AudioConfig())
     obs = max(features["observations"], key=lambda o: o["frames"])
+    assert obs["onset_us"] == 0
+    assert obs["attack_evidence"]["kind"] == "clip_boundary"
     assert abs(obs["midi"] - 64) < 0.5
     state, group, *_ = case()
     state["score"]["tracks"][0]["tuning"] = [64, 59, 55, 50, 45, 40]

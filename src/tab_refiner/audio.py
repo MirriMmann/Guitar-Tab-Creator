@@ -14,7 +14,7 @@ from scipy import fft, signal
 from .domain import StrictModel
 from .media import Cancelled, binaries, run_process
 
-ALGORITHM = "audio-baseline-6.15.1"
+ALGORITHM = "audio-baseline-7.0"
 RATE = 22050
 HOP = 220  # actual 9.977 ms, never rounded to a nominal 10 ms in timestamps
 WINDOW = 4096
@@ -43,6 +43,10 @@ def frequency_midi(frequency, a4=440.0):
 
 def midi_frequency(midi, a4=440.0):
     return a4 * 2 ** ((np.asarray(midi) - 69) / 12)
+
+
+def instrument_fmin(tuning):
+    return max(25.0, min(65.0, float(midi_frequency(min(tuning))) * 0.8))
 
 
 def check_cancel(cancel):
@@ -76,9 +80,12 @@ def yin_candidates(frame: np.ndarray, fmin: float, fmax: float, *, include_lower
     if include_lower_octave:
         # Other integer multiples can occupy the best troughs. Keep the measured
         # octave below the leading candidate available for a spectral check.
-        octave = next((int(t) for t in ordered if abs(t / first - 2) < 0.045 and cmnd[t] <= 0.12), None)
-        if octave is not None and octave not in selected:
-            selected.append(octave)
+        for multiple in (2, 4):
+            octave = next(
+                (int(t) for t in ordered if abs(t / first / multiple - 1) < 0.0225 and cmnd[t] <= 0.12), None
+            )
+            if octave is not None and octave not in selected:
+                selected.append(octave)
     result = []
     for rank, t in enumerate(selected):
         a, b, c = cmnd[t - 1 : t + 2]
@@ -98,12 +105,16 @@ def harmonic_scores(spectrum, frequencies):
     return total * (0.5 + 0.5 * support[:, 0] / np.maximum(np.max(support, axis=1), 1e-12))
 
 
+def lower_octave(leading, frequency):
+    return any(abs(leading / frequency / multiple - 1) < 0.0225 for multiple in (2, 4))
+
+
 def octave_evidence(spectrum, fundamental, strongest):
-    """Check odd partials that an octave above cannot explain."""
+    """Check odd partials that an octave (or two octaves) above cannot explain."""
     bins = np.arange(len(spectrum)) * RATE / WINDOW
-    targets = fundamental * np.array([1, 2, 3, 5])
+    targets = fundamental * np.arange(1, 7)
     levels = np.interp(targets, bins, spectrum, right=0)
-    if levels[1] < strongest * 0.25:
+    if np.max(levels[1::2]) < strongest * 0.25:
         return False
     # Compare to neighboring bins to distinguish a peak from a broad noise floor.
     distance = min(fundamental * 0.35, 20)
@@ -111,8 +122,7 @@ def octave_evidence(spectrum, fundamental, strongest):
         np.interp(targets - distance, bins, spectrum),
         np.interp(targets + distance, bins, spectrum, right=0),
     )
-    odd = [0, 2, 3]
-    return bool(np.any((levels[odd] >= strongest * 0.12) & (levels[odd] >= sides[odd] * 1.35)))
+    return bool(np.any((levels[::2] >= strongest * 0.12) & (levels[::2] >= sides[::2] * 1.35)))
 
 
 def choose_channel(samples, config):
@@ -408,10 +418,10 @@ def extract_features(
             strongest = max(float(np.max(spectrum)), 1e-12)
             leading_frequency, leading_periodicity, _ = raw[0]
             for (frequency, periodicity, rank), harmonic in zip(raw, support):
-                lower_octave = (
+                lower_evidence = (
                     config.profile == "mono-clean"
                     and rank > 0
-                    and abs(leading_frequency / frequency - 2) < 0.045
+                    and lower_octave(leading_frequency, frequency)
                     and periodicity >= max(0.90, leading_periodicity + 0.012)
                     and octave_evidence(spectrum, frequency, strongest)
                 )
@@ -422,7 +432,7 @@ def extract_features(
                         "periodicity": periodicity,
                         "harmonic": float(harmonic / strongest),
                         "score": max(0.01, periodicity - rank * 0.12),
-                        **({"lower_octave_evidence": True} if lower_octave else {}),
+                        **({"lower_octave_evidence": True} if lower_evidence else {}),
                     }
                 )
         if config.profile == "mix" and rms > noise:
@@ -485,15 +495,22 @@ def extract_features(
     flux = flux / max(float(np.quantile(flux, 0.98)), 1e-9)
     smooth_path(frames)
     step_us = HOP / RATE * time_scale * 1e6
-    observations = segment_frames(
-        frames, flux, start_us, step_us, novelty=attack_flux(mono) if config.profile == "mono-clean" else None
-    )
+    attack_candidates = []
+    if config.profile == "mono-clean":
+        from .attack_notes import attack_observations
+
+        observations, attack_candidates = attack_observations(
+            mono, frames, flux, config, start_us, time_scale, pitch_scale, noise, cancel
+        )
+    else:
+        observations = segment_frames(frames, flux, start_us, step_us)
     stable = [f["midi"] for f in frames if f["midi"] is not None and f["periodicity"] > 0.9]
     residuals = [m - round(m) for m in stable if abs(m - round(m)) < 0.35]
     return {
         "algorithm": ALGORITHM,
         "frames": frames,
         "observations": observations,
+        "attack_candidates": attack_candidates,
         "flux": np.round(flux, 4).tolist(),
         "spectrogram": spectral_image,
         "spectrogram_step_us": round(step_us * 3),
@@ -514,6 +531,41 @@ def extract_features(
         },
         "tuning_cents": round(float(np.median(residuals)) * 100, 1) if len(residuals) >= 20 else None,
     }
+
+
+def decode_pcm(
+    source, channels, cancel, *, duration_seconds, start_seconds=0.0, input_format=None, timeout=300
+):
+    """Original 44.1 kHz PCM, including a delayed audio stream's initial silence."""
+    if not 1 <= channels <= 8:
+        raise ValueError("Аудиобазовый режим поддерживает от 1 до 8 каналов")
+    ffmpeg, _ = binaries()
+    args = [ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe"]
+    if input_format is not None:
+        args += ["-f", input_format]
+    args += [
+        "-i",
+        str(source),
+        "-map",
+        "0:a:0",
+        "-af",
+        "aresample=async=1:first_pts=0",
+        "-ss",
+        str(start_seconds),
+        "-t",
+        str(duration_seconds),
+        "-ar",
+        "44100",
+        "-acodec",
+        "pcm_f32le",
+        "-f",
+        "f32le",
+        "pipe:1",
+    ]
+    raw = run_process(args, cancel, timeout=timeout)
+    if not raw or len(raw) % (4 * channels):
+        raise ValueError("Нет пригодного PCM-звука на выбранном участке")
+    return np.frombuffer(raw, dtype="<f4").reshape(-1, channels)
 
 
 def analyze_asset(
@@ -565,32 +617,13 @@ def analyze_asset(
         result["cache_hit"] = True
         return result
     progress("decode", "Подготовка float32 PCM 44.1 кГц", 0, None)
-    ffmpeg, _ = binaries()
-    data = run_process(
-        [
-            ffmpeg,
-            "-v",
-            "error",
-            "-nostdin",
-            "-i",
-            str(source),
-            "-ss",
-            str(source_start),
-            "-t",
-            str(source_end - source_start),
-            "-vn",
-            "-ar",
-            "44100",
-            "-acodec",
-            "pcm_f32le",
-            "-f",
-            "f32le",
-            "pipe:1",
-        ],
+    samples = decode_pcm(
+        source,
+        asset["channels"],
         cancel,
+        duration_seconds=source_end - source_start,
+        start_seconds=source_start,
     )
-    channels = asset["channels"]
-    samples = np.frombuffer(data, dtype="<f4").reshape(-1, channels)
     result = extract_features(
         samples,
         config,

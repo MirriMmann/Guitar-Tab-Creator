@@ -7,6 +7,10 @@ from .pitch_review import fingering_candidates
 
 
 def independent_attack(observation):
+    evidence = observation.get("attack_evidence")
+    if evidence is not None:
+        return evidence["status"] == "supported"
+    # Saved analyses and the mixed-audio path predate the attack detector.
     return (
         observation.get("onset_strength", 0) >= 0.75
         and observation.get("frames", 0) >= 8
@@ -56,10 +60,7 @@ def audio_gap(state, observation, left_group, previous, following, context):
     if context == "outside":
         evidence["status"] = "outside_alignment"
         return evidence, [], "Этот звук вне участка, уверенно сопоставленного с черновиком."
-    separate = (previous is None or start - previous["onset_us"] >= 100_000) and (
-        following is None or following["onset_us"] - start >= 100_000
-    )
-    if not independent_attack(observation) or not separate:
+    if not independent_attack(observation):
         return evidence, [], "Самостоятельная атака не установлена. Возможны хвост, переход высоты или шум."
     if context != "bounded":
         evidence["status"] = "ambiguous_gap"

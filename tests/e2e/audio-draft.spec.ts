@@ -17,6 +17,7 @@ async function prepare(page:Page,research=false){
   if(research)await page.getByLabel('Сохранять музыкальные свидетельства (эксперимент)',{exact:true}).check();
   await page.getByLabel('Запись WAV', {exact:true}).setInputFiles({name:'recording.wav',mimeType:'audio/wav',buffer});
   await page.getByLabel('Темп (BPM)',{exact:true}).fill('120');
+  await expect(page.getByText('Начало по первой распознанной ноте. Размер 4/4, сетка 1/16 или 1/32. Аппликатура предварительная.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Подготовить черновик',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Черновик готов'})).toBeVisible({timeout:120000});
   expect(await (await page.request.get('/api/v1/projects')).json()).toEqual(before);
@@ -35,6 +36,8 @@ test('audio-first preview opens a new project with the exact recording',async({p
   const project=await current();
   expect(project.assets[0].name).toBe('recording.wav');
   expect(project.assets[0].has_audio).toBe(true);
+  expect(project.anchors[0].beat).toEqual({num:0,den:1});
+  expect(Math.abs(project.anchors[0].time_us-125000)).toBeLessThanOrEqual(20000);
   const saved=await page.request.get(`/api/v1/projects/${id}/assets/${project.assets[0].id}/file/source`);
   expect(saved.ok()).toBe(true);
   expect(await saved.body()).toEqual(buffer);
