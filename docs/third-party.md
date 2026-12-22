@@ -46,3 +46,17 @@ NumPy **2.5.5** и SciPy **1.18.1** закреплены с хешами в `uv.
 `opencv-python-headless` **5.1.0.95**, OpenCV **5.1.0**, зафиксирован с хешами wheels в `uv.lock`. Проверены Windows и Linux в CI. Используются homography, Shi–Tomasi, pyramidal Lucas–Kanade, RANSAC, контуры и фильтры; модели распознавания, DNN, GUI и внешние сервисы не вызываются. Исходное видео декодирует PyAV; OpenCV получает массивы кадров, уменьшенные до заданного размера.
 
 Упаковка wheels — MIT (`opencv_python_headless-*.dist-info/LICENSE.txt`), бинарная библиотека OpenCV — Apache-2.0 (`LICENSE-3RD-PARTY.txt`). В последнем файле перечислены условия включённых FFmpeg и других компонентов; headless-поставка не включает Qt GUI. Для будущего установщика нужно переносить полный комплект лицензий конкретной платформы, а не только короткую лицензию Python-обёртки. См. [официальный пакет](https://pypi.org/project/opencv-python-headless/), [LK API](https://docs.opencv.org/4.x/dc/d6b/group__video__track.html) и [геометрию](https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html); наличие API дополнительно проверено локально на установленной версии.
+
+## Опциональный эксперимент Issue #7
+
+Basic Pitch **0.4.0**, Copyright 2022–2024 Spotify AB, исходный коммит `9991303bba609a3b93089d13ec80d1d495083596`. Официальный репозиторий включает файл модели ICASSP 2022 в составе релиза под Apache-2.0. Код окон и декодирования адаптирован для ограниченного CPU-инференса и отдельного модельного свидетельства в `benchmarks/basic_pitch_onnx.py`; сохранён исходный [NOTICE](../benchmarks/basic-pitch-NOTICE.txt), полный текст лицензии доступен в проекте в `packaging/licenses/Apache-2.0.txt`. Проверены [лицензия](https://github.com/spotify/basic-pitch/blob/9991303bba609a3b93089d13ec80d1d495083596/LICENSE), [NOTICE](https://github.com/spotify/basic-pitch/blob/9991303bba609a3b93089d13ec80d1d495083596/NOTICE) и [официальный релиз и веса](https://github.com/spotify/basic-pitch/tree/9991303bba609a3b93089d13ec80d1d495083596/basic_pitch/saved_models/icassp_2022).
+
+| Артефакт | Закреплённый SHA-256 |
+| --- | --- |
+| `nmp.onnx`, 230 444 байта | `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec` |
+| `basic_pitch-0.4.0-py2.py3-none-any.whl` | `738adb503aae7fdfc7d1e1511aa0ce35052315f260a19531ef4c356708425db0` |
+| ONNX Runtime 1.23.2, `cp312-cp312-win_amd64.whl` | `25de5214923ce941a3523739d34a520aac30f21e631de53bba9174dc9c004435` |
+
+У ONNX Runtime лицензия MIT, в установленном wheel присутствуют `onnxruntime/LICENSE` и `onnxruntime/ThirdPartyNotices.txt`. Соответствие версии, API и Windows x64 CPU проверено на установленной сборке. Источник — [ONNX Runtime 1.23.2 на PyPI](https://pypi.org/project/onnxruntime/1.23.2/).
+
+Референсное окружение использует оригинальный код Basic Pitch из проверенного wheel в локальном каталоге, Librosa 0.11.0 (ISC), pretty-midi 0.2.11 (MIT), mir_eval 0.8.2 (MIT) и resampy 0.4.2 (ISC), с закреплёнными хешами в `benchmarks/basic-pitch-reference.lock`. Минимальное окружение CPU использует `benchmarks/basic-pitch-runtime.lock`. Веса, эталонные исходники, бинарный ONNX Runtime и его транзитивные зависимости загружаются локально по явной команде. Для их будущего распространения потребуется включить соответствующие лицензии и notices конкретных поставляемых wheels. Текущий эксперимент не включён в поставку установщика. Сводные результаты и хеши дополнительных файлов — [отчёт Issue #7](issue-7-report.md).
