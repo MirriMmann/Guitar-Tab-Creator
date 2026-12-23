@@ -106,6 +106,9 @@ def execute(function, args, cancel, progress):
     started = time.monotonic()
     process.start()
     requested = None
+    # Windows tree termination can consume 0.5s plus two joins. Reserve
+    # more of the two-second cancellation budget for that cleanup.
+    cooperative_grace = 0.5 if os.name == "nt" else 0.8
     try:
         if cancel.is_set():
             process.terminate()
@@ -114,7 +117,7 @@ def execute(function, args, cancel, progress):
             if cancel.is_set():
                 child_cancel.set()
                 requested = requested or time.monotonic()
-                if time.monotonic() - requested >= 0.8:
+                if time.monotonic() - requested >= cooperative_grace:
                     raise Cancelled("Задача отменена; завершённые стадии сохранены")
             try:
                 kind, value = messages.get(timeout=0.05)

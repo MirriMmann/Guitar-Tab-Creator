@@ -106,9 +106,10 @@ def test_note_window_requires_complete_stable_evidence_and_uses_master_time():
     assert automatic_range_evidence(report, 170000, 320000)["weight"] == 0
 
 
-def test_automatic_mode_requires_tracking_and_ignores_manual_ranges_for_staleness():
+def test_automatic_mode_creates_tracking_and_ignores_manual_ranges_for_staleness():
+    assert AnalysisConfig(fusion="auto").tracking_id is None
     with pytest.raises(ValueError):
-        AnalysisConfig(fusion="auto")
+        AnalysisConfig(fusion="manual")
     state = {"vision": {"hand_ranges": [], "calibrations": []}}
     auto = context_fingerprint(state, "track", "auto")
     manual = context_fingerprint(state, "track", "manual")
