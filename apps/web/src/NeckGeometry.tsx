@@ -18,7 +18,7 @@ export function useNeckTracking(project:Project|null,asset:Asset|undefined,job:J
   const [result,setResult]=useState<Tracking|null>(null),[history,setHistory]=useState<History[]>([]);
   const [selected,setSelected]=useState('');
   useEffect(()=>{setSelected('');setResult(null);},[project?.id,asset?.id]);
-  useEffect(()=>{if(job?.status==='completed'&&job.kind==='vision'&&job.project_id===project?.id&&job.asset_id===asset?.id&&job.tracking_id)setSelected(job.tracking_id);},[job?.tracking_id,project?.id,asset?.id]);
+  useEffect(()=>{if(job?.status==='completed'&&job.project_id===project?.id&&(job.tracking_asset_id||job.asset_id)===asset?.id&&job.tracking_id)setSelected(job.tracking_id);},[job?.tracking_id,project?.id,asset?.id]);
   useEffect(()=>{let disposed=false;if(!project||!asset){setResult(null);return;}
     void (async()=>{try{const list=(await api<History[]>(`/projects/${project.id}/vision/tracks`)).filter(h=>h.asset_id===asset.id);if(disposed)return;setHistory(list);const id=list.some(h=>h.id===selected)?selected:list.at(-1)?.id;if(!id){setResult(null);return;}const r=await api<Tracking>(`/projects/${project.id}/vision/tracks/${id}`);if(!disposed)setResult(r);}catch(e){if(!disposed)onError(String(e));}})();
     return()=>{disposed=true;};

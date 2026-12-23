@@ -43,7 +43,15 @@ def export_backup(store, project_id, destination, expected_revision=None):
             relative = path.relative_to(folder)
             if any(
                 p
-                in ("exports", "backups", "analysis-cache", "vision-cache", "auto-hand-cache", "__pycache__")
+                in (
+                    "exports",
+                    "backups",
+                    "analysis-cache",
+                    "vision-cache",
+                    "auto-hand-cache",
+                    "model-evidence-cache",
+                    "__pycache__",
+                )
                 for p in relative.parts
             ):
                 continue

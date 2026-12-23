@@ -15,7 +15,7 @@ from .synchronization import activity_report, anchor_candidate, phrase_anchors, 
 ALIGNMENT_VERSION = "draft-alignment-7.0"
 
 
-def draft_groups(state, start_us, end_us, mode):
+def draft_groups(state, start_us, end_us, mode, *, allow_polyphonic=False):
     events = [e for e in events_with_time(state) if e["track"] == state["selected_track"]]
     by_id, groups = {}, []
     for event in events:
@@ -31,7 +31,7 @@ def draft_groups(state, start_us, end_us, mode):
     # In order mode an unanchored, rhythmically broken draft has no reliable clock.
     if mode == "rhythm" or state["anchors"] or state.get("timing"):
         groups = [g for g in groups if g["offset_us"] > start_us and g["onset_us"] < end_us]
-    if any(a["beat_position"] == b["beat_position"] for a, b in pairwise(groups)):
+    if not allow_polyphonic and any(a["beat_position"] == b["beat_position"] for a, b in pairwise(groups)):
         raise ValueError("Аудиобазовый режим рассчитан на одну мелодию; выберите моноголосный фрагмент")
     return groups
 
@@ -330,6 +330,90 @@ def alignment_context(state, features, config, start_us, end_us, cancel):
             ),
         },
     )
+
+
+def chord_comparison(state, features, model_audio, config, start_us, end_us, cancel):
+    """Associate chord attacks in order, with GP pitch sets as a soft prior."""
+    from .model_audio import chord_observations
+
+    groups = draft_groups(state, start_us, end_us, config.alignment, allow_polyphonic=True)
+    track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
+    audio = chord_observations(features, model_audio, track, state["fret_count"]) if model_audio else []
+    written = []
+    for group in groups:
+        if written and written[-1][0]["beat_position"] == group["beat_position"]:
+            written[-1].append(group)
+        else:
+            written.append([group])
+    heard = []
+    for note in audio:
+        if heard and heard[-1][0]["attack_group"] == note["attack_group"]:
+            heard[-1].append(note)
+        else:
+            heard.append([note])
+    n, m = len(written), len(heard)
+    if n > 1200 or m > 1200:
+        raise ValueError("Слишком много аккордовых атак; уменьшите участок")
+    costs = np.zeros((n + 1, m + 1))
+    back = np.zeros((n + 1, m + 1), dtype=np.int8)
+    costs[:, 0] = np.arange(n + 1) * 0.8
+    costs[0, :] = np.arange(m + 1) * 0.8
+    back[1:, 0] = 1
+    back[0, 1:] = 2
+    for i, chord in enumerate(written, 1):
+        check_cancel(cancel)
+        expected = {g["base_midi"] for g in chord}
+        for j, observed in enumerate(heard, 1):
+            measured = {o["midi"] for o in observed if o["model_evidence"]["confidence"] == "strong"}
+            if not measured:
+                measured = {o["midi"] for o in observed}
+            similarity = len(expected & measured) / max(1, len(expected | measured))
+            choices = (
+                costs[i - 1, j - 1] + (1 - similarity) * 1.6,
+                costs[i - 1, j] + 0.8,
+                costs[i, j - 1] + 0.8,
+            )
+            operation = int(np.argmin(choices))
+            costs[i, j], back[i, j] = choices[operation], operation
+    priors = {}
+    i, j = n, m
+    matched = 0
+    while i or j:
+        operation = back[i, j]
+        if operation == 0:
+            expected = written[i - 1]
+            available = {g["id"]: g for g in expected}
+            for observed in heard[j - 1]:
+                match = next((g for g in available.values() if g["base_midi"] == observed["midi"]), None)
+                if match is not None:
+                    priors[observed["id"]] = match["id"]
+                    available.pop(match["id"])
+                    matched += 1
+            i -= 1
+            j -= 1
+        elif operation == 1:
+            i -= 1
+        else:
+            j -= 1
+    return {
+        "proposals": [],
+        "matches": [],
+        "polyphonic_priors": priors,
+        "alignment": {
+            "algorithm": "chord-order-9.1",
+            "mode": config.alignment,
+            "requested_mode": config.alignment,
+            "cost": float(costs[n, m]),
+            "matched": matched,
+            "unmatched": len(groups) - matched,
+            "observations": len(audio),
+            "draft_groups": len(groups),
+            "hard_anchors": state["anchors"],
+        },
+        "warnings": [
+            "Аккордовые атаки сопоставлены по измеренным высотам и порядку. Проверьте распознанную партию."
+        ],
+    }
 
 
 def compare_draft(state, features, config: AudioConfig, start_us, end_us, cancel):

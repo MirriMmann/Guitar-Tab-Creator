@@ -31,7 +31,8 @@ test('paired manual hand fusion, alternative paths, stale protection and explici
   await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
   await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:120000});
   await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
-  await expect(page.getByLabel('Источники анализа')).toHaveValue('off');
+  await expect(page.getByLabel('Источники анализа')).toHaveValue('auto');
+  await page.getByLabel('Источники анализа').selectOption('off');
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   const proposal=page.locator('.proposalCard[data-kind=pitch]');
   await expect(proposal).toContainText('F♯4 → E4',{timeout:120000});
@@ -78,19 +79,18 @@ test('automatic hand analysis is explicit, preserves baseline candidates and rep
     for(const y of [0,1]){const x=1-2**(-f/12),d=matrix[2][0]*x+matrix[2][1]*y+matrix[2][2];await svg.click({position:{x:(matrix[0][0]*x+matrix[0][1]*y+matrix[0][2])/d*box.width,y:(matrix[1][0]*x+matrix[1][1]*y+matrix[1][2])/d*box.height}});}
   }
   await page.getByRole('button',{name:'Сохранить ключевой кадр',exact:true}).click();
-  await page.getByRole('button',{name:'Отследить гриф на участке',exact:true}).click();
-  await expect(page.locator('.neckPanel .analysisSummary')).toBeVisible({timeout:120000});
   const pid=await page.evaluate(()=>localStorage.getItem('lastProject'));
   const before=await (await page.request.get(`/api/v1/projects/${pid}`)).json();
   await page.getByRole('button',{name:'Аудиосверка',exact:true}).click();
-  await expect(page.getByLabel('Источники анализа')).toHaveValue('off');
+  await expect(page.getByLabel('Источники анализа')).toHaveValue('auto');
+  await page.getByLabel('Источники анализа').selectOption('off');
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   const proposal=page.locator('.proposalCard[data-kind=pitch]');
   await expect(proposal).toContainText('F♯4 → E4',{timeout:120000});
   const baselineOptions=await proposal.getByLabel('Аппликатура предложения').locator('option').allTextContents();
   await page.getByLabel('Источники анализа').selectOption('auto');
   await expect(page.locator('.handRanges')).toHaveCount(0);
-  await expect(page.getByText('Экспериментальная оценка области руки по цвету и краям грифа.',{exact:false})).toBeVisible();
+  await expect(page.getByText('Трекинг выбранного видео создаётся автоматически',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Анализировать участок',exact:true}).click();
   await expect(page.locator('.fingeringPaths')).toContainText('Контакт пальца не подтверждён',{timeout:120000});
   await expect(page.locator('.analysisSummary')).toContainText('из кэша');

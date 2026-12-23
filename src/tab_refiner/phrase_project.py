@@ -4,10 +4,10 @@ import hashlib
 import json
 from collections import defaultdict
 from copy import deepcopy
-from itertools import pairwise
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from .analysis import fingerprint, load_analysis
+from .audio_draft import resolve_grid_overlaps
 from .domain import beat_to_time_us, events_with_time
 from .fusion import TRANSCRIPTION_VERSION
 from .gp import call_worker
@@ -103,13 +103,12 @@ def project_clock_preview(state, phrase, track, saved):
                     "start_tick": start,
                     "end_tick": end,
                     "fingering": {"string": note["string"], "fret": note["fret"]},
+                    **({"attack_group": note["attack_group"]} if "attack_group" in note else {}),
                 }
             )
-        if any(a["start_tick"] >= b["start_tick"] for a, b in pairwise(items)):
+        if not items or resolve_grid_overlaps(items):
             continue
-        for a, b in pairwise(items):
-            a["end_tick"] = min(a["end_tick"], b["start_tick"])
-        bars = (items[-1]["end_tick"] + subdivision - 1) // subdivision
+        bars = (max(n["end_tick"] for n in items) + subdivision - 1) // subdivision
         if bars > 120:
             raise ValueError("Партия не помещается в 120 тактов общей сетки")
         grid = {
@@ -221,7 +220,9 @@ def make_plan(state, result, saved, version):
         preview = (
             project_clock_preview(state, phrase, track, saved)
             if keep_clock
-            else phrase_preview(phrase, track, state["fret_count"], choices=choices)
+            else phrase_preview(
+                phrase, track, state["fret_count"], choices=choices, omitted=saved.get("omitted", ())
+            )
         )
         merged = call_worker(
             "merge_phrase",
@@ -250,7 +251,9 @@ def make_plan(state, result, saved, version):
     except ValueError as exc:
         error = str(exc)
         if preview is None:
-            preview = phrase_preview(phrase, track, state["fret_count"], choices=choices)
+            preview = phrase_preview(
+                phrase, track, state["fret_count"], choices=choices, omitted=saved.get("omitted", ())
+            )
     preview.update(
         **saved,
         version=version,
@@ -275,6 +278,7 @@ def project_phrase_plan(state, directory, analysis_id):
             state.get("event_origins", {}),
             state.get("manual_sync_override", False),
             saved["choices"],
+            *([saved["omitted"]] if saved.get("omitted") else []),
         ]
     )
     folder = directory / "phrase-plans"

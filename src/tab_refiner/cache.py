@@ -3,7 +3,7 @@
 import json
 
 
-def read_cache(path, required):
+def read_cache(path, required, *, list_fields=("frames",)):
     if not path.exists():
         return None
     try:
@@ -11,9 +11,9 @@ def read_cache(path, required):
         if (
             not isinstance(value, dict)
             or not required <= value.keys()
-            or not isinstance(value.get("frames"), list)
+            or not all(isinstance(value.get(field), list) for field in list_fields)
         ):
             return None
         return value
-    except (ValueError, UnicodeError):
+    except (OSError, ValueError, UnicodeError):
         return None

@@ -28,7 +28,7 @@ from .vision import (
     video_asset,
 )
 
-ALGORITHM = "fingering-beam-6.19.1"
+ALGORITHM = "fingering-beam-9.1"
 ATTACK_WINDOW_US = 120_000
 CONTACT_BONUS = 0.06
 
@@ -36,15 +36,18 @@ CONTACT_BONUS = 0.06
 class AnalysisConfig(AudioConfig):
     fusion: Literal["off", "manual", "auto"] = "off"
     tracking_id: str | None = None
+    video_asset_id: str | None = None
+    local_models: bool = False
+    recognition: Literal["auto", "mono", "chords"] = "auto"
     techniques: bool = False
 
     @model_validator(mode="after")
     def require_tracking(self):
-        if self.fusion != "off":
-            try:
-                UUID(self.tracking_id)
-            except (ValueError, TypeError, AttributeError) as error:
-                raise ValueError("Для объединения выберите сохранённый трекинг грифа") from error
+        if self.fusion == "manual" and self.tracking_id is None:
+            raise ValueError("Для ручной области выберите сохранённый трекинг грифа")
+        for identity in (self.tracking_id, self.video_asset_id):
+            if identity is not None:
+                UUID(identity)
         return self
 
 
@@ -185,15 +188,38 @@ def automatic_event_evidence(automatic, times, start_us, end_us):
     attack_end = min(end_us, start_us + ATTACK_WINDOW_US)
     near_attack = automatic_range_evidence(automatic, start_us, attack_end, min_samples=2, times=times)
     if near_attack["weight"]:
-        return {
+        result = {
             **near_attack,
             "window": "attack",
             "start_us": start_us,
             "end_us": attack_end,
             "reason": near_attack["reason"] + " у начала звука",
         }
+        if automatic.get("detector") == "mediapipe":
+            result["detector"] = "mediapipe"
+            index = bisect_left(times, start_us)
+            for frame in automatic["frames"][index:]:
+                if frame["time_us"] >= attack_end:
+                    break
+                if frame.get("stable_frets"):
+                    result["fret_proximity"] = {
+                        "time_us": frame["time_us"],
+                        "physical_frets": sorted({p["physical_fret"] for p in frame["stable_frets"]}),
+                    }
+                    break
+        return result
     sustained = automatic_range_evidence(automatic, start_us, end_us, times=times)
     return {**sustained, "window": "sustain", "start_us": start_us, "end_us": end_us}
+
+
+def combined_event_evidence(automatic, times, start_us, end_us, fallback=None):
+    visual = automatic_event_evidence(automatic, times, start_us, end_us)
+    if not visual["weight"] and fallback is not None:
+        fallback_times = [f["time_us"] for f in fallback["frames"]]
+        classic = automatic_event_evidence(fallback, fallback_times, start_us, end_us)
+        if classic["weight"]:
+            return {**classic, "detector": "classical", "model_range_unknown": True}
+    return visual
 
 
 def measured_pitch_costs(state, group, observation, match, frames):
@@ -233,7 +259,7 @@ def visual_distance(fret, physical, visual):
     return max(0, distance - tolerance)
 
 
-def candidate_states(state, group, observation, visual, *, pitch_costs=None):
+def candidate_states(state, group, observation, visual, *, pitch_costs=None, model_pitch=None):
     track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
     heard = round(observation["midi"])
     pitches = list(
@@ -309,6 +335,43 @@ def candidate_states(state, group, observation, visual, *, pitch_costs=None):
                     else "audio",
                 }
             )
+    if model_pitch and model_pitch.get("association") == "measured_alternative":
+        for candidate in candidates:
+            # The audio cost remains the measured acoustic evidence. An
+            # independently corroborated ambiguous pitch has a separate cost.
+            preferred = candidate["midi"] == model_pitch["midi"] and candidate["pitch_source"] == "audio"
+            candidate["components"]["model_audio"] = (
+                -candidate["components"]["audio"] - 0.18 if preferred else 0.0
+            )
+            candidate["cost"] = sum(candidate["components"].values())
+
+    if visual.get("detector") == "mediapipe" and visual["weight"] and visual.get("window") == "attack":
+        compatible = [
+            c
+            for c in candidates
+            if c["midi"] == heard
+            and c["fret"]
+            and visual["min_fret"] <= c["physical_fret"] <= visual["max_fret"]
+        ]
+        precise = {(p["string"], p["physical_fret"]) for p in tips}
+        tip_matches = [c for c in compatible if (c["string"], c["physical_fret"]) in precise]
+        frets = visual.get("fret_proximity", {}).get("physical_frets", [])
+        fret_matches = [c for c in compatible if c["physical_fret"] in frets]
+        open_possible = any(c["midi"] == heard and c["fret"] == 0 for c in candidates)
+        for candidate in candidates:
+            candidate["components"]["contact"] = (
+                -CONTACT_BONUS if len(tip_matches) == 1 and candidate is tip_matches[0] else 0.0
+            )
+            candidate["components"]["fret_proximity"] = (
+                -CONTACT_BONUS
+                if not open_possible
+                and len(tip_matches) != 1
+                and len(fret_matches) == 1
+                and candidate is fret_matches[0]
+                else 0.0
+            )
+            candidate["cost"] = sum(candidate["components"].values())
+
     if pitch_costs is not None:
         return sorted(candidates, key=lambda c: c["cost"]) + fallback_states(observation)
     # The instrument permits at most 6 pairs per MIDI; retain each source's
@@ -353,9 +416,28 @@ def search_paths(segments, cancel, width=24, keep=3):
             if segment["onset_us"] - prior.get("offset_us", prior["onset_us"]) >= 500000:
                 elapsed = 0
         expanded = []
+        simultaneous = bool(
+            index
+            and segment.get("attack_group") is not None
+            and prior.get("attack_group") == segment["attack_group"]
+        )
         for total, node in beam:
+            strings = node["group_strings"] if simultaneous else frozenset()
+            frets = node["group_frets"] if simultaneous else ()
             for ci, candidate in enumerate(segment["candidates"]):
-                travel = transition(node["candidate"] if node else None, candidate, elapsed)
+                if candidate["kind"] == "note" and candidate["string"] in strings:
+                    continue
+                next_strings, next_frets = strings, frets
+                if candidate["kind"] == "note":
+                    next_strings = strings | {candidate["string"]}
+                    if candidate["fret"]:
+                        next_frets = (*frets, candidate["physical_fret"])
+                if simultaneous:
+                    before = max(0, max(frets) - min(frets) - 4) if frets else 0
+                    after = max(0, max(next_frets) - min(next_frets) - 4) if next_frets else 0
+                    travel = 0.16 * (after - before)
+                else:
+                    travel = transition(node["candidate"] if node else None, candidate, elapsed)
                 expanded.append(
                     (
                         total + candidate["cost"] + travel,
@@ -364,6 +446,8 @@ def search_paths(segments, cancel, width=24, keep=3):
                             "candidate_index": ci,
                             "transition_cost": travel,
                             "previous": node,
+                            "group_strings": next_strings,
+                            "group_frets": next_frets,
                         },
                     )
                 )
@@ -401,9 +485,11 @@ def rank_existing_choices(proposal, selected, visual, capo):
     proposal["visual_conflict"] = visual["conflict"]
 
 
-def combine(state, features, comparison, config, tracking, cancel, start_us, end_us, automatic=None):
+def combine(
+    state, features, comparison, config, tracking, cancel, start_us, end_us, automatic=None, fallback=None
+):
     mode = comparison["alignment"].get("mode", config.alignment)
-    groups = {g["id"]: g for g in draft_groups(state, start_us, end_us, mode)}
+    groups = {g["id"]: g for g in draft_groups(state, start_us, end_us, mode, allow_polyphonic=True)}
     observations = {o["id"]: o for o in features["observations"]}
     segments = []
     video_times = [f["time_us"] for f in automatic["frames"]] if automatic is not None else []
@@ -415,7 +501,9 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
         obs = observations[match["observation_ids"][0]]
         pitch_costs = None
         if automatic is not None:
-            visual = automatic_event_evidence(automatic, video_times, match["onset_us"], match["offset_us"])
+            visual = combined_event_evidence(
+                automatic, video_times, match["onset_us"], match["offset_us"], fallback
+            )
             first = bisect_left(audio_times, obs["onset_us"])
             last = bisect_left(audio_times, obs["offset_us"])
             span = [f for f in audio_frames[first:last] if f["midi"] is not None]
@@ -473,7 +561,7 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
         if gap is not None and gap["status"] == "possible_missing_draft":
             start, end = gap["start_us"], gap["end_us"]
             visual = (
-                automatic_event_evidence(automatic, video_times, start, end)
+                combined_event_evidence(automatic, video_times, start, end, fallback)
                 if automatic is not None
                 else range_evidence(state, tracking, start, end)
             )
@@ -547,6 +635,7 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
             state, tracking["id"], "auto" if automatic is not None else "manual"
         ),
         **({"automatic_hand": automatic} if automatic is not None else {}),
+        **({"classical_hand": fallback} if fallback is not None else {}),
         "segments": segments,
         "paths": paths,
         "beam_width": 24,
@@ -557,36 +646,73 @@ def combine(state, features, comparison, config, tracking, cancel, start_us, end
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-7.0"
+TRANSCRIPTION_VERSION = "recording-phrase-9.1"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
-def recording_phrase(state, features, comparison, config, cancel, start_us, end_us, fusion=None):
-    """Choose notes from heard attacks. GP correspondence contributes a soft prior."""
+def recording_phrase(
+    state, features, comparison, config, cancel, start_us, end_us, fusion=None, model_audio=None
+):
+    """Choose notes and playable positions from independent acoustic and visual hypotheses."""
+    from .model_audio import chord_observations, model_polyphonic, mono_associations
+
     groups = {
         g["id"]: g
-        for g in draft_groups(state, start_us, end_us, comparison["alignment"].get("mode", config.alignment))
+        for g in draft_groups(
+            state,
+            start_us,
+            end_us,
+            comparison["alignment"].get("mode", config.alignment),
+            allow_polyphonic=True,
+        )
     }
+    track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
     observations = features["observations"]
     used = Counter(oid for match in comparison["matches"] for oid in match["observation_ids"])
     roots = {m["observation_ids"][0]: m for m in comparison["matches"] if used[m["observation_ids"][0]] == 1}
     if config.profile != "mono-clean":
         return {"algorithm": TRANSCRIPTION_VERSION, "status": "unsupported_mix", "notes": [], "excluded": []}
+
+    mode = getattr(config, "recognition", "auto")
+    use_model = model_audio is not None and model_audio.get("status") == "ready"
+    polyphonic = use_model and (
+        mode == "chords" or (mode == "auto" and model_polyphonic(model_audio, track, state["fret_count"]))
+    )
+    supports, pending = {}, []
+    if polyphonic:
+        observations = chord_observations(features, model_audio, track, state["fret_count"])
+        # Preserve independently supported single attacks in mixed passages,
+        # including attacks too short for the polyphonic model.
+        represented_groups = {o["attack_group"] for o in observations}
+        covered = {g["classical_id"] for g in model_audio["attacks"] if g["id"] in represented_groups}
+        observations += [
+            o for o in features["observations"] if independent_attack(o) and o["id"] not in covered
+        ]
+        observations = sorted(observations, key=lambda o: o["onset_us"])
+    elif use_model:
+        supports, recovered, pending = mono_associations(features, model_audio, track, state["fret_count"])
+        observations = sorted([*observations, *recovered], key=lambda o: o["onset_us"])
+
     visual_by_event = {s["event_id"]: s["visual"] for s in fusion["segments"]} if fusion else {}
     automatic = fusion.get("automatic_hand") if fusion else None
+    fallback = fusion.get("classical_hand") if fusion else None
     video_times = [f["time_us"] for f in automatic["frames"]] if automatic is not None else []
     frames = features["frames"]
     times = [f["time_us"] for f in frames]
+    priors = comparison.get("polyphonic_priors", {})
     segments, excluded = [], []
     for obs in observations:
         check_cancel(cancel)
         identity, onset, offset = obs["id"], obs["onset_us"], obs["offset_us"]
         matched = roots.get(identity)
+        simultaneous = obs.get("attack_group") is not None
+        model_pitch = supports.get(identity)
         reason = None
         if offset <= onset or not start_us <= onset < end_us:
             reason = "outside_or_empty"
         elif (
-            not matched
+            not simultaneous
+            and not matched
             and not independent_attack(obs)
             and obs.get("attack_evidence", {}).get("status") != "ambiguous"
         ):
@@ -595,20 +721,51 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
             excluded.append({"observation_id": identity, "onset_us": onset, "reason": reason})
             continue
 
-        source = groups[matched["event_id"]] if matched else None
+        source = (
+            groups.get(priors.get(identity))
+            if simultaneous
+            else groups[matched["event_id"]]
+            if matched
+            else None
+        )
         neutral = {"base_midi": round(obs["midi"]), "string": None, "fret": 0, "members": []}
         group = source or neutral
         first, last = bisect_left(times, onset), bisect_left(times, offset)
         window = [f for f in frames[first:last] if f["midi"] is not None]
         visual = visual_by_event.get(source["id"], UNKNOWN_VISUAL) if source else UNKNOWN_VISUAL
-        if not source and automatic is not None:
-            visual = automatic_event_evidence(automatic, video_times, onset, offset)
-        costs = measured_pitch_costs(state, group, obs, matched or {"pitch_status": "alternatives"}, window)
+        if automatic is not None:
+            visual = combined_event_evidence(automatic, video_times, onset, offset, fallback)
+        costs = (
+            {round(obs["midi"]): 0.0}
+            if simultaneous
+            else measured_pitch_costs(state, group, obs, matched or {"pitch_status": "alternatives"}, window)
+        )
+        if model_pitch and model_pitch["association"] == "measured_alternative":
+            costs.setdefault(model_pitch["midi"], 0.8)
         options = [
             c
-            for c in candidate_states(state, group, obs, visual, pitch_costs=costs)
+            for c in candidate_states(state, group, obs, visual, pitch_costs=costs, model_pitch=model_pitch)
             if c.get("pitch_source") != "draft_only"
         ]
+        if simultaneous:
+            evidence = obs["model_evidence"]
+            confidence = evidence["confidence"]
+            presence = {"strong": 0.0, "weak": 0.37, "spectral": 0.95, "weak_harmonic": 0.60}[confidence]
+            if confidence == "weak" and evidence["harmonic_overlap"]:
+                presence += 0.22
+            if confidence != "strong" and evidence.get("repeated_support"):
+                presence = min(presence, 0.42)
+            elif evidence.get("repeat_unconfirmed"):
+                presence += 0.40
+            for option in options:
+                if option["kind"] == "note":
+                    option["components"]["model_audio"] = presence
+                    option["components"]["position"] = 0.025 * option["fret"]
+                    option["cost"] = sum(option["components"].values())
+                else:
+                    option["cost"] = 1.32 if confidence == "strong" else 0.84
+                    if option["kind"] == "noise":
+                        option["cost"] += 0.15
         segments.append(
             {
                 "observation_id": identity,
@@ -618,10 +775,13 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
                 "primary_midi": round(obs["midi"]),
                 "attack_evidence": obs.get("attack_evidence"),
                 "visual": visual,
+                **({"model_evidence": obs["model_evidence"]} if "model_evidence" in obs else {}),
+                **({"model_pitch": model_pitch} if model_pitch else {}),
+                **({"attack_group": obs["attack_group"]} if simultaneous else {}),
                 "candidates": options,
             }
         )
-    paths = search_paths(segments, cancel)
+    paths = search_paths(segments, cancel, width=96 if polyphonic else 24)
     notes = []
     selected_path = [
         segment["candidates"][step["candidate_index"]]
@@ -630,22 +790,72 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
     for index, (segment, selected) in enumerate(zip(segments, selected_path, strict=True)):
         options = segment["candidates"]
         evidence = {k: v for k, v in segment.items() if k != "candidates"}
-        if selected["kind"] != "note":
-            excluded.append({**evidence, "reason": selected["kind"]})
-            continue
         alternatives = [
             {k: c[k] for k in ("midi", "string", "fret", "cost")}
-            for c in options
+            for c in sorted(options, key=lambda c: c["cost"])
             if c["kind"] == "note" and c["pitch_source"] == "audio" and c is not selected
-        ][:3]
+        ]
+        if selected["kind"] != "note":
+            reason = selected["kind"]
+            if segment.get("attack_group") is not None:
+                peers = [
+                    c
+                    for other, c in zip(segments, selected_path, strict=True)
+                    if other.get("attack_group") == segment["attack_group"] and c["kind"] == "note"
+                ]
+                strings = {c["string"] for c in peers}
+                frets = [c["fret"] for c in peers if c["fret"]]
+                limit = max(5, max(frets) - min(frets) + 1) if frets else 5
+                alternatives = [
+                    c
+                    for c in alternatives
+                    if c["string"] not in strings
+                    and (
+                        not c["fret"] or not frets or max(*frets, c["fret"]) - min(*frets, c["fret"]) <= limit
+                    )
+                ]
+                model = segment["model_evidence"]
+                plausible = model["confidence"] in ("strong", "weak", "weak_harmonic") or model.get(
+                    "repeated_support"
+                )
+                if not plausible or not alternatives:
+                    reason = "model_rejected"
+                    alternatives = []
+            excluded.append({**evidence, "reason": reason, "alternatives": alternatives[:6]})
+            continue
+        review = phrase_note_review(segments, selected_path, index)
         notes.append(
             {
                 **evidence,
                 **{k: selected[k] for k in ("midi", "string", "fret")},
                 "cost_components": selected["components"],
-                "alternatives": alternatives,
+                "alternatives": alternatives[:6],
                 "pitch_disagreement": selected["midi"] != segment["primary_midi"],
-                "review": phrase_note_review(segments, selected_path, index),
+                "review": review,
+            }
+        )
+    for obs in pending:
+        neutral = {"base_midi": obs["midi"], "string": None, "fret": 0, "members": []}
+        visual = (
+            combined_event_evidence(automatic, video_times, obs["onset_us"], obs["offset_us"], fallback)
+            if automatic is not None
+            else UNKNOWN_VISUAL
+        )
+        alternatives = [
+            {k: c[k] for k in ("midi", "string", "fret", "cost")}
+            for c in candidate_states(state, neutral, obs, visual, pitch_costs={obs["midi"]: 0.0})
+            if c["kind"] == "note"
+        ]
+        excluded.append(
+            {
+                "observation_id": obs["id"],
+                "onset_us": obs["onset_us"],
+                "offset_us": obs["offset_us"],
+                "primary_midi": obs["midi"],
+                "model_evidence": obs["model_evidence"],
+                "visual": visual,
+                "reason": "model_unconfirmed" if obs["reviewable"] else "model_candidate",
+                "alternatives": alternatives if obs["reviewable"] else [],
             }
         )
     return {
@@ -653,13 +863,23 @@ def recording_phrase(state, features, comparison, config, cancel, start_us, end_
         "status": "provisional",
         "notes": notes,
         "excluded": sorted(excluded, key=lambda e: e["onset_us"]),
+        "recognition": "polyphonic" if polyphonic else "monophonic",
     }
 
 
-def recognize_recording(samples, track, fret_count, duration_us, cancel):
+def recognize_recording(
+    samples, track, fret_count, duration_us, cancel, *, local_models=False, recognition="auto"
+):
     """Transcribe an original PCM recording without a draft prior."""
-    config = AnalysisConfig(fmin=instrument_fmin(track["tuning"]))
+    config = AnalysisConfig(
+        fmin=instrument_fmin(track["tuning"]), local_models=local_models, recognition=recognition
+    )
     features = extract_features(samples, config, cancel=cancel)
+    evidence = None
+    if local_models:
+        from .model_runtime import audio_model
+
+        evidence = audio_model(samples, features, cancel, lambda *_: None)
     state = {
         "score": {"tracks": [track], "events": []},
         "selected_track": track["index"],
@@ -674,7 +894,12 @@ def recognize_recording(samples, track, fret_count, duration_us, cancel):
         cancel,
         0,
         duration_us,
+        model_audio=evidence,
     )
+    if evidence is not None:
+        phrase["models"] = {"audio": {k: v for k, v in evidence.items() if k not in ("events", "attacks")}}
+    if recognition == "chords" and (evidence is None or evidence["status"] != "ready"):
+        phrase["status"] = "needs_polyphonic_model"
     return phrase, features
 
 
@@ -685,6 +910,8 @@ def phrase_note_review(segments, path, index):
     right = segments[index + 1] if index + 1 < len(segments) else None
 
     def edge(before, after):
+        if before.get("attack_group") is not None and before.get("attack_group") == after.get("attack_group"):
+            return 0
         if after["onset_us"] - before["offset_us"] >= 500_000:
             return 0
         return after["onset_us"] - before["onset_us"]
@@ -694,10 +921,21 @@ def phrase_note_review(segments, path, index):
         after = transition(candidate, path[index + 1], edge(segment, right)) if right is not None else 0
         return candidate["cost"] + before + after
 
+    occupied = {
+        other["string"]
+        for i, other in enumerate(path)
+        if i != index
+        and other["kind"] == "note"
+        and segment.get("attack_group") is not None
+        and segments[i].get("attack_group") == segment["attack_group"]
+    }
     options = [
         c
         for c in segment["candidates"]
-        if c is not chosen and c["kind"] == "note" and c["pitch_source"] == "audio"
+        if c is not chosen
+        and c["kind"] == "note"
+        and c["pitch_source"] == "audio"
+        and c["string"] not in occupied
     ]
     alternatives = sorted(options, key=cost)
     best = cost(chosen)
@@ -721,12 +959,31 @@ def phrase_note_review(segments, path, index):
         and cost(c) - best <= 0.25
     ][:2]
     reasons = []
+    model = segment.get("model_evidence")
+    supporting = segment.get("model_pitch") or {}
+    attack = segment.get("attack_evidence") or {}
+    corroborated = (
+        supporting.get("association") == "agrees"
+        and supporting.get("onset_activation", 0) >= 0.5
+        and supporting.get("activation", 0) >= 0.3
+        and attack.get("periodicity", 0) >= 0.8
+        and attack.get("pitch_consensus", 0) >= 0.5
+        and attack.get("pitch_window_coverage", 0) >= 0.45
+        and chosen["components"]["visual"] < 0.15
+    )
     if (
         pitch
         or chosen["midi"] != segment["primary_midi"]
-        or (segment.get("attack_evidence") or {}).get("status") == "ambiguous"
+        or (model is None and attack.get("status") == "ambiguous" and not corroborated)
     ):
         reasons.append("pitch")
+    if (
+        model is not None
+        and model["confidence"] != "strong"
+        and not (model.get("repeated_support") and chosen["components"]["visual"] < 0.15)
+    ):
+        reasons.append("model_weak")
+        fingering = [c for c in alternatives if c["midi"] == chosen["midi"]][:4]
     if chosen["components"]["visual"] >= 0.15:
         reasons.append("hand_position")
     if not reasons:

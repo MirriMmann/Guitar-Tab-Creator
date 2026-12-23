@@ -112,3 +112,85 @@ def test_auto_preserves_audio_gates_all_measured_choices_and_manual_state(automa
     assert json.loads(next(cache.glob("*.json")).read_text(encoding="utf8"))["algorithm"].startswith(
         "visible-hand"
     )
+
+
+def test_auto_reuses_tracking_and_preserves_audio_when_calibration_is_missing(automatic_project, monkeypatch):
+    store, state, audio, video, tracking = automatic_project
+    result = run_analysis(
+        store,
+        state,
+        audio["id"],
+        AnalysisConfig(fusion="auto", video_asset_id=video["id"]),
+        0,
+        3000000,
+        str(uuid4()),
+        Event(),
+        lambda *a: None,
+    )
+    assert result["video_status"]["status"] == "reused"
+    assert result["fusion"]["tracking_id"] == tracking["id"]
+    missing = deepcopy(state)
+    missing["vision"]["calibrations"] = []
+    result = run_analysis(
+        store,
+        missing,
+        audio["id"],
+        AnalysisConfig(fusion="auto", video_asset_id=video["id"]),
+        0,
+        3000000,
+        str(uuid4()),
+        Event(),
+        lambda *a: None,
+    )
+    assert result["video_status"]["status"] == "needs_calibration"
+    assert result["transcription"]["notes"] and "fusion" not in result
+    changed = deepcopy(state)
+    changed["vision"]["calibrations"][0]["id"] = str(uuid4())
+    result = run_analysis(
+        store,
+        changed,
+        audio["id"],
+        AnalysisConfig(fusion="auto", video_asset_id=video["id"]),
+        0,
+        3000000,
+        str(uuid4()),
+        Event(),
+        lambda *a: None,
+    )
+    assert result["video_status"]["status"] == "created"
+    assert result["fusion"]["tracking_id"] != tracking["id"]
+
+    invalid_id = str(uuid4())
+    invalid = store.directory(state["id"]) / "vision-tracks" / f"{invalid_id}.json"
+    invalid.write_text(json.dumps({k: v for k, v in tracking.items() if k != "range"}), encoding="utf8")
+    result = run_analysis(
+        store,
+        state,
+        audio["id"],
+        AnalysisConfig(fusion="auto", video_asset_id=video["id"], tracking_id=invalid_id),
+        0,
+        3_000_000,
+        str(uuid4()),
+        Event(),
+        lambda *a: None,
+    )
+    assert result["video_status"]["status"] == "reused"
+    assert result["fusion"]["tracking_id"] == tracking["id"]
+
+    def failed_hand(*args):
+        raise ValueError("video decoding failed")
+
+    monkeypatch.setattr("tab_refiner.analysis.analyze_hand", failed_hand)
+    result = run_analysis(
+        store,
+        state,
+        audio["id"],
+        AnalysisConfig(fusion="auto", video_asset_id=video["id"]),
+        0,
+        3_000_000,
+        str(uuid4()),
+        Event(),
+        lambda *a: None,
+    )
+    assert result["video_status"]["status"] == "tracking_unavailable"
+    assert result["transcription"]["notes"] and "fusion" not in result

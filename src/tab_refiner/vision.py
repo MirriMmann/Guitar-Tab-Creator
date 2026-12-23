@@ -20,6 +20,7 @@ from scipy.optimize import least_squares
 
 from .audio import check_cancel
 from .domain import StrictModel
+from .errors import Cancelled
 from .project import Conflict, utc_now
 from .video_frames import iter_indexed_frames
 
@@ -655,6 +656,85 @@ def run_tracking(store, state, asset_id, config, start_us, end_us, result_id, ca
     temp.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False), encoding="utf8")
     temp.replace(path)
     return result
+
+
+def automatic_tracking(store, state, audio_asset_id, config, start_us, end_us, cancel, progress):
+    """Reuse a current covering result, or track from saved calibration in the analysis job."""
+    directory = store.directory(state["id"])
+    requested = config.video_asset_id
+    preferred = None
+    videos = [a for a in state["assets"] if a.get("has_video") and a["status"] == "ready"]
+    if config.tracking_id:
+        try:
+            preferred = load_tracking(directory, config.tracking_id, state)
+            if any(a["id"] == preferred["asset_id"] for a in videos):
+                requested = requested or preferred["asset_id"]
+        except (OSError, ValueError, KeyError, TypeError):
+            preferred = None
+    asset = next((a for a in videos if a["id"] == (requested or audio_asset_id)), None)
+    if asset is None and requested is None and len(videos) == 1:
+        asset = videos[0]
+    if asset is None:
+        return None, {"status": "no_video", "reason": "Выберите видео для анализа положения руки"}
+    asset_id = asset["id"]
+    context = {"asset_id": asset_id}
+    left = max(start_us, asset["offset_us"])
+    right = min(end_us, round(asset["offset_us"] + asset["scale"] * asset["duration_us"]))
+    if right <= left:
+        return None, {**context, "status": "outside_video", "reason": "Участок звука не пересекает видео"}
+
+    def current(report):
+        try:
+            return (
+                report is not None
+                and not report["stale"]
+                and report["asset_id"] == asset_id
+                and report["range"]["start_us"] <= left
+                and report["range"]["end_us"] >= right
+                and isinstance(report["id"], str)
+                and isinstance(report["created_at"], str)
+                and isinstance(report["frames"], list)
+                and isinstance(report["calibrations"], list)
+            )
+        except (KeyError, TypeError):
+            return False
+
+    if current(preferred):
+        return preferred, {**context, "status": "reused", "tracking_id": preferred["id"]}
+    results = []
+    for path in (directory / "vision-tracks").glob("*.json"):
+        check_cancel(cancel)
+        try:
+            report = load_tracking(directory, path.stem, state)
+            if current(report):
+                results.append(report)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    if results:
+        result = max(results, key=lambda r: r["created_at"])
+        return result, {**context, "status": "reused", "tracking_id": result["id"]}
+    keys = [
+        c
+        for c in state.get("vision", {}).get("calibrations", [])
+        if c["asset_id"] == asset_id
+        and c["track"] == state["selected_track"]
+        and c["source_pts_us"] < (right - asset["offset_us"]) / asset["scale"]
+    ]
+    if not keys:
+        return None, {
+            **context,
+            "status": "needs_calibration",
+            "reason": "Добавьте ключевую разметку грифа на вкладке «Гриф» и повторите анализ.",
+        }
+    try:
+        result = run_tracking(
+            store, state, asset_id, TrackingConfig(), left, right, str(uuid4()), cancel, progress
+        )
+    except Cancelled:
+        raise
+    except (OSError, ValueError, cv2.error, np.linalg.LinAlgError) as error:
+        return None, {**context, "status": "tracking_unavailable", "reason": str(error)}
+    return result, {**context, "status": "created", "tracking_id": result["id"]}
 
 
 class VisionJobs:

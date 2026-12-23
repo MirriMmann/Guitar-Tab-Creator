@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Query, Request, UploadFile
@@ -440,6 +440,8 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         tuning: str,
         bpm: Annotated[int | None, Query(ge=40, le=240)] = None,
         name: Annotated[str, Query(max_length=255)] = "recording.mp4",
+        local_models: bool = False,
+        recognition: Literal["auto", "mono", "chords"] = "auto",
     ):
         if request.headers.get("content-type", "").split(";")[0].strip() != "video/mp4":
             raise ValueError("Отправьте запись в формате MP4")
@@ -455,7 +457,14 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     if size > MAX_VIDEO_BYTES:
                         return JSONResponse({"detail": "MP4 больше 128 МиБ"}, 413)
                     fp.write(chunk)
-            phrase, track = await run_in_threadpool(extract_video_phrase, path, tuning)
+            if local_models or recognition != "auto":
+                phrase, track = await run_in_threadpool(
+                    extract_video_phrase, path, tuning, local_models=local_models, recognition=recognition
+                )
+            else:
+                phrase, track = await run_in_threadpool(extract_video_phrase, path, tuning)
+            if phrase["status"] == "needs_polyphonic_model":
+                raise ValueError("Для аккордов подготовьте локальную модель Basic Pitch и повторите анализ")
             rendered = await run_in_threadpool(phrase_preview, phrase, track, 24, bpm)
             return await run_in_threadpool(
                 recording_previews.prepare, path, name, tuning, bpm, phrase, track, rendered
@@ -681,14 +690,18 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     @app.post("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
     def change_phrase_preview(project_id: str, analysis_id: str, body: ProjectPhraseDecision):
-        decision = PhraseDecision(observation_id=body.observation_id, choice=body.choice)
+        decision = PhraseDecision(observation_id=body.observation_id, choice=body.choice, omit=body.omit)
         with projects.lock:
             directory = projects.directory(project_id)
             state = projects.change(
                 project_id,
                 body.expected_revision,
                 body.idempotency_key,
-                {"kind": "phrase_review", "analysis_id": analysis_id, "decision": decision.model_dump()},
+                {
+                    "kind": "phrase_review",
+                    "analysis_id": analysis_id,
+                    "decision": decision.model_dump(exclude=set() if decision.omit else {"omit"}),
+                },
                 lambda state: save_phrase_decision(state, directory, analysis_id, decision),
                 "Проверка распознанной партии",
             )
@@ -763,11 +776,24 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     @app.get("/api/v1/projects/{project_id}/vision/tracks")
     def list_tracks(project_id: str):
-        return [
-            {"id": j["tracking_id"], "asset_id": j["asset_id"], "created_at": j["created_at"]}
-            for j in projects.jobs(project_id)
-            if j.get("tracking_id") and j["status"] == "completed"
-        ]
+        tracks = {}
+        for job in projects.jobs(project_id):
+            if job.get("tracking_id") and job["status"] == "completed":
+                tracks.setdefault(
+                    job["tracking_id"],
+                    {
+                        "id": job["tracking_id"],
+                        "asset_id": job.get("tracking_asset_id", job["asset_id"]),
+                        "created_at": job["created_at"],
+                    },
+                )
+        return list(tracks.values())
+
+    @app.get("/api/v1/local-models")
+    def local_models():
+        from .model_runtime import model_availability
+
+        return model_availability()
 
     @app.get("/api/v1/projects/{project_id}/vision/tracks/{tracking_id}")
     def get_tracking(project_id: str, tracking_id: str):

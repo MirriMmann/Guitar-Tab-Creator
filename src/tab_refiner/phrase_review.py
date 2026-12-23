@@ -20,6 +20,7 @@ class PhraseChoice(PhrasePosition):
 class PhraseDecision(StrictModel):
     observation_id: str = Field(pattern=r"^obs-[0-9]+$", max_length=16)
     choice: PhrasePosition | None = None
+    omit: bool = False
 
 
 PhraseChoices = Annotated[list[PhraseChoice], Field(max_length=1920)]
@@ -47,17 +48,32 @@ def review_points(phrase):
                 }
             )
     for note in phrase["excluded"]:
-        if note["reason"] == "unknown":
-            points.append(
-                {
-                    "observation_id": note["observation_id"],
-                    "onset_us": note["onset_us"],
-                    "offset_us": note["offset_us"],
-                    "selected": None,
-                    "reasons": ["missing"],
-                    "alternatives": [],
+        alternatives = [position(c) for c in note.get("alternatives", [])]
+        if note["reason"] == "unknown" or alternatives:
+            point = {
+                "observation_id": note["observation_id"],
+                "onset_us": note["onset_us"],
+                "offset_us": note["offset_us"],
+                "selected": None,
+                "reasons": ["missing"],
+                "alternatives": alternatives,
+            }
+            if alternatives:
+                point["recovery"] = {
+                    k: note[k]
+                    for k in (
+                        "observation_id",
+                        "onset_us",
+                        "offset_us",
+                        "source_event_id",
+                        "attack_group",
+                        "visual",
+                        "model_evidence",
+                        "attack_evidence",
+                    )
+                    if k in note
                 }
-            )
+            points.append(point)
     return sorted(points, key=lambda p: p["onset_us"])
 
 
@@ -65,14 +81,29 @@ def position(note):
     return {key: note[key] for key in ("midi", "string", "fret")}
 
 
-def reviewed_notes(notes, points, choices):
+def reviewed_notes(notes, points, choices, omitted=()):
     alternatives = {p["observation_id"]: p["alternatives"] for p in points}
     edits = {choice.observation_id: position(choice.model_dump()) for choice in choices}
     if len(edits) != len(choices) or any(
         value not in alternatives.get(key, ()) for key, value in edits.items()
     ):
         raise ValueError("Вариант больше не доступен. Постройте предпросмотр заново.")
-    return [{**note, **edits.get(note["observation_id"], {})} for note in notes]
+    omitted_ids = set(omitted)
+    if omitted_ids & edits.keys() or not omitted_ids <= {
+        point["observation_id"] for point in points if point["selected"] is not None
+    }:
+        raise ValueError("Исключить можно только выбранную спорную ноту")
+    result = [
+        {**note, **edits.get(note["observation_id"], {})}
+        for note in notes
+        if note["observation_id"] not in omitted_ids
+    ]
+    existing = {note["observation_id"] for note in notes}
+    for point in points:
+        identity = point["observation_id"]
+        if identity not in existing and identity in edits:
+            result.append({**point["recovery"], **edits[identity]})
+    return sorted(result, key=lambda note: note["onset_us"])
 
 
 def review_state(saved=None):
@@ -81,6 +112,7 @@ def review_state(saved=None):
     return {
         "choices": [PhraseChoice.model_validate(choice).model_dump() for choice in saved["choices"]],
         "reviewed": list(saved["reviewed"]),
+        **({"omitted": list(saved["omitted"])} if saved.get("omitted") else {}),
     }
 
 
@@ -92,6 +124,11 @@ def apply_decision(phrase, saved, decision):
         raise ValueError("Выберите спорное место из сохранённого анализа")
     updated = review_state(saved)
     choices = [choice for choice in updated["choices"] if choice["observation_id"] != key]
+    omitted = set(updated.get("omitted", ())) - {key}
+    if decision.omit:
+        if decision.choice is not None or point["selected"] is None:
+            raise ValueError("Исключить можно только выбранную спорную ноту")
+        omitted.add(key)
     if decision.choice is not None:
         choice = decision.choice.model_dump()
         if choice not in point["alternatives"]:
@@ -104,9 +141,15 @@ def apply_decision(phrase, saved, decision):
     return {
         "choices": choices,
         "reviewed": [p["observation_id"] for p in points if p["observation_id"] in reviewed],
+        **(
+            {"omitted": [p["observation_id"] for p in points if p["observation_id"] in omitted]}
+            if omitted
+            else {}
+        ),
     }
 
 
 def chosen_notes(phrase, saved):
-    choices = [PhraseChoice.model_validate(choice) for choice in review_state(saved)["choices"]]
-    return reviewed_notes(phrase["notes"], review_points(phrase), choices)
+    saved = review_state(saved)
+    choices = [PhraseChoice.model_validate(choice) for choice in saved["choices"]]
+    return reviewed_notes(phrase["notes"], review_points(phrase), choices, saved.get("omitted", ()))

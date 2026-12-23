@@ -251,7 +251,9 @@ class RecordingPreviews:
         if publication_receipt(self.store, canonical_id(identifier)) is not None:
             raise Conflict("Партия уже открыта в проекте")
         folder, data = self.read(identifier)
-        command = request.model_dump(exclude={"idempotency_key"})
+        command = request.model_dump(
+            exclude={"idempotency_key"} if request.omit else {"idempotency_key", "omit"}
+        )
         key = request.idempotency_key
         signature = json_digest(command)
         previous = data["requests"].get(key)
@@ -261,12 +263,23 @@ class RecordingPreviews:
             return self.response(data)
         if str(data["revision"]) != request.expected_version:
             raise Conflict("Предпросмотр изменился. Откройте сохранённую версию")
-        decision = PhraseDecision(observation_id=request.observation_id, choice=request.choice)
+        decision = PhraseDecision(
+            observation_id=request.observation_id, choice=request.choice, omit=request.omit
+        )
         review = apply_decision(data["phrase"], data["review"], decision)
         rendered = data["rendered"]
-        if review["choices"] != data["review"]["choices"]:
+        if review["choices"] != data["review"]["choices"] or review.get("omitted", []) != data["review"].get(
+            "omitted", []
+        ):
             choices = [PhraseChoice.model_validate(choice) for choice in review["choices"]]
-            rendered = phrase_preview(data["phrase"], data["track"], 24, data["bpm"], choices=choices)
+            rendered = phrase_preview(
+                data["phrase"],
+                data["track"],
+                24,
+                data["bpm"],
+                choices=choices,
+                omitted=review.get("omitted", ()),
+            )
         data.update(rendered=rendered, review=review, revision=data["revision"] + 1)
         data["requests"][key] = signature
         atomic_json(folder / "preview.json", data)

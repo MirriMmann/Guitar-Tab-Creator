@@ -133,7 +133,10 @@ def checked_source(root, item):
     return path
 
 
-def infer(args, cancel=None, progress=None):
+def infer(args, cancel=None, progress=None, profiles=None):
+    profiles = tuple(PROTOCOL["profiles"] if profiles is None else profiles)
+    if not profiles or not set(profiles) <= set(PROTOCOL["profiles"]):
+        raise ValueError("Invalid MediaPipe profile")
     # The isolated interpreter imports only the dependency-light shared PTS decoder.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     from tab_refiner.errors import Cancelled
@@ -167,7 +170,7 @@ def infer(args, cancel=None, progress=None):
                 raise ValueError("Oversized or invalid MediaPipe input")
             source = checked_source(root, item)
             records = {}
-            seconds = {profile: 0.0 for profile in PROTOCOL["profiles"]}
+            seconds = {profile: 0.0 for profile in profiles}
             started = perf_counter()
             for pts, rgb in iter_indexed_frames(
                 source, item["source_start_us"], min(by_pts), max(by_pts), by_pts, cancel
@@ -175,7 +178,7 @@ def infer(args, cancel=None, progress=None):
                 frame = by_pts[pts]
                 record = {"source_pts_us": pts, "decoded": rgb.shape == (height, width, 3), "hands": {}}
                 if record["decoded"] and frame["valid"] and frame["matrix"] is not None:
-                    for profile in PROTOCOL["profiles"]:
+                    for profile in profiles:
                         if cancel.is_set():
                             raise Cancelled("MediaPipe cancelled")
                         crop = (0, 0, width, height) if profile == "full" else frame["roi"]

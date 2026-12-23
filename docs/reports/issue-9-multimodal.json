@@ -1,0 +1,3116 @@
+{
+  "schema_version": 1,
+  "base_revision": "eda8d8b8a43ba28b36a392f9c60d18e7b6ecb2a8",
+  "dataset_sha256": "2e1c0fee2ecac10541e86bed371aa55f45a2ed7476ccdcb5210bbc6ef99980e3",
+  "inputs_sha256": "ba0b4d998d53c65fa6ecff9a6d8409c586333aa2f480ed578e38b65b94fc13e9",
+  "receipt_sha256": {
+    "audio_prepared": "db8e4ccb10b7fe8b773bb06dc298e6cc266238b1a2d60500d6ea5883ebf3238f",
+    "audio_inference": "bf19572b6c487a0db9dfac78b53c359dbb1041207dbf8ae3e265e4ff5732d6b2",
+    "hand_prepared": "2680f4a5eaee5d03524904aa98b0218f2fbc5cf4013ac7b575563bb8ac57edfc",
+    "hand_inference": "e9afd27d46e6361d722cf879d0046e8a06b33b670966c6b21f10fdc61bb17084"
+  },
+  "scope": "Same frozen source recordings; prior model inference and calibration; current production search.",
+  "summary": {
+    "audio_classic_only": {
+      "phrase": {
+        "clips": 6,
+        "onset": {
+          "matched": 91,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9578947368421052,
+          "recall": 0.9891304347826086,
+          "f1": 0.9732620320855615
+        },
+        "pitch_onset": {
+          "matched": 88,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9263157894736842,
+          "recall": 0.9565217391304348,
+          "f1": 0.9411764705882353
+        },
+        "candidate_recall": 0.967391304347826,
+        "octave_errors": 3,
+        "pitch_coverage": 0.9891304347826086,
+        "fingering": {
+          "correct": 55,
+          "compared": 89,
+          "labelled": 90,
+          "accuracy": 0.6179775280898876,
+          "coverage": 0.9888888888888889
+        },
+        "duration": {
+          "correct": 8,
+          "compared": 10,
+          "labelled": 10,
+          "offset_abs_error_us_sum": 1596508,
+          "length_abs_error_us_sum": 1592378,
+          "accuracy": 0.8,
+          "coverage": 1.0,
+          "offset_mae_us": 159650.8,
+          "length_mae_us": 159237.8
+        },
+        "onset_mae_us": 4400.318681318681,
+        "fingering_exact": {
+          "matched": 55,
+          "predicted": 95,
+          "references": 90,
+          "precision": null,
+          "recall": 0.6111111111111112,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 55,
+          "reference_changes_at_least": 37,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 41
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 53,
+        "pitch_only": 2,
+        "wrong_pitch": 2,
+        "wrong_fingering": 27,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 55,
+        "matched_known": 86
+      },
+      "review_points": 18,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 90,
+          "matched_pitch": 86,
+          "correct_pair": 55
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 8
+        }
+      }
+    },
+    "video_classic_only": {
+      "phrase": {
+        "clips": 6,
+        "onset": {
+          "matched": 91,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9578947368421052,
+          "recall": 0.9891304347826086,
+          "f1": 0.9732620320855615
+        },
+        "pitch_onset": {
+          "matched": 88,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9263157894736842,
+          "recall": 0.9565217391304348,
+          "f1": 0.9411764705882353
+        },
+        "candidate_recall": 0.967391304347826,
+        "octave_errors": 3,
+        "pitch_coverage": 0.9891304347826086,
+        "fingering": {
+          "correct": 70,
+          "compared": 89,
+          "labelled": 90,
+          "accuracy": 0.7865168539325843,
+          "coverage": 0.9888888888888889
+        },
+        "duration": {
+          "correct": 8,
+          "compared": 10,
+          "labelled": 10,
+          "offset_abs_error_us_sum": 1596508,
+          "length_abs_error_us_sum": 1592378,
+          "accuracy": 0.8,
+          "coverage": 1.0,
+          "offset_mae_us": 159650.8,
+          "length_mae_us": 159237.8
+        },
+        "onset_mae_us": 4400.318681318681,
+        "fingering_exact": {
+          "matched": 70,
+          "predicted": 95,
+          "references": 90,
+          "precision": null,
+          "recall": 0.7777777777777778,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 70,
+          "reference_changes_at_least": 22,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 26
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 67,
+        "pitch_only": 2,
+        "wrong_pitch": 2,
+        "wrong_fingering": 12,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 70,
+        "matched_known": 86
+      },
+      "review_points": 19,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 90,
+          "matched_pitch": 86,
+          "correct_pair": 70
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 9
+        }
+      }
+    },
+    "audio_model_only": {
+      "phrase": {
+        "clips": 6,
+        "onset": {
+          "matched": 91,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9578947368421052,
+          "recall": 0.9891304347826086,
+          "f1": 0.9732620320855615
+        },
+        "pitch_onset": {
+          "matched": 89,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9368421052631579,
+          "recall": 0.967391304347826,
+          "f1": 0.9518716577540107
+        },
+        "candidate_recall": 0.967391304347826,
+        "octave_errors": 2,
+        "pitch_coverage": 0.9891304347826086,
+        "fingering": {
+          "correct": 55,
+          "compared": 89,
+          "labelled": 90,
+          "accuracy": 0.6179775280898876,
+          "coverage": 0.9888888888888889
+        },
+        "duration": {
+          "correct": 8,
+          "compared": 10,
+          "labelled": 10,
+          "offset_abs_error_us_sum": 1596508,
+          "length_abs_error_us_sum": 1592378,
+          "accuracy": 0.8,
+          "coverage": 1.0,
+          "offset_mae_us": 159650.8,
+          "length_mae_us": 159237.8
+        },
+        "onset_mae_us": 4400.318681318681,
+        "fingering_exact": {
+          "matched": 55,
+          "predicted": 95,
+          "references": 90,
+          "precision": null,
+          "recall": 0.6111111111111112,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 55,
+          "reference_changes_at_least": 37,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 41
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 53,
+        "pitch_only": 2,
+        "wrong_pitch": 2,
+        "wrong_fingering": 27,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 55,
+        "matched_known": 87
+      },
+      "review_points": 19,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 90,
+          "matched_pitch": 87,
+          "correct_pair": 55
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 8
+        }
+      }
+    },
+    "video_model_full_only": {
+      "phrase": {
+        "clips": 6,
+        "onset": {
+          "matched": 91,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9578947368421052,
+          "recall": 0.9891304347826086,
+          "f1": 0.9732620320855615
+        },
+        "pitch_onset": {
+          "matched": 89,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9368421052631579,
+          "recall": 0.967391304347826,
+          "f1": 0.9518716577540107
+        },
+        "candidate_recall": 0.967391304347826,
+        "octave_errors": 2,
+        "pitch_coverage": 0.9891304347826086,
+        "fingering": {
+          "correct": 77,
+          "compared": 89,
+          "labelled": 90,
+          "accuracy": 0.8651685393258427,
+          "coverage": 0.9888888888888889
+        },
+        "duration": {
+          "correct": 8,
+          "compared": 10,
+          "labelled": 10,
+          "offset_abs_error_us_sum": 1596508,
+          "length_abs_error_us_sum": 1592378,
+          "accuracy": 0.8,
+          "coverage": 1.0,
+          "offset_mae_us": 159650.8,
+          "length_mae_us": 159237.8
+        },
+        "onset_mae_us": 4400.318681318681,
+        "fingering_exact": {
+          "matched": 77,
+          "predicted": 95,
+          "references": 90,
+          "precision": null,
+          "recall": 0.8555555555555555,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 77,
+          "reference_changes_at_least": 15,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 19
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 73,
+        "pitch_only": 2,
+        "wrong_pitch": 2,
+        "wrong_fingering": 8,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 77,
+        "matched_known": 87
+      },
+      "review_points": 18,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 90,
+          "matched_pitch": 87,
+          "correct_pair": 77
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 11
+        }
+      }
+    },
+    "video_model_roi_only": {
+      "phrase": {
+        "clips": 6,
+        "onset": {
+          "matched": 91,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9578947368421052,
+          "recall": 0.9891304347826086,
+          "f1": 0.9732620320855615
+        },
+        "pitch_onset": {
+          "matched": 89,
+          "predicted": 95,
+          "references": 92,
+          "precision": 0.9368421052631579,
+          "recall": 0.967391304347826,
+          "f1": 0.9518716577540107
+        },
+        "candidate_recall": 0.967391304347826,
+        "octave_errors": 2,
+        "pitch_coverage": 0.9891304347826086,
+        "fingering": {
+          "correct": 78,
+          "compared": 89,
+          "labelled": 90,
+          "accuracy": 0.8764044943820225,
+          "coverage": 0.9888888888888889
+        },
+        "duration": {
+          "correct": 8,
+          "compared": 10,
+          "labelled": 10,
+          "offset_abs_error_us_sum": 1596508,
+          "length_abs_error_us_sum": 1592378,
+          "accuracy": 0.8,
+          "coverage": 1.0,
+          "offset_mae_us": 159650.8,
+          "length_mae_us": 159237.8
+        },
+        "onset_mae_us": 4400.318681318681,
+        "fingering_exact": {
+          "matched": 78,
+          "predicted": 95,
+          "references": 90,
+          "precision": null,
+          "recall": 0.8666666666666667,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 78,
+          "reference_changes_at_least": 14,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 18
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 73,
+        "pitch_only": 2,
+        "wrong_pitch": 2,
+        "wrong_fingering": 7,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 78,
+        "matched_known": 87
+      },
+      "review_points": 19,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 90,
+          "matched_pitch": 87,
+          "correct_pair": 78
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 11
+        }
+      }
+    },
+    "audio_classic_draft": {
+      "phrase": {
+        "clips": 5,
+        "onset": {
+          "matched": 66,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9428571428571428,
+          "recall": 0.9850746268656716,
+          "f1": 0.9635036496350365
+        },
+        "pitch_onset": {
+          "matched": 63,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9,
+          "recall": 0.9402985074626866,
+          "f1": 0.9197080291970803
+        },
+        "candidate_recall": 0.9552238805970149,
+        "octave_errors": 3,
+        "pitch_coverage": 0.9850746268656716,
+        "fingering": {
+          "correct": 53,
+          "compared": 65,
+          "labelled": 66,
+          "accuracy": 0.8153846153846154,
+          "coverage": 0.9848484848484849
+        },
+        "duration": {
+          "correct": 7,
+          "compared": 8,
+          "labelled": 8,
+          "offset_abs_error_us_sum": 654785,
+          "length_abs_error_us_sum": 649054,
+          "accuracy": 0.875,
+          "coverage": 1.0,
+          "offset_mae_us": 81848.125,
+          "length_mae_us": 81131.75
+        },
+        "onset_mae_us": 4908.181818181818,
+        "fingering_exact": {
+          "matched": 53,
+          "predicted": 70,
+          "references": 66,
+          "precision": null,
+          "recall": 0.803030303030303,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 53,
+          "reference_changes_at_least": 14,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 18
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 52,
+        "pitch_only": 1,
+        "wrong_pitch": 2,
+        "wrong_fingering": 5,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 53,
+        "matched_known": 62
+      },
+      "review_points": 17,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 66,
+          "matched_pitch": 62,
+          "correct_pair": 53
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 10
+        }
+      }
+    },
+    "video_classic_draft": {
+      "phrase": {
+        "clips": 5,
+        "onset": {
+          "matched": 66,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9428571428571428,
+          "recall": 0.9850746268656716,
+          "f1": 0.9635036496350365
+        },
+        "pitch_onset": {
+          "matched": 63,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9,
+          "recall": 0.9402985074626866,
+          "f1": 0.9197080291970803
+        },
+        "candidate_recall": 0.9552238805970149,
+        "octave_errors": 3,
+        "pitch_coverage": 0.9850746268656716,
+        "fingering": {
+          "correct": 53,
+          "compared": 65,
+          "labelled": 66,
+          "accuracy": 0.8153846153846154,
+          "coverage": 0.9848484848484849
+        },
+        "duration": {
+          "correct": 7,
+          "compared": 8,
+          "labelled": 8,
+          "offset_abs_error_us_sum": 654785,
+          "length_abs_error_us_sum": 649054,
+          "accuracy": 0.875,
+          "coverage": 1.0,
+          "offset_mae_us": 81848.125,
+          "length_mae_us": 81131.75
+        },
+        "onset_mae_us": 4908.181818181818,
+        "fingering_exact": {
+          "matched": 53,
+          "predicted": 70,
+          "references": 66,
+          "precision": null,
+          "recall": 0.803030303030303,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 53,
+          "reference_changes_at_least": 14,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 18
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 52,
+        "pitch_only": 1,
+        "wrong_pitch": 2,
+        "wrong_fingering": 5,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 53,
+        "matched_known": 62
+      },
+      "review_points": 17,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 66,
+          "matched_pitch": 62,
+          "correct_pair": 53
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 10
+        }
+      }
+    },
+    "audio_model_draft": {
+      "phrase": {
+        "clips": 5,
+        "onset": {
+          "matched": 66,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9428571428571428,
+          "recall": 0.9850746268656716,
+          "f1": 0.9635036496350365
+        },
+        "pitch_onset": {
+          "matched": 64,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9142857142857143,
+          "recall": 0.9552238805970149,
+          "f1": 0.9343065693430657
+        },
+        "candidate_recall": 0.9552238805970149,
+        "octave_errors": 2,
+        "pitch_coverage": 0.9850746268656716,
+        "fingering": {
+          "correct": 54,
+          "compared": 65,
+          "labelled": 66,
+          "accuracy": 0.8307692307692308,
+          "coverage": 0.9848484848484849
+        },
+        "duration": {
+          "correct": 7,
+          "compared": 8,
+          "labelled": 8,
+          "offset_abs_error_us_sum": 654785,
+          "length_abs_error_us_sum": 649054,
+          "accuracy": 0.875,
+          "coverage": 1.0,
+          "offset_mae_us": 81848.125,
+          "length_mae_us": 81131.75
+        },
+        "onset_mae_us": 4908.181818181818,
+        "fingering_exact": {
+          "matched": 54,
+          "predicted": 70,
+          "references": 66,
+          "precision": null,
+          "recall": 0.8181818181818182,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 54,
+          "reference_changes_at_least": 13,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 17
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 52,
+        "pitch_only": 1,
+        "wrong_pitch": 2,
+        "wrong_fingering": 5,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 54,
+        "matched_known": 63
+      },
+      "review_points": 18,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 66,
+          "matched_pitch": 63,
+          "correct_pair": 54
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 10
+        }
+      }
+    },
+    "video_model_full_draft": {
+      "phrase": {
+        "clips": 5,
+        "onset": {
+          "matched": 66,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9428571428571428,
+          "recall": 0.9850746268656716,
+          "f1": 0.9635036496350365
+        },
+        "pitch_onset": {
+          "matched": 64,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9142857142857143,
+          "recall": 0.9552238805970149,
+          "f1": 0.9343065693430657
+        },
+        "candidate_recall": 0.9552238805970149,
+        "octave_errors": 2,
+        "pitch_coverage": 0.9850746268656716,
+        "fingering": {
+          "correct": 58,
+          "compared": 65,
+          "labelled": 66,
+          "accuracy": 0.8923076923076924,
+          "coverage": 0.9848484848484849
+        },
+        "duration": {
+          "correct": 7,
+          "compared": 8,
+          "labelled": 8,
+          "offset_abs_error_us_sum": 654785,
+          "length_abs_error_us_sum": 649054,
+          "accuracy": 0.875,
+          "coverage": 1.0,
+          "offset_mae_us": 81848.125,
+          "length_mae_us": 81131.75
+        },
+        "onset_mae_us": 4908.181818181818,
+        "fingering_exact": {
+          "matched": 58,
+          "predicted": 70,
+          "references": 66,
+          "precision": null,
+          "recall": 0.8787878787878788,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 58,
+          "reference_changes_at_least": 9,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 13
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 54,
+        "pitch_only": 1,
+        "wrong_pitch": 2,
+        "wrong_fingering": 3,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 58,
+        "matched_known": 63
+      },
+      "review_points": 18,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 66,
+          "matched_pitch": 63,
+          "correct_pair": 58
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 12
+        }
+      }
+    },
+    "video_model_roi_draft": {
+      "phrase": {
+        "clips": 5,
+        "onset": {
+          "matched": 66,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9428571428571428,
+          "recall": 0.9850746268656716,
+          "f1": 0.9635036496350365
+        },
+        "pitch_onset": {
+          "matched": 64,
+          "predicted": 70,
+          "references": 67,
+          "precision": 0.9142857142857143,
+          "recall": 0.9552238805970149,
+          "f1": 0.9343065693430657
+        },
+        "candidate_recall": 0.9552238805970149,
+        "octave_errors": 2,
+        "pitch_coverage": 0.9850746268656716,
+        "fingering": {
+          "correct": 58,
+          "compared": 65,
+          "labelled": 66,
+          "accuracy": 0.8923076923076924,
+          "coverage": 0.9848484848484849
+        },
+        "duration": {
+          "correct": 7,
+          "compared": 8,
+          "labelled": 8,
+          "offset_abs_error_us_sum": 654785,
+          "length_abs_error_us_sum": 649054,
+          "accuracy": 0.875,
+          "coverage": 1.0,
+          "offset_mae_us": 81848.125,
+          "length_mae_us": 81131.75
+        },
+        "onset_mae_us": 4908.181818181818,
+        "fingering_exact": {
+          "matched": 58,
+          "predicted": 70,
+          "references": 66,
+          "precision": null,
+          "recall": 0.8787878787878788,
+          "f1": null
+        },
+        "reference_edits": {
+          "fully_matching": 58,
+          "reference_changes_at_least": 9,
+          "extra_attacks_at_least": 4,
+          "note_actions_lower_bound": 13
+        },
+        "strong_notes": {
+          "pitch": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          },
+          "fingering": {
+            "correct": 0,
+            "wrong": 0,
+            "unverifiable": 0,
+            "precision": null,
+            "wilson95": null
+          }
+        },
+        "manual_review": {
+          "measured_clips": 0,
+          "decisions": null,
+          "elapsed_us": null,
+          "decisions_per_recorded_minute": null,
+          "review_seconds_per_recorded_minute": null
+        }
+      },
+      "unreviewed": {
+        "correct": 54,
+        "pitch_only": 1,
+        "wrong_pitch": 2,
+        "wrong_fingering": 3,
+        "extra": 0
+      },
+      "conditional": {
+        "correct": 58,
+        "matched_known": 63
+      },
+      "review_points": 18,
+      "position_choices": {
+        "multiple_playable_strings": {
+          "references": 66,
+          "matched_pitch": 63,
+          "correct_pair": 58
+        },
+        "repeated_on_different_strings": {
+          "references": 13,
+          "matched_pitch": 13,
+          "correct_pair": 12
+        }
+      }
+    }
+  },
+  "recordings": [
+    {
+      "id": "first",
+      "purpose": "regression",
+      "auto_polyphonic": false,
+      "modes": {
+        "audio_classic_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.004523399984464049,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_classic_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.008544099982827902,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_model_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.008657699974719435,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_full_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.011154900013934821,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_roi_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.012469700013753027,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_classic_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.007592700014356524,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_classic_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.003927299985662103,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_model_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.007992400031071156,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_full_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.004130400018766522,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_roi_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.0051867999718524516,
+          "correct_pairs": 2,
+          "reference_pairs": 2,
+          "matched_pitch_onsets": 2,
+          "reference_onsets": 2,
+          "predicted_onsets": 2,
+          "unreviewed": {
+            "correct": 2,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 2,
+              "matched_pitch": 2,
+              "correct_pair": 2
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "second",
+      "purpose": "regression",
+      "auto_polyphonic": false,
+      "modes": {
+        "audio_classic_only": {
+          "review_points": 1,
+          "recognition": "monophonic",
+          "search_seconds": 0.019333100004587322,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 10,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_classic_only": {
+          "review_points": 1,
+          "recognition": "monophonic",
+          "search_seconds": 0.02384480001637712,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 10,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_model_only": {
+          "review_points": 1,
+          "recognition": "monophonic",
+          "search_seconds": 0.03085429995553568,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 10,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_full_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.032477600034326315,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 11,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_roi_only": {
+          "review_points": 1,
+          "recognition": "monophonic",
+          "search_seconds": 0.034339699952397496,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 10,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_classic_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.022051500040106475,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 11,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_classic_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.06621259998064488,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 11,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_model_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.028198500047437847,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 11,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_full_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.021075099997688085,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 11,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_roi_draft": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.02367169997887686,
+          "correct_pairs": 11,
+          "reference_pairs": 11,
+          "matched_pitch_onsets": 11,
+          "reference_onsets": 11,
+          "predicted_onsets": 11,
+          "unreviewed": {
+            "correct": 11,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 11,
+              "matched_pitch": 11,
+              "correct_pair": 11
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "third",
+      "purpose": "development",
+      "auto_polyphonic": false,
+      "modes": {
+        "audio_classic_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.06493620004039258,
+          "correct_pairs": 19,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 18,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 12,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 19
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 8
+            }
+          }
+        },
+        "video_classic_only": {
+          "review_points": 6,
+          "recognition": "monophonic",
+          "search_seconds": 0.06820839998545125,
+          "correct_pairs": 22,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 20,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 9,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 22
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 9
+            }
+          }
+        },
+        "audio_model_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.08292849996360019,
+          "correct_pairs": 19,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 18,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 12,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 19
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 8
+            }
+          }
+        },
+        "video_model_full_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.10329210001509637,
+          "correct_pairs": 27,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 24,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 6,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 27
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 11
+            }
+          }
+        },
+        "video_model_roi_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.06974019994959235,
+          "correct_pairs": 26,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 23,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 7,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 26
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 11
+            }
+          }
+        },
+        "audio_classic_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.06009650003397837,
+          "correct_pairs": 26,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 25,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 5,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 26
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 10
+            }
+          }
+        },
+        "video_classic_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.08264190005138516,
+          "correct_pairs": 26,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 25,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 5,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 26
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 10
+            }
+          }
+        },
+        "audio_model_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.08473809994757175,
+          "correct_pairs": 26,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 25,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 5,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 26
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 10
+            }
+          }
+        },
+        "video_model_full_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.0630273999995552,
+          "correct_pairs": 30,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 27,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 3,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 30
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 12
+            }
+          }
+        },
+        "video_model_roi_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.11005529999965802,
+          "correct_pairs": 30,
+          "reference_pairs": 35,
+          "matched_pitch_onsets": 35,
+          "reference_onsets": 35,
+          "predicted_onsets": 35,
+          "unreviewed": {
+            "correct": 27,
+            "pitch_only": 0,
+            "wrong_pitch": 0,
+            "wrong_fingering": 3,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 35,
+              "matched_pitch": 35,
+              "correct_pair": 30
+            },
+            "repeated_on_different_strings": {
+              "references": 13,
+              "matched_pitch": 13,
+              "correct_pair": 12
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "four",
+      "purpose": "development",
+      "auto_polyphonic": false,
+      "modes": {
+        "audio_classic_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.05239560001064092,
+          "correct_pairs": 23,
+          "reference_pairs": 24,
+          "matched_pitch_onsets": 25,
+          "reference_onsets": 25,
+          "predicted_onsets": 25,
+          "unreviewed": {
+            "correct": 23,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 1,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 24,
+              "matched_pitch": 24,
+              "correct_pair": 23
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_classic_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.0616122999927029,
+          "correct_pairs": 23,
+          "reference_pairs": 24,
+          "matched_pitch_onsets": 25,
+          "reference_onsets": 25,
+          "predicted_onsets": 25,
+          "unreviewed": {
+            "correct": 23,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 1,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 24,
+              "matched_pitch": 24,
+              "correct_pair": 23
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_model_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.04462110000895336,
+          "correct_pairs": 23,
+          "reference_pairs": 24,
+          "matched_pitch_onsets": 25,
+          "reference_onsets": 25,
+          "predicted_onsets": 25,
+          "unreviewed": {
+            "correct": 23,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 1,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 24,
+              "matched_pitch": 24,
+              "correct_pair": 23
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_full_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.04815190000226721,
+          "correct_pairs": 24,
+          "reference_pairs": 24,
+          "matched_pitch_onsets": 25,
+          "reference_onsets": 25,
+          "predicted_onsets": 25,
+          "unreviewed": {
+            "correct": 24,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 24,
+              "matched_pitch": 24,
+              "correct_pair": 24
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_roi_only": {
+          "review_points": 0,
+          "recognition": "monophonic",
+          "search_seconds": 0.056338700000196695,
+          "correct_pairs": 24,
+          "reference_pairs": 24,
+          "matched_pitch_onsets": 25,
+          "reference_onsets": 25,
+          "predicted_onsets": 25,
+          "unreviewed": {
+            "correct": 24,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 24,
+              "matched_pitch": 24,
+              "correct_pair": 24
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "bass-pick",
+      "purpose": "regression",
+      "auto_polyphonic": false,
+      "modes": {
+        "audio_classic_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.04391010000836104,
+          "correct_pairs": 0,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 14,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 14,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 14,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_classic_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.045122799987439066,
+          "correct_pairs": 12,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 14,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 12,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 2,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 14,
+              "correct_pair": 12
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_model_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.04156819998752326,
+          "correct_pairs": 0,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 15,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 14,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 15,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_full_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.041238500038161874,
+          "correct_pairs": 13,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 15,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 12,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 2,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 15,
+              "correct_pair": 13
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_roi_only": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.045604399987496436,
+          "correct_pairs": 15,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 15,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 14,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 15,
+              "correct_pair": 15
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_classic_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.046377999999094754,
+          "correct_pairs": 14,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 14,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 14,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 14,
+              "correct_pair": 14
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_classic_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.04222270002355799,
+          "correct_pairs": 14,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 14,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 14,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 14,
+              "correct_pair": 14
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "audio_model_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.04338990000542253,
+          "correct_pairs": 15,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 15,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 14,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 15,
+              "correct_pair": 15
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_full_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.04402570001548156,
+          "correct_pairs": 15,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 15,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 14,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 15,
+              "correct_pair": 15
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        },
+        "video_model_roi_draft": {
+          "review_points": 5,
+          "recognition": "monophonic",
+          "search_seconds": 0.04946680000284687,
+          "correct_pairs": 15,
+          "reference_pairs": 18,
+          "matched_pitch_onsets": 15,
+          "reference_onsets": 18,
+          "predicted_onsets": 21,
+          "unreviewed": {
+            "correct": 14,
+            "pitch_only": 0,
+            "wrong_pitch": 2,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 18,
+              "matched_pitch": 15,
+              "correct_pair": 15
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "bass-finger",
+      "purpose": "regression",
+      "auto_polyphonic": false,
+      "modes": {
+        "audio_classic_only": {
+          "review_points": 7,
+          "recognition": "monophonic",
+          "search_seconds": 0.014496699965093285,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 6,
+              "pitch_onset_matches": 6,
+              "predicted_attacks": 11
+            }
+          ]
+        },
+        "video_classic_only": {
+          "review_points": 7,
+          "recognition": "monophonic",
+          "search_seconds": 0.05281160003505647,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 6,
+              "pitch_onset_matches": 6,
+              "predicted_attacks": 11
+            }
+          ]
+        },
+        "audio_model_only": {
+          "review_points": 8,
+          "recognition": "monophonic",
+          "search_seconds": 0.013531800010241568,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 7,
+              "pitch_onset_matches": 7,
+              "predicted_attacks": 12
+            }
+          ]
+        },
+        "video_model_full_only": {
+          "review_points": 8,
+          "recognition": "monophonic",
+          "search_seconds": 0.013641600031405687,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 7,
+              "pitch_onset_matches": 7,
+              "predicted_attacks": 12
+            }
+          ]
+        },
+        "video_model_roi_only": {
+          "review_points": 8,
+          "recognition": "monophonic",
+          "search_seconds": 0.013433500018436462,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 7,
+              "pitch_onset_matches": 7,
+              "predicted_attacks": 12
+            }
+          ]
+        },
+        "audio_classic_draft": {
+          "review_points": 7,
+          "recognition": "monophonic",
+          "search_seconds": 0.016923499992117286,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 6,
+              "pitch_onset_matches": 6,
+              "predicted_attacks": 11
+            }
+          ]
+        },
+        "video_classic_draft": {
+          "review_points": 7,
+          "recognition": "monophonic",
+          "search_seconds": 0.0126452999538742,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 6,
+              "pitch_onset_matches": 6,
+              "predicted_attacks": 11
+            }
+          ]
+        },
+        "audio_model_draft": {
+          "review_points": 8,
+          "recognition": "monophonic",
+          "search_seconds": 0.015032099967356771,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 7,
+              "pitch_onset_matches": 7,
+              "predicted_attacks": 12
+            }
+          ]
+        },
+        "video_model_full_draft": {
+          "review_points": 8,
+          "recognition": "monophonic",
+          "search_seconds": 0.015489800018258393,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 7,
+              "pitch_onset_matches": 7,
+              "predicted_attacks": 12
+            }
+          ]
+        },
+        "video_model_roi_draft": {
+          "review_points": 8,
+          "recognition": "monophonic",
+          "search_seconds": 0.017701599979773164,
+          "correct_pairs": 0,
+          "reference_pairs": 0,
+          "matched_pitch_onsets": 1,
+          "reference_onsets": 1,
+          "predicted_onsets": 1,
+          "unreviewed": {
+            "correct": 0,
+            "pitch_only": 1,
+            "wrong_pitch": 0,
+            "wrong_fingering": 0,
+            "extra": 0
+          },
+          "position_choices": {
+            "multiple_playable_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            },
+            "repeated_on_different_strings": {
+              "references": 0,
+              "matched_pitch": 0,
+              "correct_pair": 0
+            }
+          },
+          "partial_annotations": [
+            {
+              "reviewed_attacks": 9,
+              "onset_matches": 7,
+              "pitch_onset_matches": 7,
+              "predicted_attacks": 12
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chord_audio_api": {
+    "scope": "Reference chords compared in chronological order; no independently labelled onset times. Correct GP is scored after inference.",
+    "recordings": [
+      {
+        "id": "five",
+        "video_sha256": "e272fdc2a2fd08cb3b3a0fa1a5b7d463f53d05c2caa57425e0ad82676ce4061e",
+        "reference_gp_sha256": "d0df6ecd35f4a301d4101c83e39d78301f68d93cf6a1fe9ce1fc9b56f7cae331",
+        "classical": {
+          "reference_groups": 8,
+          "predicted_groups": 2,
+          "reference_notes": 42,
+          "predicted_notes": 2,
+          "correct_pitches": 2,
+          "correct_pairs": 2,
+          "fully_correct_groups": 0,
+          "minimum_note_changes": 40
+        },
+        "local_model": {
+          "reference_groups": 8,
+          "predicted_groups": 8,
+          "reference_notes": 42,
+          "predicted_notes": 38,
+          "correct_pitches": 38,
+          "correct_pairs": 38,
+          "fully_correct_groups": 5,
+          "minimum_note_changes": 4
+        },
+        "review_points": 3,
+        "gp_roundtrip": true
+      },
+      {
+        "id": "six",
+        "video_sha256": "f8bcd80fb0ebcd6930d5bb1c598c3aed1d602eae3f8448d587a4278ce64b7f1d",
+        "reference_gp_sha256": "f3fcbdce5e2df461a0090a4e0170b296998c6990067460fd4dce985395fdd4a9",
+        "classical": {
+          "reference_groups": 2,
+          "predicted_groups": 1,
+          "reference_notes": 8,
+          "predicted_notes": 1,
+          "correct_pitches": 1,
+          "correct_pairs": 1,
+          "fully_correct_groups": 0,
+          "minimum_note_changes": 7
+        },
+        "local_model": {
+          "reference_groups": 2,
+          "predicted_groups": 2,
+          "reference_notes": 8,
+          "predicted_notes": 6,
+          "correct_pitches": 6,
+          "correct_pairs": 6,
+          "fully_correct_groups": 1,
+          "minimum_note_changes": 2
+        },
+        "review_points": 2,
+        "gp_roundtrip": true
+      }
+    ]
+  },
+  "actual_runtime": {
+    "second": {
+      "first": {
+        "seconds": 52.104,
+        "tracking": "created",
+        "audio": {
+          "status": "ready",
+          "model": "basic-pitch-0.4.0",
+          "model_sha256": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+          "algorithm": "local-model-evidence-9.2",
+          "cache_hit": false
+        },
+        "hand": {
+          "algorithm": "local-model-evidence-9.2",
+          "status": "ready",
+          "model": "mediapipe-hand-0.10.32",
+          "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+          "cache_hit": false,
+          "detector": "mediapipe",
+          "warnings": [
+            "Положение пальцев используется для оценки расположения руки и ладов."
+          ],
+          "summary": {
+            "frames": 127,
+            "visible_frames": 80,
+            "contact_possible_frames": 0,
+            "contact_confirmed_frames": 0
+          }
+        },
+        "detector": "mediapipe",
+        "notes": 11,
+        "review_points": 0,
+        "recognition": "monophonic"
+      },
+      "repeat": {
+        "seconds": 0.438,
+        "tracking": "reused",
+        "audio": {
+          "status": "ready",
+          "model": "basic-pitch-0.4.0",
+          "model_sha256": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+          "algorithm": "local-model-evidence-9.2",
+          "cache_hit": true
+        },
+        "hand": {
+          "algorithm": "local-model-evidence-9.2",
+          "status": "ready",
+          "model": "mediapipe-hand-0.10.32",
+          "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+          "cache_hit": true,
+          "detector": "mediapipe",
+          "warnings": [
+            "Положение пальцев используется для оценки расположения руки и ладов."
+          ],
+          "summary": {
+            "frames": 127,
+            "visible_frames": 80,
+            "contact_possible_frames": 0,
+            "contact_confirmed_frames": 0
+          }
+        },
+        "detector": "mediapipe",
+        "notes": 11,
+        "review_points": 0,
+        "recognition": "monophonic"
+      },
+      "missing_models": {
+        "seconds": 0.373,
+        "tracking": "reused",
+        "audio": {
+          "status": "unavailable",
+          "reason": "Локальная модель Basic Pitch не настроена"
+        },
+        "hand": {
+          "status": "unavailable",
+          "reason": "Локальная модель MediaPipe не настроена"
+        },
+        "detector": null,
+        "notes": 11,
+        "review_points": 0,
+        "recognition": "monophonic"
+      }
+    },
+    "six": {
+      "calibration": {
+        "fret_span": [
+          3,
+          18
+        ],
+        "fit_rms_px": 1.9771842923904706,
+        "max_check_error_px": 4.886788965630437
+      },
+      "without_calibration": {
+        "seconds": 9.874,
+        "video_status": "needs_calibration",
+        "audio": {
+          "status": "ready",
+          "model": "basic-pitch-0.4.0",
+          "model_sha256": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+          "algorithm": "local-model-evidence-9.2",
+          "cache_hit": false
+        },
+        "hand": {},
+        "recognition": "polyphonic",
+        "status": "provisional",
+        "note_count": 6,
+        "review_points": 2,
+        "attack_groups": 2,
+        "metrics": {
+          "reference_groups": 2,
+          "predicted_groups": 2,
+          "reference_notes": 8,
+          "predicted_notes": 6,
+          "correct_pitches": 6,
+          "correct_pairs": 6,
+          "fully_correct_groups": 1,
+          "minimum_note_changes": 2
+        }
+      },
+      "calibrated": {
+        "seconds": 55.579,
+        "video_status": "created",
+        "audio": {
+          "status": "ready",
+          "model": "basic-pitch-0.4.0",
+          "model_sha256": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+          "algorithm": "local-model-evidence-9.2",
+          "cache_hit": true
+        },
+        "hand": {
+          "algorithm": "local-model-evidence-9.2",
+          "status": "ready",
+          "model": "mediapipe-hand-0.10.32",
+          "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+          "cache_hit": false,
+          "detector": "mediapipe",
+          "warnings": [
+            "Положение пальцев используется для оценки расположения руки и ладов."
+          ],
+          "summary": {
+            "frames": 166,
+            "visible_frames": 55,
+            "contact_possible_frames": 55,
+            "contact_confirmed_frames": 0
+          }
+        },
+        "recognition": "polyphonic",
+        "status": "provisional",
+        "note_count": 6,
+        "review_points": 2,
+        "attack_groups": 2,
+        "metrics": {
+          "reference_groups": 2,
+          "predicted_groups": 2,
+          "reference_notes": 8,
+          "predicted_notes": 6,
+          "correct_pitches": 6,
+          "correct_pairs": 6,
+          "fully_correct_groups": 1,
+          "minimum_note_changes": 2
+        }
+      },
+      "repeat": {
+        "seconds": 0.49,
+        "video_status": "reused",
+        "audio": {
+          "status": "ready",
+          "model": "basic-pitch-0.4.0",
+          "model_sha256": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+          "algorithm": "local-model-evidence-9.2",
+          "cache_hit": true
+        },
+        "hand": {
+          "algorithm": "local-model-evidence-9.2",
+          "status": "ready",
+          "model": "mediapipe-hand-0.10.32",
+          "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+          "cache_hit": true,
+          "detector": "mediapipe",
+          "warnings": [
+            "Положение пальцев используется для оценки расположения руки и ладов."
+          ],
+          "summary": {
+            "frames": 166,
+            "visible_frames": 55,
+            "contact_possible_frames": 55,
+            "contact_confirmed_frames": 0
+          }
+        },
+        "recognition": "polyphonic",
+        "status": "provisional",
+        "note_count": 6,
+        "review_points": 2,
+        "attack_groups": 2,
+        "metrics": {
+          "reference_groups": 2,
+          "predicted_groups": 2,
+          "reference_notes": 8,
+          "predicted_notes": 6,
+          "correct_pitches": 6,
+          "correct_pairs": 6,
+          "fully_correct_groups": 1,
+          "minimum_note_changes": 2
+        }
+      }
+    }
+  },
+  "tabcnn_probe": {
+    "scope": "Known predicted audio attack groups, mean log-probability on 70..220 ms after attack. String layout low to high; no independent onset or upstream numeric parity. Two preset CQT fmin variants; no reference used during inference.",
+    "model_sha256": "8d9ce59157bdab37fb4816d32d7f29f3da0cdbf3c7876707c819af4d1f88e6b7",
+    "recordings": [
+      {
+        "id": "five",
+        "metrics": {
+          "original": {
+            "reference_groups": 8,
+            "predicted_groups": 8,
+            "reference_notes": 42,
+            "predicted_notes": 20,
+            "correct_pitches": 0,
+            "correct_pairs": 0,
+            "fully_correct_groups": 0,
+            "minimum_note_changes": 42
+          },
+          "half_step": {
+            "reference_groups": 8,
+            "predicted_groups": 8,
+            "reference_notes": 42,
+            "predicted_notes": 29,
+            "correct_pitches": 21,
+            "correct_pairs": 17,
+            "fully_correct_groups": 0,
+            "minimum_note_changes": 25
+          }
+        }
+      },
+      {
+        "id": "six",
+        "metrics": {
+          "original": {
+            "reference_groups": 2,
+            "predicted_groups": 2,
+            "reference_notes": 8,
+            "predicted_notes": 4,
+            "correct_pitches": 0,
+            "correct_pairs": 0,
+            "fully_correct_groups": 0,
+            "minimum_note_changes": 8
+          },
+          "half_step": {
+            "reference_groups": 2,
+            "predicted_groups": 2,
+            "reference_notes": 8,
+            "predicted_notes": 5,
+            "correct_pitches": 5,
+            "correct_pairs": 5,
+            "fully_correct_groups": 1,
+            "minimum_note_changes": 3
+          }
+        }
+      }
+    ]
+  },
+  "verification": {
+    "python_targeted": {
+      "passed": 106,
+      "warnings": 1
+    },
+    "final_tracking_recheck": {
+      "passed": 1
+    },
+    "node_gp_adapter": {
+      "passed": 13
+    },
+    "playwright_e2e": {
+      "passed": 4
+    },
+    "typecheck": "passed",
+    "build": "passed",
+    "ruff_changed_files": "passed",
+    "playwright_mcp": "video preview controls verified",
+    "chrome_devtools_mcp": "local-models HTTP 200; favicon HTTP 404; initial diagnostics requests pending"
+  }
+}

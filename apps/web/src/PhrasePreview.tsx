@@ -1,21 +1,22 @@
 import {useEffect,useRef,useState} from 'react';
 import {Score,type TabApi} from './Score';
-import {API,api,jsonPost,pitch,seconds,timeBeat,type Project} from './types';
+import {API,api,jsonPost,pitch,seconds,timeBeat,type Project,type RecognitionModels} from './types';
 
 type Position={midi:number;string:number;fret:number};
 export type PhraseChoice=Position&{observation_id:string};
-export type PhraseDecision={observation_id:string;choice:Position|null};
+export type PhraseDecision={observation_id:string;choice:Position|null;omit?:boolean};
 export type PhrasePoint={
   observation_id:string; onset_us:number; offset_us:number; selected:Position|null;
-  reasons:('pitch'|'hand_position'|'missing')[]; alternatives:Position[];
+  reasons:('pitch'|'hand_position'|'missing'|'model_weak')[]; alternatives:Position[];
 };
 export type PhrasePreviewData={
   score_json:string;gp_base64:string;preview_id?:string;note_count:number;excluded_count:number;bar_count:number;
   subdivision:number;bpm:number;tempo_source:'estimated'|'manual'|'fallback'|'project';
   anchors:Project['anchors'];addresses:Record<string,number>;review_points:PhrasePoint[];
-  version:string;reviewed:string[];choices:PhraseChoice[];project_revision?:number;project?:Project;
+  version:string;reviewed:string[];choices:PhraseChoice[];omitted?:string[];project_revision?:number;project?:Project;
   start_us:number;end_us:number;track_index:number;tempo:Project['score']['tempo'];
   can_apply?:boolean;apply_error?:string|null;replaced_count?:number;target_track?:string;
+  models?:RecognitionModels;recognition?:string;
 };
 type PreparedVideo=PhrasePreviewData&{status:'prepared';preview_id:string;name:string;tuning:string;requested_bpm:number|null};
 type PublishedVideo={status:'committed';preview_id:string;project_id:string;version:string};
@@ -43,6 +44,8 @@ export function PhraseScore({preview,time,onSeek,onApi}:{preview:PhrasePreviewDa
     <div className="phraseSummary" role="status">
       <span>{preview.note_count} нот · {preview.bar_count} такт(а) · 4/4 · {preview.bpm} BPM ({tempo})</span>
       <span>Начало в записи {seconds(phraseStart(preview))} с{preview.excluded_count>0&&` · пропущено наблюдений: ${preview.excluded_count}`}</span>
+      {preview.models?.audio?.status==='ready'&&<span>Basic Pitch · {preview.recognition==='polyphonic'?'аккорды и двойные ноты':'одиночные ноты'}</span>}
+      {preview.models?.audio?.status==='unavailable'&&<span>{preview.models.audio.reason||'Локальная модель недоступна'}. Использован классический анализ.</span>}
     </div>
     {error&&<p role="alert">{error}</p>}
     <div className="scoreScroll">
@@ -57,7 +60,7 @@ function positionLabel(position:Position){
 }
 
 const reasonLabels={pitch:'Высота неоднозначна',hand_position:'Положение руки расходится с выбранным ладом',
-  missing:'Слышна атака, для неё не выбрана нота'};
+  missing:'Слышна атака, для неё не выбрана нота',model_weak:'Модель выделила слабую составляющую аккорда'};
 
 export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
   preview:PhrasePreviewData;onSeek:(time:number)=>void;
@@ -77,14 +80,15 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
   const point=queue[index];
   const locked=disabled||saving;
   const adjustment=choices.find(c=>c.observation_id===point?.observation_id);
+  const isOmitted=!!point&&!!preview.omitted?.includes(point.observation_id);
   const choose=(next:PhrasePoint)=>{
     setCurrent(next.observation_id);setSelected('');setError('');onSeek(next.onset_us/1e6);
   };
-  const decide=async(alternative?:Position)=>{
+  const decide=async(alternative?:Position,omit=false)=>{
     if(!point||locked||savingRef.current)return;
     savingRef.current=true;setSaving(true);setError('');
     try{
-      await onChange({observation_id:point.observation_id,choice:alternative||null});
+      await onChange({observation_id:point.observation_id,choice:alternative||null,...(omit?{omit:true}:{})});
       setSelected('');
     }catch(e){setError((e as Error).message);}
     finally{savingRef.current=false;setSaving(false);}
@@ -104,7 +108,7 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
         <button type="button" className="secondary" disabled={locked} onClick={()=>onListen(point)}>Прослушать место</button>
       </div>
       <small>{point.reasons.map(reason=>reasonLabels[reason]).join(' · ')}</small>
-      {(adjustment||point.selected)&&<strong>{positionLabel((adjustment||point.selected)!)}</strong>}
+      {isOmitted?<strong>Нота исключена</strong>:(adjustment||point.selected)&&<strong>{positionLabel((adjustment||point.selected)!)}</strong>}
       <div className="phraseReviewActions">
         {!!point.alternatives.length&&<>
           <label>Вариант<select aria-label="Вариант в предпросмотре" value={selected} disabled={locked} onChange={e=>setSelected(e.target.value)}>
@@ -112,10 +116,11 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
             {point.alternatives.map((option,i)=><option key={i} value={i}>{positionLabel(option)}</option>)}
           </select></label>
           <button type="button" className="primary" disabled={locked||selected===''}
-            onClick={()=>void decide(point.alternatives[Number(selected)])}>Заменить в предпросмотре</button>
+            onClick={()=>void decide(point.alternatives[Number(selected)])}>{point.selected?'Заменить в предпросмотре':'Добавить ноту'}</button>
         </>}
+        {point.selected&&!isOmitted&&<button type="button" className="secondary" disabled={locked} onClick={()=>void decide(undefined,true)}>Убрать ноту</button>}
         <button type="button" className="secondary" disabled={locked}
-          onClick={()=>void decide()}>{adjustment?'Вернуть исходный вариант':point.selected?'Оставить вариант':'Отметить просмотренным'}</button>
+          onClick={()=>void decide()}>{isOmitted?'Вернуть ноту':adjustment?'Вернуть исходный вариант':point.selected?'Оставить вариант':'Отметить просмотренным'}</button>
       </div>
     </>}
     {!!preview.excluded_count&&<small>Вне табулатуры осталось наблюдений: {preview.excluded_count}. Их можно сверить по исходной записи.</small>}
@@ -132,6 +137,9 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
   const [file,setFile]=useState<File|null>(null);
   const [tuning,setTuning]=useState('standard');
   const [bpm,setBpm]=useState('');
+  const [models,setModels]=useState({audio:false,hand:false}),[localModels,setLocalModels]=useState(()=>localStorage.getItem('localRecognitionModels')==='true');
+  const [recognition,setRecognition]=useState('auto');
+  useEffect(()=>{let disposed=false;void api<{audio:boolean;hand:boolean}>('/local-models').then(v=>{if(!disposed)setModels(v);}).catch(()=>{});return()=>{disposed=true;};},[]);
   const [result,setResult]=useState<VideoResult|null>(null);
   const [time,setTime]=useState(0);
   const [pending,setPending]=useState(!!identifier);
@@ -160,7 +168,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     active.current=true;setPending(true);setError('');setTime(0);
     try{
       if(file.size>128*1024*1024)throw Error('MP4 больше 128 МиБ');
-      const query=new URLSearchParams({tuning,name:file.name});
+      const query=new URLSearchParams({tuning,name:file.name,local_models:String(localModels&&models.audio),recognition:localModels&&models.audio?recognition:'auto'});
       if(bpm)query.set('bpm',bpm);
       const uploaded=await api<PreparedVideo>(`/recording-preview?${query}`,{
         method:'POST',headers:{'Content-Type':'video/mp4'},body:file,
@@ -183,7 +191,8 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
         const saved=await api<VideoResult>(path);setResult(saved);
         if(saved.status==='prepared'&&saved.reviewed.includes(decision.observation_id)){
           const choice=saved.choices.find(c=>c.observation_id===decision.observation_id);
-          if(decision.choice?choice?.midi===decision.choice.midi&&choice.string===decision.choice.string&&choice.fret===decision.choice.fret:!choice)return;
+          const omitted=!!saved.omitted?.includes(decision.observation_id);
+          if(decision.omit?omitted:!omitted&&(decision.choice?choice?.midi===decision.choice.midi&&choice.string===decision.choice.string&&choice.fret===decision.choice.fret:!choice))return;
         }
       }catch{/* Keep the operation ID for a retry. */}
       throw e;
@@ -238,7 +247,10 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     {expanded&&<div className="audioDraftBody">
       {!identifier&&<>
         <label>Запись MP4<input type="file" accept=".mp4,video/mp4" disabled={locked} onChange={e=>{setFile(e.target.files?.[0]||null);setError('');}}/></label>
-        <small>До 120 секунд и 128 МиБ. Одиночные ноты распознаются по звуку видео. Кадры можно использовать после калибровки грифа в проекте.</small>
+        <small>До 120 секунд и 128 МиБ. После открытия проекта разметьте гриф во вкладке «Гриф» для уточнения аппликатуры по кадрам.</small>
+        <label className="check"><input type="checkbox" aria-label="Локальная модель для видео" checked={localModels&&models.audio} disabled={locked||!models.audio} onChange={e=>{setLocalModels(e.target.checked);localStorage.setItem('localRecognitionModels',String(e.target.checked));if(!e.target.checked)setRecognition('auto');}}/>Локальная модель Basic Pitch</label>
+        {!models.audio&&<small>Модель Basic Pitch недоступна. Доступно распознавание одиночных нот.</small>}
+        {localModels&&models.audio&&<label>Тип исполнения<select aria-label="Тип исполнения видео" value={recognition} disabled={locked} onChange={e=>setRecognition(e.target.value)}><option value="auto">Автоматически</option><option value="mono">Одиночные ноты</option><option value="chords">Аккорды и двойные ноты</option></select></label>}
         <div className="audioDraftFields">
           <label>Строй<select value={tuning} disabled={locked} onChange={e=>setTuning(e.target.value)}>
             <option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option>

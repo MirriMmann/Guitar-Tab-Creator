@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {API,api,jsonPost,pitch,seconds} from './types';
-import type {Asset,Job,Project} from './types';
+import type {Asset,Job,Project,RecognitionModels} from './types';
 import {HandRanges} from './HandRanges';
 import {useNeckTracking} from './NeckGeometry';
 import {TechniqueCandidate} from './TechniqueCandidate';
@@ -41,11 +41,11 @@ type Candidate={
 type VisualContact={status:'unknown'|'possible';occluded_strings:number[];candidates?:{string:number;physical_fret:number}[];time_us?:number};
 type Fusion={mode?:string;video_asset_id?:string;automatic_hand?:{summary:{frames:number;visible_frames:number;contact_confirmed_frames:number;contact_possible_frames?:number};cache_hit:boolean};visual_segments:number;segments:{event_id:string;onset_us:number;path_conflict:boolean;visual:{reason:string;weight:number;window?:'attack'|'sustain';conflict?:boolean;contact?:VisualContact};candidates:Candidate[]}[];paths:{cost:number;steps:{candidate_index:number;transition_cost?:number}[]}[]};
 type RecordingPhrase={
-  status:string;
+  status:string;recognition?:string;
   notes:{observation_id:string;source_event_id:string|null;onset_us:number;midi:number;string:number;fret:number}[];
   excluded:{observation_id:string;reason:string}[];
 };
-type Analysis={transcription?:RecordingPhrase;range?:{start_us:number;end_us:number};id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
+type Analysis={models?:RecognitionModels;video_status?:{status:string;reason?:string};transcription?:RecordingPhrase;range?:{start_us:number;end_us:number};id:string;project_id:string;asset_id:string;performance_view?:PerformanceView;stale:boolean;input_revision:number;warnings:string[];config:{profile:string;alignment:string;fmin:number;fmax:number;a4:number};fusion?:Fusion;proposals:Proposal[];matches:{event_id:string;onset_us:number;offset_us:number;midi:number}[];features:{frames:Frame[];start_us:number;step_us:number;spectrogram:number[][];spectrogram_step_us:number;tuning_cents:number|null;cache_hit:boolean;preprocess:{pitch_scale:number};channel:{selected:number|string};warnings:string[]};alignment:{matched:number;unmatched:number;observations:number;synchronization?:SyncDiagnostics}};
 const labels:Record<string,string>={pitch:'Высота',fingering:'Аппликатура',timing:'Начало в записи',sync_anchor:'Якорь первой атаки',sync_map:'Привязка всей фразы',unmatched:'Нет соответствия',extra_audio:'Дополнительный звук',technique:'Техника'};
 
 function backgroundGap(p:Proposal){
@@ -88,12 +88,12 @@ function disputedSpots(analysis:Analysis){
   return spots.sort((a,b)=>a.timeUs-b.timeUs);
 }
 
-export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId,picture,reviewPlayback,onPlayReview,onStopReview,onPhraseAnalysis,phrasePreviewReady}:{
+export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,onCommand,onSeek,onError,guided,onExitGuided,selectedEventId,picture,reviewPlayback,onPlayReview,onStopReview,onPhraseAnalysis,phrasePreviewReady,onOpenGeometry}:{
   selectedEventId:string;guided:boolean;phrasePreviewReady:boolean;onExitGuided:()=>void;project:Project;asset:Asset|undefined;
   job:Job|null;busy:boolean;revisionPending:boolean;time:number;onJob:(job:Job)=>void;
   onCommand:(kind:string,payload:unknown)=>Promise<Project|undefined>;onSeek:(time:number,eventId?:string)=>void;
   onError:(message:string)=>void;picture:Asset|undefined;reviewPlayback:ReviewPlayback|null;
-  onPlayReview:(excerpt:ReviewPlayback)=>Promise<void>;onStopReview:()=>void;onPhraseAnalysis:(id:string)=>void;
+  onPlayReview:(excerpt:ReviewPlayback)=>Promise<void>;onStopReview:()=>void;onPhraseAnalysis:(id:string)=>void;onOpenGeometry:()=>void;
 }){
   const [result,setResult]=useState<Analysis|null>(null),[profile,setProfile]=useState('mono-clean'),[mode,setMode]=useState('order'),[channel,setChannel]=useState('auto'),[speedPitch,setSpeedPitch]=useState('preserved');
   const [filter,setFilter]=useState(guided?'disputed':'pending'),[running,setRunning]=useState(false),[history,setHistory]=useState<{id:string;created_at:string}[]>([]);
@@ -104,8 +104,11 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   const [repeat,setRepeat]=useState(false);
   const [draftReview,setDraftReview]=useState(false);
   const changeFilter=(next:string)=>{onStopReview();setFilter(next);setCursor(null);};
-  const [fusionMode,setFusionMode]=useState('off'),[videoId,setVideoId]=useState('');
-  const videos=project.assets.filter(a=>a.has_video&&a.status==='ready'),video=videos.find(a=>a.id===videoId)||videos[0];
+  const [fusionMode,setFusionMode]=useState('auto'),[videoId,setVideoId]=useState('');
+  const [models,setModels]=useState({audio:false,hand:false}),[localModels,setLocalModels]=useState(()=>localStorage.getItem('localRecognitionModels')==='true');
+  const [recognition,setRecognition]=useState('auto');
+  useEffect(()=>{let disposed=false;void api<{audio:boolean;hand:boolean}>('/local-models').then(v=>{if(!disposed)setModels(v);}).catch(()=>{});return()=>{disposed=true;};},[]);
+  const videos=project.assets.filter(a=>a.has_video&&a.status==='ready'),video=videos.find(a=>a.id===videoId)||videos.find(a=>a.id===picture?.id)||videos.find(a=>a.id===asset?.id)||videos[0];
   const neck=useNeckTracking(project,video,job,onError);
   const currentProject=useRef(project.id),request=useRef(0);currentProject.current=project.id;
   const load=async(id:string)=>{const order=++request.current;try{const value=await api<Analysis>(`/projects/${project.id}/analyses/${id}?performance=true`);if(currentProject.current===project.id&&order===request.current)setResult(value);}catch(e){if(currentProject.current===project.id)onError(String(e));}};
@@ -116,7 +119,7 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
   const active=!!job&&['queued','running'].includes(job.status);
   // A valid historical analysis can belong to another locally selected recording.
   const sameRecording=!!result&&result.project_id===project.id&&!!asset&&result.asset_id===asset.id;
-  const phraseId=sameRecording&&!result?.stale&&result?.transcription?.notes.length?result.id:'';
+  const phraseId=sameRecording&&!result?.stale&&result?.transcription?.status==='provisional'&&result.transcription.notes.length?result.id:'';
   useEffect(()=>{onPhraseAnalysis(phraseId);return()=>onPhraseAnalysis('');},[phraseId,onPhraseAnalysis]);
   useEffect(()=>setDraftReview(false),[phraseId,guided]);
   const showDraftReview=!guided||!phrasePreviewReady||draftReview;
@@ -175,24 +178,28 @@ export function AudioReview({project,asset,job,busy,revisionPending,time,onJob,o
     onStopReview();
     setSeen(previous=>({analysisId:result.id,ids:[...(previous?.analysisId===result.id?previous.ids:[]),spot.id]}));
   };
-  const start=async()=>{if(!asset||revisionPending)return;setRunning(true);try{onJob(await api<Job>(`/projects/${project.id}/analyze`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID(),config:{profile,alignment:mode,channel,speed_pitch:speedPitch,fusion:fusionMode,tracking_id:fusionMode!=='off'?neck.result?.id:null,techniques}})));}catch(e){onError((e as Error).message);}finally{setRunning(false);}};
-  return <section className="audioReview settingsPanel"><span className="eyebrow accent">ЗВУК + ЧЕРНОВИК</span><h3>Аудиосверка</h3><p>Анализ выбранного участка. Предложения применяются после вашего подтверждения; струна и лад требуют отдельного выбора.</p>
+  const start=async()=>{if(!asset||revisionPending)return;setRunning(true);try{onJob(await api<Job>(`/projects/${project.id}/analyze`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID(),config:{profile,alignment:mode,channel,speed_pitch:speedPitch,fusion:fusionMode,tracking_id:fusionMode!=='off'?neck.result?.id:null,video_asset_id:video?.id??null,local_models:localModels&&(models.audio||models.hand),recognition:localModels&&models.audio?recognition:'auto',techniques}})));}catch(e){onError((e as Error).message);}finally{setRunning(false);}};
+  return <section className="audioReview settingsPanel"><span className="eyebrow accent">ЗВУК + ЧЕРНОВИК</span><h3>Аудиосверка</h3><p>Анализ выбранного участка. Результат объединяет услышанные ноты и доступные видеосвидетельства. Спорные места можно проверить в предпросмотре партии.</p>
     {guided&&<section className="guidedFlow" aria-label="Пошаговая сверка"><div className="guidedHeading"><strong>Пошаговая сверка</strong><button type="button" className="secondary" onClick={onExitGuided}>Обычный режим</button></div><p role="status">{!asset?'Добавьте запись со звуком.':active||running?'Идёт анализ участка.':!result?'Проверьте тип записи и черновика, затем запустите анализ.':!sameRecording?'Выберите запись этого анализа во вкладке «Файлы» или запустите новый анализ.':result.stale?'Запись или черновик изменились. Повторите анализ.':phrasePreviewReady&&!draftReview?'Проверьте спорные места под распознанной партией.':pending.length||remainingDisputes.length?'Прослушайте спорные места по одному. Решение остаётся за вами.':'Проверка предложений завершена. Прослушайте результат перед экспортом.'}</p></section>}
     <div className="formGrid"><label>Запись<select aria-label="Профиль аудио" value={profile} onChange={e=>setProfile(e.target.value)}><option value="mono-clean">Гитара / бас без фонограммы</option><option value="mix">С фонограммой</option></select></label><label>Черновик<select aria-label="Режим выравнивания" value={mode} onChange={e=>setMode(e.target.value)}><option value="order">Доверять порядку нот</option><option value="rhythm">Ритм примерно верный</option></select></label></div>
+    <label className="check"><input type="checkbox" aria-label="Локальные модели" checked={localModels&&(models.audio||models.hand)} disabled={!models.audio&&!models.hand||active||busy} onChange={e=>{setLocalModels(e.target.checked);localStorage.setItem('localRecognitionModels',String(e.target.checked));if(!e.target.checked)setRecognition('auto');}}/>Локальные модели (Basic Pitch / MediaPipe)</label>
+    {(!models.audio||!models.hand)&&<small>{models.audio?'Доступна звуковая модель Basic Pitch.':models.hand?'Доступна модель руки MediaPipe.':'Локальные модели недоступны. Используется классический анализ.'}</small>}
+    {localModels&&models.audio&&<label>Тип исполнения<select aria-label="Тип исполнения" value={recognition} onChange={e=>setRecognition(e.target.value)}><option value="auto">Автоматически</option><option value="mono">Одиночные ноты</option><option value="chords">Аккорды и двойные ноты</option></select></label>}
     {guided&&<><button type="button" className="secondary full guidedDisclosure" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}>Дополнительные параметры</button><small className="guidedConfig">Канал: {({auto:'автовыбор',left:'левый / моно',right:'правый',sum:'сумма'} as Record<string,string>)[channel]} · Высота: {({preserved:'сохранена',changed:'менялась',unknown:'неизвестно'} as Record<string,string>)[speedPitch]} · {techniques?'с техниками':'без техник'} · {fusionMode==='auto'?'автоматическая область (эксперимент)':fusionMode==='manual'?'ручная область руки':'звук + черновик'}</small></>}
     {(!guided||advanced)&&<><div className="formGrid"><label>Канал<select aria-label="Канал анализа" value={channel} onChange={e=>setChannel(e.target.value)}><option value="auto">Автовыбор</option><option value="left">Левый / моно</option><option value="right">Правый</option><option value="sum">Сумма каналов</option></select></label><label>Высота при замедлении<select aria-label="Высота при замедлении" value={speedPitch} onChange={e=>setSpeedPitch(e.target.value)}><option value="preserved">Сохранялась</option><option value="changed">Менялась со скоростью</option><option value="unknown">Неизвестно</option></select></label></div>
     <label className="check"><input aria-label="Кандидаты техник" type="checkbox" checked={techniques} onChange={e=>setTechniques(e.target.checked)}/>Измерять бенды, слайды и вибрато</label>
-    <label>Источники<select aria-label="Источники анализа" value={fusionMode} onChange={e=>setFusionMode(e.target.value)}><option value="off">Звук + черновик</option><option value="manual">Звук + видео + черновик · ручная область</option><option value="auto">Звук + видео + черновик · автоматическая область (эксперимент)</option></select></label></>}
+    <label>Источники<select aria-label="Источники анализа" value={fusionMode} onChange={e=>setFusionMode(e.target.value)}><option value="off">Звук + черновик</option><option value="manual">Звук + видео + черновик · ручная область</option><option value="auto">Звук + видео + черновик · автоматически</option></select></label></>}
     {fusionMode!=='off'&&<><label>Видео для руки<select aria-label="Видео для руки" value={video?.id||''} onChange={e=>setVideoId(e.target.value)}>{videos.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>{!!neck.history.length&&<label>Трекинг для объединения<select aria-label="Трекинг для объединения" value={neck.result?.id||''} onChange={e=>neck.select(e.target.value)}>{neck.history.map((h,i)=><option key={h.id} value={h.id}>Запуск {i+1}</option>)}</select></label>}
-      {(!neck.result||neck.result.stale)&&<p className="analysisWarning">Сначала разметьте и отследите область руки во вкладке «Гриф». Нужен актуальный трекинг.</p>}
-      {fusionMode==='auto'&&<p className="analysisWarning" role="status">Экспериментальная оценка области руки по цвету и краям грифа. При перекрытии, плохом свете или похожем фоне диапазон может остаться неизвестным.</p>}{fusionMode==='manual'&&video&&<HandRanges project={project} asset={video} busy={busy||active} time={time} onCommand={onCommand} onSeek={onSeek} onError={onError}/>}
+      {(!neck.result||neck.result.stale)&&<p className="analysisWarning">{fusionMode==='auto'?'При наличии разметки трекинг запустится автоматически. Звуковой результат доступен и без разметки.':'Для ручной области нужен актуальный трекинг.'} {video&&<button type="button" className="secondary" onClick={onOpenGeometry}>Разметить гриф</button>}</p>}
+      {fusionMode==='auto'&&<small role="status">Трекинг выбранного видео создаётся автоматически или берётся из готовых результатов. При потере руки остаётся звуковая оценка.</small>}{fusionMode==='manual'&&video&&<HandRanges project={project} asset={video} busy={busy||active} time={time} onCommand={onCommand} onSeek={onSeek} onError={onError}/>}
     </>}
     {revisionPending&&<p className="analysisWarning" role="status">Данные проекта ещё обновляются. Если анализ недоступен, нажмите «Обновить проект».</p>}
-    <small>Участок {seconds(project.range.start_us)}–{seconds(project.range.end_us)} с · {asset?.name||'Добавьте запись со звуком'}</small><button className="primary full" disabled={!asset||busy||revisionPending||active||running||fusionMode!=='off'&&(!neck.result||neck.result.stale)} onClick={()=>void start()}>Анализировать участок</button>
+    <small>Участок {seconds(project.range.start_us)}–{seconds(project.range.end_us)} с · {asset?.name||'Добавьте запись со звуком'}</small><button className="primary full" disabled={!asset||busy||revisionPending||active||running||fusionMode==='manual'&&(!neck.result||neck.result.stale)} onClick={()=>void start()}>Анализировать участок</button>
+    {result&&sameRecording&&result.video_status?.reason&&<p className="analysisWarning">{result.video_status.reason} {video&&result.video_status.status==='needs_calibration'&&<button type="button" className="secondary" onClick={onOpenGeometry}>Разметить гриф</button>}</p>}
     {profile==='mix'&&<p className="analysisWarning">Фонограмма может маскировать гитару. Результаты требуют проверки; выделение инструмента не выполняется.</p>}
     {!!history.length&&<label>Сохранённый анализ<select aria-label="Сохранённый анализ" value={result?.id||''} onChange={e=>void load(e.target.value)}>{history.map((h,i)=><option key={h.id} value={h.id}>Запуск {i+1} · {new Date(h.created_at).toLocaleTimeString()}</option>)}</select></label>}
     {result&&!sameRecording&&<p className="analysisWarning" role="status">Анализ относится к другой записи: {analyzedAsset?.name||'источник недоступен'}. Выберите её во вкладке «Файлы» или запустите новый анализ текущей записи. Предложения и переходы к звуку пока скрыты.</p>}
-    {result&&sameRecording&&<><div className="analysisSummary"><strong>{result.alignment.matched} сопоставлено</strong><span>{result.alignment.unmatched} без соответствия · канал {String(result.features.channel.selected)}{result.features.cache_hit?' · из кэша':''}</span><span>Источники результата: {result.fusion?.mode==='auto'?'звук + видео · автоматическая область':result.fusion?'звук + видео · ручная область':'звук + черновик'}</span></div>
+    {result&&sameRecording&&<><div className="analysisSummary"><strong>{result.alignment.matched} сопоставлено</strong><span>{result.alignment.unmatched} без соответствия · канал {String(result.features.channel.selected)}{result.features.cache_hit?' · из кэша':''}</span><span>Источники результата: {result.fusion?.mode==='auto'?'звук + видео · автоматическая область':result.fusion?'звук + видео · ручная область':'звук + черновик'}</span>{result.models?.audio?.status==='ready'&&<span>Basic Pitch · {result.transcription?.recognition==='polyphonic'?'аккорды и двойные ноты':'одиночные ноты'}{result.models.audio.cache_hit?' · из кэша':''}</span>}{result.models?.hand?.status==='ready'&&<span>MediaPipe · положение руки{result.models.hand.cache_hit?' · из кэша':''}</span>}</div>
       {result.stale&&<p className="analysisWarning" role="status">Входы изменились после анализа. Повторите анализ перед принятием правок.</p>}
       <EvidenceInspector project={project} selectedEventId={selectedEventId} analysis={result} onSeek={onSeek}/>
       {result.alignment.synchronization&&<Synchronization data={result.alignment.synchronization} onSeek={t=>onSeek(t)}/>}

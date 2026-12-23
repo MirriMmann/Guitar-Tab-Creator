@@ -55,7 +55,12 @@ def test_backup_restore_preserves_sources_notes_locks_and_undo(audio_project, tm
         lambda s: {**s, "locks": {event["id"]: ["fret"]}},
         "Lock",
     )
+    cache = original.parent / "assets" / asset["id"] / "model-evidence-cache"
+    cache.mkdir()
+    (cache / "cached.json").write_text("{}", encoding="utf8")
     path = export_backup(store, state["id"], tmp_path / "проект с медиа.gtrproject")
+    with zipfile.ZipFile(path) as archive:
+        assert not any("model-evidence-cache" in item for item in archive.namelist())
     restored = restore_backup(store, path)
     assert restored["id"] != state["id"]
     assert restored["name"].endswith("(восстановлено)")

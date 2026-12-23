@@ -3,7 +3,7 @@
 import base64
 import io
 import wave
-from itertools import pairwise
+from itertools import groupby, pairwise
 from threading import Event
 
 import numpy as np
@@ -21,6 +21,38 @@ TUNINGS = {
 }
 
 MAX_TICKS = 1920
+
+
+def resolve_grid_overlaps(notes):
+    """Allow explicitly grouped simultaneous notes on distinct strings."""
+    polyphonic = any(note.get("attack_group") is not None for note in notes)
+    issues = []
+    for _, at_tick in groupby(notes, key=lambda n: n["start_tick"]):
+        group = list(at_tick)
+        if len(group) <= 1:
+            continue
+        simultaneous = (
+            group[0].get("attack_group") is not None
+            and all(n.get("attack_group") == group[0]["attack_group"] for n in group)
+            and len({n["fingering"]["string"] for n in group}) == len(group)
+        )
+        if not simultaneous:
+            issues.extend({"source_id": n["source_id"], "reason": "attack_collision"} for n in group)
+    if polyphonic:
+        previous = {}
+        for note in notes:
+            string = note["fingering"]["string"]
+            first = previous.get(string)
+            if first is not None and first["start_tick"] < note["start_tick"] < first["end_tick"]:
+                first["end_tick"] = note["start_tick"]
+                first["duration_shortened"] = True
+            previous[string] = note
+    else:
+        for first, second in pairwise(notes):
+            if first["start_tick"] < second["start_tick"] < first["end_tick"]:
+                first["end_tick"] = second["start_tick"]
+                first["duration_shortened"] = True
+    return issues
 
 
 def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16):
@@ -59,13 +91,7 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16
                 "duration_shortened": False,
             }
         )
-    for first, second in pairwise(notes):
-        if first["start_tick"] == second["start_tick"]:
-            for note in (first, second):
-                issues.append({"source_id": note["source_id"], "reason": "attack_collision"})
-        elif first["end_tick"] > second["start_tick"]:
-            first["end_tick"] = second["start_tick"]
-            first["duration_shortened"] = True
+    issues.extend(resolve_grid_overlaps(notes))
     for note in notes:
         note["onset_error_us"] = round(origin_us + note["start_tick"] * tick_us - note["onset_us"])
         note["offset_error_us"] = round(origin_us + note["end_tick"] * tick_us - note["offset_us"])
@@ -125,7 +151,7 @@ def render_gp(report, *, include_score=False):
             (start + offset, n["base_midi"], n["string"], n["fret"], n["tie"] or offset > 0)
             for offset in range(int(length))
         )
-    if actual != expected or score["diagnostics"] or score["bar_count"] != report["bars"]:
+    if sorted(actual) != sorted(expected) or score["diagnostics"] or score["bar_count"] != report["bars"]:
         raise ValueError("GP reimport differs from provisional grid")
     result = {"data": response["data"], "score_verified": True}
     if include_score:

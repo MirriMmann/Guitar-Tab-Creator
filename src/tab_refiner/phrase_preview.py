@@ -16,16 +16,16 @@ MAX_VIDEO_BYTES = 128 * 1024 * 1024
 MAX_VIDEO_SECONDS = 120
 
 
-def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=(), adaptive_grid=True):
+def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=(), omitted=(), adaptive_grid=True):
     points = review_points(phrase)
-    notes = reviewed_notes(phrase["notes"], points, choices)
+    notes = reviewed_notes(phrase["notes"], points, choices, omitted)
     if phrase["status"] != "provisional" or not notes:
         raise ValueError("Для предпросмотра нужны распознанные одиночные ноты")
     origin = min(n["onset_us"] for n in notes)
     tempo_source = "manual"
     if bpm is None:
         try:
-            bpm, _ = estimate_grid([n["onset_us"] for n in notes])
+            bpm, _ = estimate_grid(sorted({n["onset_us"] for n in notes}))
             tempo_source = "estimated"
         except ValueError:
             bpm, tempo_source = 120, "fallback"
@@ -36,6 +36,7 @@ def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=(), adaptive_
             "onset_us": n["onset_us"],
             "offset_us": n["offset_us"],
             "fingerings": [{"string": n["string"], "fret": n["fret"]}],
+            **({"attack_group": n["attack_group"]} if "attack_group" in n else {}),
         }
         for n in notes
     ]
@@ -68,22 +69,26 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
         beat = tick * step
         return {"beat": {"num": beat.numerator, "den": beat.denominator}, "time_us": time_us}
 
-    anchors = [anchor(n["start_tick"], n["onset_us"] + origin) for n in grid["notes"]]
-    last = grid["notes"][-1]
+    starts = {}
+    for n in grid["notes"]:
+        starts[n["start_tick"]] = min(starts.get(n["start_tick"], n["onset_us"]), n["onset_us"])
+    anchors = [anchor(tick, onset + origin) for tick, onset in sorted(starts.items())]
+    last = max(grid["notes"], key=lambda n: (n["end_tick"], n["offset_us"]))
     anchors.append(anchor(last["end_tick"], last["offset_us"] + origin))
     score = gp["score"]
     source = {note["observation_id"]: note for note in notes}
-    attacks = iter(grid["notes"])
-    addresses, timing = {}, {}
-    current = None
+    attacks = {(n["start_tick"], n["fingering"]["string"]): n for n in grid["notes"]}
+    addresses, timing, active = {}, {}, {}
     for event in score["events"]:
+        position = Fraction(event["beat_position"]["num"], event["beat_position"]["den"]) / step
+        string = event["string"]
         if not event["tie"]:
-            current = next(attacks)
-            addresses[event["address"]] = source[current["source_id"]]["onset_us"]
+            active[string] = attacks[(int(position), string)]
+            addresses[event["address"]] = source[active[string]["source_id"]]["onset_us"]
+        current = active[string]
         a, b = current["start_tick"], current["end_tick"]
         note = source[current["source_id"]]
         duration = note["offset_us"] - note["onset_us"]
-        position = Fraction(event["beat_position"]["num"], event["beat_position"]["den"]) / step
         length = Fraction(event["duration_beats"]["num"], event["duration_beats"]["den"]) / step
         onset = note["onset_us"] + round((position - a) * duration / (b - a))
         offset = note["onset_us"] + round((position + length - a) * duration / (b - a))
@@ -97,7 +102,11 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
         "score_json": score["score_json"],
         "gp_base64": gp["data"],
         "note_count": len(notes),
-        "excluded_count": len(phrase["excluded"]),
+        "excluded_count": sum(
+            n["observation_id"] not in source and n["reason"] not in ("model_rejected", "model_candidate")
+            for n in phrase["excluded"]
+        )
+        + sum(n["observation_id"] not in source for n in phrase["notes"]),
         "bar_count": grid["bars"],
         "subdivision": grid["subdivision"],
         "bpm": grid["bpm"],
@@ -109,11 +118,13 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
         "start_us": min(note["onset_us"] for note in notes),
         "end_us": max(note["offset_us"] for note in notes),
         "track_index": 0,
+        "recognition": phrase.get("recognition", "monophonic"),
+        **({"models": phrase["models"]} if "models" in phrase else {}),
         "review_points": points,
     }
 
 
-def extract_video_phrase(path, tuning):
+def extract_video_phrase(path, tuning, *, local_models=False, recognition="auto"):
     if tuning not in TUNINGS:
         raise ValueError("Выберите строй гитары")
     _, ffprobe = binaries()
@@ -151,5 +162,7 @@ def extract_video_phrase(path, tuning):
     if len(samples) < 4410:
         raise ValueError("В MP4 нет звуковой дорожки для анализа")
     track = {"index": 0, "tuning": TUNINGS[tuning], "capo": 0}
-    phrase, _ = recognize_recording(samples, track, 24, round(seconds * 1e6), cancel)
+    phrase, _ = recognize_recording(
+        samples, track, 24, round(seconds * 1e6), cancel, local_models=local_models, recognition=recognition
+    )
     return phrase, track

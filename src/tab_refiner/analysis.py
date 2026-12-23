@@ -4,10 +4,13 @@ import hashlib
 import json
 import threading
 from copy import deepcopy
+from itertools import pairwise
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from .alignment import ALIGNMENT_VERSION, compare_draft
+import cv2
+
+from .alignment import ALIGNMENT_VERSION, chord_comparison, compare_draft, draft_groups
 from .audio import ALGORITHM as AUDIO_ALGORITHM
 from .audio import AudioConfig, analyze_asset, check_cancel, instrument_fmin
 from .automatic_hand import analyze_hand
@@ -17,7 +20,7 @@ from .gp import call_worker
 from .media import Cancelled
 from .project import Conflict, Projects, utc_now
 from .techniques import analyze_techniques
-from .vision import load_tracking
+from .vision import automatic_tracking, load_tracking
 from .worker import execute
 
 
@@ -103,26 +106,87 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         {k: v for k, v in config.model_dump().items() if k in AudioConfig.model_fields}
     )
     tracking = None
-    if getattr(config, "fusion", "off") != "off":
+    video_status = None
+    mode = getattr(config, "fusion", "off")
+    if mode == "manual":
         tracking = load_tracking(directory, config.tracking_id, state)
         if tracking["stale"]:
             raise ValueError("Трекинг устарел; повторите отслеживание грифа")
     features = analyze_asset(source, asset, audio_config, start_us, end_us, cancel, progress, pitch_pool)
+    audio_model = None
+    hand_report = None
+    local_models = getattr(config, "local_models", False)
+    if local_models and config.profile == "mono-clean":
+        from .model_runtime import asset_audio_model
+
+        audio_model = asset_audio_model(source, asset, features, config, start_us, end_us, cancel, progress)
+    from .model_audio import model_polyphonic
+
+    recognition = getattr(config, "recognition", "auto")
+    draft = draft_groups(state, start_us, end_us, config.alignment, allow_polyphonic=True)
+    chord_draft = any(a["beat_position"] == b["beat_position"] for a, b in pairwise(draft))
+    ready_model = audio_model is not None and audio_model["status"] == "ready"
+    polyphonic = ready_model and (
+        recognition == "chords"
+        or (
+            recognition == "auto"
+            and (chord_draft or model_polyphonic(audio_model, track, state["fret_count"]))
+        )
+    )
+    requires_polyphonic = (
+        recognition == "chords" or (recognition == "auto" and chord_draft)
+    ) and not polyphonic
+    if polyphonic and recognition != "chords" and chord_draft:
+        config = config.model_copy(update={"recognition": "chords"})
     progress("alignment", "Сопоставление последовательностей с черновиком", 0, None)
-    comparison = compare_draft(state, features, audio_config, start_us, end_us, cancel)
+    if polyphonic or chord_draft:
+        comparison = chord_comparison(
+            state, features, audio_model if polyphonic else None, config, start_us, end_us, cancel
+        )
+    else:
+        comparison = compare_draft(state, features, audio_config, start_us, end_us, cancel)
+    if mode == "auto":
+        tracking, video_status = automatic_tracking(
+            store, state, asset_id, config, start_us, end_us, cancel, progress
+        )
+        if video_status.get("reason"):
+            comparison["warnings"].append(video_status["reason"])
     fusion = None
     baseline = None
+    automatic = None
+    if tracking is not None and mode == "auto":
+        try:
+            automatic = analyze_hand(directory, state, tracking, cancel, progress)
+        except (OSError, ValueError, KeyError, TypeError, cv2.error) as error:
+            reason = f"Не удалось оценить область руки: {error}"
+            video_status = {**video_status, "status": "tracking_unavailable", "reason": reason}
+            comparison["warnings"].append(reason)
+            tracking = None
     if tracking is not None:
-        automatic = (
-            analyze_hand(directory, state, tracking, cancel, progress) if config.fusion == "auto" else None
-        )
+        fallback = None
+        if automatic is not None and local_models:
+            from .model_runtime import hand_model
+
+            hand_report = hand_model(directory, state, tracking, cancel, progress)
+            if hand_report["status"] == "ready":
+                fallback, automatic = automatic, hand_report
+            else:
+                comparison["warnings"].append(hand_report["reason"])
         progress("fusion", "Поиск вариантов аппликатуры с областью руки", 0, None)
         baseline = deepcopy(comparison)
-        fusion = combine(state, features, comparison, config, tracking, cancel, start_us, end_us, automatic)
+        fusion = combine(
+            state, features, comparison, config, tracking, cancel, start_us, end_us, automatic, fallback
+        )
         if automatic is not None:
             comparison["warnings"] += automatic["warnings"]
+    if audio_model is not None and audio_model["status"] != "ready":
+        comparison["warnings"].append(audio_model["reason"])
+    if requires_polyphonic:
+        comparison["warnings"].append(
+            "Для нескольких одновременно звучащих нот включите подготовленную локальную модель."
+        )
     technique_report = None
-    if getattr(config, "techniques", False):
+    if getattr(config, "techniques", False) and not (polyphonic or chord_draft):
         progress("techniques", "Измерение кривых высоты и кандидатов техник", 0, None)
         technique_report = analyze_techniques(
             state, features, comparison, audio_config, start_us, end_us, cancel
@@ -143,8 +207,17 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         **comparison,
     }
     result["transcription"] = recording_phrase(
-        state, features, comparison, config, cancel, start_us, end_us, fusion
+        state, features, comparison, config, cancel, start_us, end_us, fusion, audio_model
     )
+    if requires_polyphonic:
+        result["transcription"]["status"] = "needs_polyphonic_model"
+    if video_status is not None:
+        result["video_status"] = video_status
+    if audio_model is not None or hand_report is not None:
+        result["models"] = {
+            "audio": audio_model,
+            "hand": ({k: v for k, v in hand_report.items() if k != "frames"} if hand_report else None),
+        }
     if fusion is not None:
         result.update(fusion=fusion, audio_draft_baseline=baseline)
     if technique_report is not None:
@@ -353,6 +426,14 @@ class AnalysisJobs:
                 status="completed",
                 stage="done",
                 analysis_id=result["id"],
+                **(
+                    {
+                        "tracking_id": result["fusion"]["tracking_id"],
+                        "tracking_asset_id": result["fusion"]["video_asset_id"],
+                    }
+                    if result.get("fusion")
+                    else {}
+                ),
                 stale=stale,
                 message="Анализ готов; входы изменились, требуется повтор" if stale else "Аудиосверка готова",
             )

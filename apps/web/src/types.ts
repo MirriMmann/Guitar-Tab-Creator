@@ -1,3 +1,7 @@
+export type RecognitionModels = {
+  audio?:{status:string;reason?:string;cache_hit?:boolean}|null;
+  hand?:{status:string;reason?:string;cache_hit?:boolean}|null;
+};
 export type Rational = { num: number; den: number };
 export type Event = {
   source_address?: string;
@@ -29,7 +33,7 @@ export type Project = {
   range_auto?: boolean;
   vision?: {calibrations: import('./NeckGeometry').Calibration[];hand_ranges?:import('./HandRanges').HandRange[]};
 };
-export type Job = { id: string; status: string; stage: string; message: string; kind?:string; asset_id?:string;project_id?:string;project_revision?:number;tracking_id?:string;cache_hit?:boolean;analysis_id?:string;completed_units?:number;total_units?:number|null };
+export type Job = { id: string; status: string; stage: string; message: string; kind?:string; asset_id?:string;project_id?:string;project_revision?:number;tracking_id?:string;tracking_asset_id?:string;cache_hit?:boolean;analysis_id?:string;completed_units?:number;total_units?:number|null };
 
 export type ResearchPreview={preview_id:string;status:string;observations:number;retained:number;excluded:number;subdivision:number;recognizer:string;provisional:boolean;write_authority:boolean};
 export type DraftReceipt={preview_id:string;status:string;project_id?:string};

@@ -8,15 +8,15 @@ export function renderAudioDraft(p){
       ||!integer(p.fret_count,1,36)||!integer(p.capo,0,p.fret_count)
       ||!integer(p.bpm,40,240)||!integer(p.bars,1,120)||!Array.isArray(p.notes)||!p.notes.length
       ||p.notes.length>1920)throw Error('Invalid provisional instrument or grid');
-  const ticks=Array(p.bars*subdivision).fill(null);
+  const ticks=Array.from({length:p.bars*subdivision},()=>new Map());
   for(const n of p.notes){
     const f=n.fingering;
     if(!integer(n.start_tick,0,ticks.length-1)||!integer(n.end_tick,n.start_tick+1,ticks.length)
         ||!f||!integer(f.string,1,p.tuning.length)||!integer(f.fret,0,p.fret_count-p.capo)
         ||!integer(n.midi,0,127)||p.tuning[f.string-1]+p.capo+f.fret!==n.midi)throw Error('Invalid provisional note');
     for(let i=n.start_tick;i<n.end_tick;i++){
-      if(ticks[i]!==null)throw Error('Overlapping provisional notes');
-      ticks[i]={...f,tie:i!==n.start_tick};
+      if(ticks[i].has(f.string))throw Error('Overlapping provisional notes on one string');
+      ticks[i].set(f.string,{...f,tie:i!==n.start_tick});
     }
   }
   const score=new model.Score();score.title='Provisional audio draft - review required';
@@ -33,12 +33,18 @@ export function renderAudioDraft(p){
       let length=1;
       if(p.compact===true){
         let end=i+1;
-        while(end<barEnd && (ticks[i] ? ticks[end]?.tie===true : ticks[end]===null))end++;
+        while(end<barEnd && ticks[i].size===ticks[end].size
+          && [...ticks[i]].every(([string,n])=>{
+            const continuation=ticks[end].get(string);
+            return continuation?.tie===true && continuation.fret===n.fret;
+          }))end++;
         while(length*2<=end-i && i%(length*2)===0)length*=2;
       }
       const beat=new model.Beat();beat.duration=subdivision/length;beat.isEmpty=false;voice.addBeat(beat);
-      if(ticks[i]){const n=new model.Note();n.string=toAlphaString(ticks[i].string,p.tuning.length);
-        n.fret=ticks[i].fret;n.isTieDestination=ticks[i].tie;beat.addNote(n);}
+      for(const f of ticks[i].values()){
+        const n=new model.Note();n.string=toAlphaString(f.string,p.tuning.length);
+        n.fret=f.fret;n.isTieDestination=f.tie;beat.addNote(n);
+      }
       i+=length;
     }
   }
