@@ -379,3 +379,81 @@ def test_recording_phrase_uses_visible_position_for_an_attack_absent_from_draft(
         {"observation_id": "tail", "onset_us": 230_000, "reason": "unconfirmed_attack"}
     ]
     assert (state, features, comparison) == before
+
+
+@pytest.mark.parametrize(
+    "provenance",
+    ["unreviewed", "imported", "audio_only", "reviewed", "edited", "accepted", "locked", "applied"],
+)
+def test_recording_phrase_drops_only_unreviewed_mp4_position_prior(provenance):
+    state, _, _ = example()
+    event = {
+        "address": "current-address",
+        "track": 0,
+        "base_midi": 64,
+        "string": 2,
+        "fret": 5,
+        "beat_position": {"num": 0, "den": 1},
+        "duration_beats": {"num": 1, "den": 2},
+        "tie_origin": None,
+        "tie_destination": None,
+        "slide_target": None,
+    }
+    original = {**event, "address": "original-address"}
+    state["score"].update(events=[event], tempo=[{"beat": 0, "bpm": 120}])
+    state.update(
+        original_events=[original],
+        event_ids={event["address"]: "note"},
+        event_origins={"note": original["address"]},
+        anchors=[],
+        timing={},
+        locks={},
+    )
+    if provenance != "imported":
+        state["recording_publication"] = {
+            "review": {"reviewed": ["attack"] if provenance == "reviewed" else []}
+        }
+    if provenance == "edited":
+        original.update(string=1, fret=0)
+    if provenance == "accepted":
+        state["reviews"] = {
+            "proposal": {"status": "accepted", "event_id": "note", "accepted_patch": {"string": 2, "fret": 5}}
+        }
+    if provenance == "locked":
+        state["locks"] = {"note": ["pitch"]}
+    if provenance == "applied":
+        state["phrase_applications"] = [{"analysis_id": "applied"}]
+
+    attack = {
+        "id": "attack",
+        "onset_us": 50_000,
+        "offset_us": 220_000,
+        "midi": 64.0,
+        "periodicity": 0.98,
+        "spread_cents": 5,
+        "frames": 15,
+        "onset_strength": 1.0,
+        "alternatives": [],
+    }
+    features = {"observations": [attack], "frames": []}
+    comparison = {
+        "matches": [{"event_id": "note", "observation_ids": ["attack"], "pitch_status": "strong_audio"}],
+        "alignment": {"mode": "order"},
+    }
+    video = {
+        "segments": [],
+        "automatic_hand": {"frames": [auto_sample(t, 0, 10) for t in range(0, 250_000, 50_000)]},
+    }
+    phrase = recording_phrase(
+        state,
+        features,
+        comparison,
+        AnalysisConfig(),
+        Event(),
+        0,
+        300_000,
+        fusion=None if provenance == "audio_only" else video,
+    )
+    (note,) = phrase["notes"]
+    assert (note["midi"], note["onset_us"], note["offset_us"]) == (64, 50_000, 220_000)
+    assert (note["string"], note["fret"]) == ((1, 0) if provenance == "unreviewed" else (2, 5))

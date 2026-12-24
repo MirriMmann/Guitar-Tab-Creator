@@ -646,8 +646,38 @@ def combine(
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.1"
+TRANSCRIPTION_VERSION = "recording-phrase-9.2"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
+
+
+def unreviewed_recording_fingerings(state):
+    """Identify provisional positions from the published MP4 draft."""
+    publication = state.get("recording_publication")
+    if not publication or state.get("phrase_applications"):
+        return set()
+    review = publication.get("review", {})
+    if any(review.get(key) for key in ("reviewed", "choices", "omitted")):
+        return set()
+
+    confirmed = {
+        entry["event_id"]
+        for entry in state.get("reviews", {}).values()
+        if entry.get("status") == "accepted"
+        and {"string", "fret"}.intersection(entry.get("accepted_patch", {}))
+    }
+    original = {event["address"]: (event["string"], event["fret"]) for event in state["original_events"]}
+    origins = state.get("event_origins", {})
+    provisional = set()
+    for event in state["score"]["events"]:
+        address = event["address"]
+        identity = state["event_ids"][address]
+        if identity in confirmed or {"pitch", "string", "fret"}.intersection(
+            state["locks"].get(identity, [])
+        ):
+            continue
+        if original.get(origins.get(identity, address)) == (event["string"], event["fret"]):
+            provisional.add(identity)
+    return provisional
 
 
 def recording_phrase(
@@ -697,6 +727,7 @@ def recording_phrase(
     automatic = fusion.get("automatic_hand") if fusion else None
     fallback = fusion.get("classical_hand") if fusion else None
     video_times = [f["time_us"] for f in automatic["frames"]] if automatic is not None else []
+    provisional = unreviewed_recording_fingerings(state) if video_times else set()
     frames = features["frames"]
     times = [f["time_us"] for f in frames]
     priors = comparison.get("polyphonic_priors", {})
@@ -742,9 +773,16 @@ def recording_phrase(
         )
         if model_pitch and model_pitch["association"] == "measured_alternative":
             costs.setdefault(model_pitch["midi"], 0.8)
+        # The first tab was already inferred from this recording. Give its
+        # unreviewed positions the same prior cost as the other playable options.
+        position_group = group
+        if source and all(member["id"] in provisional for member in source["members"]):
+            position_group = {**group, "string": None}
         options = [
             c
-            for c in candidate_states(state, group, obs, visual, pitch_costs=costs, model_pitch=model_pitch)
+            for c in candidate_states(
+                state, position_group, obs, visual, pitch_costs=costs, model_pitch=model_pitch
+            )
             if c.get("pitch_source") != "draft_only"
         ]
         if simultaneous:
