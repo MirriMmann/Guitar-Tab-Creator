@@ -199,3 +199,76 @@ def test_valid_audio_model_cache_has_events_and_attacks_without_video_frames(tmp
     value["attacks"] = {}
     path.write_text(json.dumps(value), encoding="utf8")
     assert cached_report(path, "sample", AUDIO_MODEL_SHA, ("events", "attacks")) is None
+
+
+def test_measured_fundamental_can_displace_an_ambiguous_harmonic():
+    measured = {
+        "id": "obs-0",
+        "midi": 79.0,
+        "onset_us": 100_000,
+        "offset_us": 300_000,
+        "alternatives": [60],
+        "attack_evidence": {"status": "ambiguous", "pitch_window_coverage": 0.4},
+    }
+    features = {"observations": [measured]}
+    model = report([])
+    model["events"] = [
+        {
+            "model_id": f"m-{midi}",
+            "midi": midi,
+            "onset_us": 105_000,
+            "offset_us": 300_000,
+            "onset_activation": 0.7,
+            "activation": activation,
+        }
+        for midi, activation in [(60, 0.42), (79, 0.37)]
+    ]
+    matched, _, _ = mono_associations(features, model, TRACK, 24)
+    assert matched["obs-0"]["association"] == "measured_alternative"
+    assert matched["obs-0"]["midi"] == 60
+    measured["alternatives"] = []
+    matched, _, _ = mono_associations(features, model, TRACK, 24)
+    assert matched["obs-0"]["midi"] == 79
+
+
+def test_unconfirmed_fragment_needs_model_context_before_it_is_dropped():
+    weak = {
+        "id": "obs-0",
+        "midi": 67.0,
+        "onset_us": 100_000,
+        "offset_us": 165_000,
+        "alternatives": [],
+        "periodicity": 0.72,
+        "frames": 2,
+        "attack_evidence": {"status": "ambiguous", "pitch_window_coverage": 0.3},
+    }
+    strong = {
+        **weak,
+        "id": "obs-1",
+        "midi": 64.0,
+        "onset_us": 220_000,
+        "offset_us": 380_000,
+        "periodicity": 0.95,
+        "frames": 15,
+        "attack_evidence": {"status": "supported"},
+    }
+    features = {"observations": [weak, strong], "frames": []}
+    model = report([])
+    model["events"] = [
+        {"model_id": "m-64", "midi": 64, "onset_us": 220_000, "offset_us": 380_000, "onset_activation": 0.8}
+    ]
+    args = (
+        STATE,
+        features,
+        {"matches": [], "alignment": {"mode": "order"}},
+        AnalysisConfig(),
+        Event(),
+        0,
+        500_000,
+    )
+    assert [n["midi"] for n in recording_phrase(*args)["notes"]] == [67, 64]
+    filtered = recording_phrase(*args, model_audio=model)
+    assert [n["midi"] for n in filtered["notes"]] == [64]
+    assert filtered["excluded"] == [
+        {"observation_id": "obs-0", "onset_us": 100_000, "reason": "unconfirmed_attack"}
+    ]

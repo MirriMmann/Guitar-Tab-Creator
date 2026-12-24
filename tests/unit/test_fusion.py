@@ -10,6 +10,7 @@ from tab_refiner.fusion import (
     candidate_states,
     foreground_range,
     measured_pitch_costs,
+    phrase_note_review,
     range_evidence,
     rank_existing_choices,
     recording_phrase,
@@ -457,3 +458,67 @@ def test_recording_phrase_drops_only_unreviewed_mp4_position_prior(provenance):
     (note,) = phrase["notes"]
     assert (note["midi"], note["onset_us"], note["offset_us"]) == (64, 50_000, 220_000)
     assert (note["string"], note["fret"]) == ((1, 0) if provenance == "unreviewed" else (2, 5))
+
+
+@pytest.mark.parametrize("gap", [None, "geometry", "key", "hand"])
+def test_partial_hand_keeps_only_recurrent_in_range_frets(gap):
+    sample = {
+        "status": "unknown",
+        "handedness": "Left",
+        "fret_candidates": [{"finger": "index", "physical_fret": 10}],
+    }
+    frames = [
+        {**auto_sample(t, 5, 14, visible=False), "raw": dict(sample), "weight": 0.0}
+        for t in (50_000, 100_000)
+    ]
+    if gap == "geometry":
+        frames[1]["raw"] = {}
+    elif gap == "key":
+        frames[1]["calibration_id"] = "replacement"
+    elif gap == "hand":
+        frames[1]["raw"]["handedness"] = "Right"
+    visual = automatic_event_evidence(
+        {"detector": "mediapipe", "frames": frames}, [50_000, 100_000], 60_000, 280_000
+    )
+    assert visual["weight"] == 0
+    if gap:
+        assert "fret_proximity" not in visual
+        return
+    assert visual["fret_proximity"]["physical_frets"] == [10]
+    state, group, obs = example()
+    group.update(base_midi=69, string=None, fret=0, members=[])
+    obs["midi"] = 69
+    candidates = candidate_states(state, group, obs, visual, pitch_costs={69: 0.0})
+    notes = [c for c in candidates if c["kind"] == "note"]
+    assert all(c["components"]["visual"] == 0 for c in notes)
+    assert [(c["string"], c["fret"]) for c in notes if c["components"]["fret_proximity"] < 0] == [(2, 10)]
+
+
+def test_model_range_at_attack_does_not_cover_a_later_loss():
+    frames = [
+        {**auto_sample(50_000, 9, 12, visible=False), "raw": {"status": "candidate"}, "weight": 0.0},
+        {**auto_sample(100_000, 9, 12), "weight": 0.5},
+        {**auto_sample(150_000, 9, 12, visible=False), "weight": 0.0},
+    ]
+    visual = automatic_event_evidence(
+        {"detector": "mediapipe", "frames": frames}, [50_000, 100_000, 150_000], 60_000, 230_000
+    )
+    assert visual["weight"] == 0.4
+    assert visual["window"] == "attack" and visual["end_us"] == 150_000
+    assert (visual["min_fret"], visual["max_fret"]) == (9, 12)
+
+
+def test_open_review_card_offers_other_playable_positions_without_video():
+    state, group, obs = example()
+    candidates = candidate_states(state, group, obs, {"weight": 0}, pitch_costs={72: 0.0})
+    chosen = candidates[0]
+    segment = {
+        "candidates": candidates,
+        "primary_midi": 72,
+        "attack_evidence": {"status": "ambiguous"},
+    }
+    review = phrase_note_review([segment], [chosen], 0)
+    assert review["reasons"] == ["pitch"]
+    assert {"midi": 72, "string": 2, "fret": 13} in review["alternatives"]
+    segment["attack_evidence"]["status"] = "supported"
+    assert phrase_note_review([segment], [chosen], 0) is None

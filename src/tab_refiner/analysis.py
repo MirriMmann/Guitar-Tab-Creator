@@ -218,6 +218,14 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
     )
     if requires_polyphonic:
         result["transcription"]["status"] = "needs_polyphonic_model"
+    if automatic is not None and tracking["summary"]["coverage"] >= 0.75:
+        notes = result["transcription"]["notes"]
+        visible = sum(bool(n["visual"]["weight"] or n["visual"].get("fret_proximity")) for n in notes)
+        if len(notes) >= 3 and visible * 2 <= len(notes):
+            result["warnings"].append(
+                f"Видео дало сведения о положении руки у {visible} из {len(notes)} нот. "
+                "Проверьте, что крайние опорные лады охватывают всю область игры."
+            )
     if video_status is not None:
         result["video_status"] = video_status
     if audio_model is not None or hand_report is not None:

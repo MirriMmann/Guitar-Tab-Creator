@@ -45,11 +45,11 @@ def pair_score(expected, actual):
     return sum((exp_pitches & act_pitches).values()), sum((expected & actual).values())
 
 
-def group_metrics(expected, actual):
-    # Equal attack counts use the written sequence. For missing groups, a
-    # monotone alignment gives a conservative count of unmatched references
-    # and an optimistic pitch-match estimate (no annotated audio timestamps).
-    if len(expected) == len(actual):
+def group_metrics(expected, actual, *, align_equal_counts=False):
+    # Equal counts can still contain both false and missed attacks. Use one
+    # alignment protocol across variants when evaluating that possibility.
+    # Pitch matches from alignment are optimistic without annotated timestamps.
+    if len(expected) == len(actual) and not align_equal_counts:
         pairs = list(zip(expected, actual, strict=True))
     else:
         scores = [[(0, 0, 0) for _ in range(len(actual) + 1)] for _ in range(len(expected) + 1)]

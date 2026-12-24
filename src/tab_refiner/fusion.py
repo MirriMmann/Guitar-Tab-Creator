@@ -28,7 +28,7 @@ from .vision import (
     video_asset,
 )
 
-ALGORITHM = "fingering-beam-9.1"
+ALGORITHM = "fingering-beam-9.2"
 ATTACK_WINDOW_US = 120_000
 CONTACT_BONUS = 0.06
 
@@ -184,6 +184,62 @@ def range_evidence(state, tracking, start_us, end_us):
     }
 
 
+def projected_attack_sample(frames, times, start_us, end_us):
+    """Use adjacent projections at the attack without extending them over the note."""
+    index = bisect_right(times, start_us) - 1
+    if index < 0 or end_us <= start_us or frames[index]["valid_until_us"] <= start_us:
+        return None
+    pairs = []
+    if index + 1 < len(frames) and times[index + 1] < min(end_us, start_us + 80_000):
+        pairs.append((frames[index], frames[index + 1]))
+    if index and start_us - times[index] <= 55_000:
+        pairs.append((frames[index - 1], frames[index]))
+
+    def projected_frets(frame):
+        return {(p["finger"], p["physical_fret"]) for p in frame.get("fret_candidates", [])}
+
+    for left, right in pairs:
+        key = left["calibration_id"]
+        if (
+            key is None
+            or key != right["calibration_id"]
+            or left["valid_until_us"] < right["time_us"]
+            or not 0 < right["time_us"] - left["time_us"] <= 150_000
+        ):
+            continue
+        before, after = left.get("raw", {}), right.get("raw", {})
+        if right["weight"] and before.get("status") == "candidate":
+            return {
+                "weight": 0.4,
+                "source": "automatic_visible_range",
+                "min_fret": right["min_fret"],
+                "max_fret": right["max_fret"],
+                "contact": right["contact"],
+                "reason": "Область руки подтверждена на соседних кадрах у атаки",
+                "fret_proximity": {
+                    "time_us": right["time_us"],
+                    "physical_frets": sorted({p["physical_fret"] for p in right.get("stable_frets", [])}),
+                },
+                "end_us": min(end_us, right["valid_until_us"]),
+            }
+        # The rest of the hand may be out of range. A recurrent, in-range tip
+        # can support a fret without excluding positions outside its vicinity.
+        if before.get("handedness") and before["handedness"] == after.get("handedness"):
+            frets = projected_frets(before) & projected_frets(after)
+            if frets:
+                return {
+                    "weight": 0.0,
+                    "source": "automatic_fret_proximity",
+                    "reason": "Положение отдельных пальцев подтверждено на соседних кадрах у атаки",
+                    "fret_proximity": {
+                        "time_us": right["time_us"],
+                        "physical_frets": sorted({fret for _, fret in frets}),
+                    },
+                    "end_us": min(end_us, right["valid_until_us"]),
+                }
+    return None
+
+
 def automatic_event_evidence(automatic, times, start_us, end_us):
     attack_end = min(end_us, start_us + ATTACK_WINDOW_US)
     near_attack = automatic_range_evidence(automatic, start_us, attack_end, min_samples=2, times=times)
@@ -209,6 +265,10 @@ def automatic_event_evidence(automatic, times, start_us, end_us):
                     break
         return result
     sustained = automatic_range_evidence(automatic, start_us, end_us, times=times)
+    if not sustained["weight"] and automatic.get("detector") == "mediapipe":
+        sample = projected_attack_sample(automatic["frames"], times, start_us, attack_end)
+        if sample:
+            return {**sample, "detector": "mediapipe", "window": "attack", "start_us": start_us}
     return {**sustained, "window": "sustain", "start_us": start_us, "end_us": end_us}
 
 
@@ -345,25 +405,27 @@ def candidate_states(state, group, observation, visual, *, pitch_costs=None, mod
             )
             candidate["cost"] = sum(candidate["components"].values())
 
-    if visual.get("detector") == "mediapipe" and visual["weight"] and visual.get("window") == "attack":
+    frets = visual.get("fret_proximity", {}).get("physical_frets", [])
+    range_weight = visual["weight"]
+    if visual.get("detector") == "mediapipe" and visual.get("window") == "attack" and (range_weight or frets):
         compatible = [
             c
             for c in candidates
             if c["midi"] == heard
             and c["fret"]
-            and visual["min_fret"] <= c["physical_fret"] <= visual["max_fret"]
+            and (not range_weight or visual["min_fret"] <= c["physical_fret"] <= visual["max_fret"])
         ]
-        precise = {(p["string"], p["physical_fret"]) for p in tips}
+        precise = {(p["string"], p["physical_fret"]) for p in tips} if range_weight else set()
         tip_matches = [c for c in compatible if (c["string"], c["physical_fret"]) in precise]
-        frets = visual.get("fret_proximity", {}).get("physical_frets", [])
         fret_matches = [c for c in compatible if c["physical_fret"] in frets]
         open_possible = any(c["midi"] == heard and c["fret"] == 0 for c in candidates)
+        fret_bonus = CONTACT_BONUS if range_weight else 0.12
         for candidate in candidates:
             candidate["components"]["contact"] = (
                 -CONTACT_BONUS if len(tip_matches) == 1 and candidate is tip_matches[0] else 0.0
             )
             candidate["components"]["fret_proximity"] = (
-                -CONTACT_BONUS
+                -fret_bonus
                 if not open_possible
                 and len(tip_matches) != 1
                 and len(fret_matches) == 1
@@ -639,14 +701,16 @@ def combine(
         "segments": segments,
         "paths": paths,
         "beam_width": 24,
-        "visual_segments": sum(s["visual"]["weight"] > 0 for s in segments),
+        "visual_segments": sum(
+            bool(s["visual"]["weight"] or s["visual"].get("fret_proximity")) for s in segments
+        ),
         "confidence_policy": "Separate audio, draft, position, tentative tip and travel costs; explicit review required",
         "attack_window_us": ATTACK_WINDOW_US if automatic is not None else None,
         "experimental_auto_promoted": False,
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.2"
+TRANSCRIPTION_VERSION = "recording-phrase-9.3"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -678,6 +742,15 @@ def unreviewed_recording_fingerings(state):
         if original.get(origins.get(identity, address)) == (event["string"], event["fret"]):
             provisional.add(identity)
     return provisional
+
+
+def uncorroborated_fragment(observation):
+    attack = observation.get("attack_evidence") or {}
+    duration = observation["offset_us"] - observation["onset_us"]
+    return attack.get("status") == "ambiguous" and (
+        attack.get("pitch_window_coverage", 1) < 0.15
+        or (duration < 75_000 and observation["periodicity"] < 0.8)
+    )
 
 
 def recording_phrase(
@@ -727,7 +800,8 @@ def recording_phrase(
     automatic = fusion.get("automatic_hand") if fusion else None
     fallback = fusion.get("classical_hand") if fusion else None
     video_times = [f["time_us"] for f in automatic["frames"]] if automatic is not None else []
-    provisional = unreviewed_recording_fingerings(state) if video_times else set()
+    screen_fragments = use_model and not polyphonic and bool(model_audio["events"])
+    provisional = unreviewed_recording_fingerings(state) if video_times or screen_fragments else set()
     frames = features["frames"]
     times = [f["time_us"] for f in frames]
     priors = comparison.get("polyphonic_priors", {})
@@ -759,6 +833,12 @@ def recording_phrase(
             if matched
             else None
         )
+        provisional_source = source is None or all(
+            member["id"] in provisional for member in source["members"]
+        )
+        if screen_fragments and provisional_source and model_pitch is None and uncorroborated_fragment(obs):
+            excluded.append({"observation_id": identity, "onset_us": onset, "reason": "unconfirmed_attack"})
+            continue
         neutral = {"base_midi": round(obs["midi"]), "string": None, "fret": 0, "members": []}
         group = source or neutral
         first, last = bisect_left(times, onset), bisect_left(times, offset)
@@ -776,7 +856,7 @@ def recording_phrase(
         # The first tab was already inferred from this recording. Give its
         # unreviewed positions the same prior cost as the other playable options.
         position_group = group
-        if source and all(member["id"] in provisional for member in source["members"]):
+        if video_times and source and provisional_source:
             position_group = {**group, "string": None}
         options = [
             c
@@ -1031,6 +1111,12 @@ def phrase_note_review(segments, path, index):
         reasons.append("hand_position")
     if not reasons:
         return None
+    other_positions = (
+        c
+        for c in alternatives
+        if c["midi"] == chosen["midi"] and c not in fingering and cost(c) - best <= 0.35
+    )
+    fingering = [*fingering, *other_positions][:4]
     return {
         "reasons": reasons,
         "alternatives": [{k: c[k] for k in ("midi", "string", "fret")} for c in [*pitch, *fingering]],

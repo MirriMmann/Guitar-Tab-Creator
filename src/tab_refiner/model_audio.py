@@ -244,6 +244,39 @@ def next_observation_id(observations):
     return 1 + max((int(o["id"].split("-")[-1]) for o in observations), default=-1)
 
 
+def prefer_measured_fundamentals(observations, events, associations, used):
+    """Resolve an ambiguous harmonic when both sources support the lower pitch."""
+    for obs in observations:
+        attack = obs.get("attack_evidence") or {}
+        higher = associations.get(obs["id"])
+        if (
+            higher is None
+            or higher["association"] != "agrees"
+            or attack.get("status") != "ambiguous"
+            or attack.get("pitch_window_coverage", 1) >= 0.55
+        ):
+            continue
+        lower = {
+            round(midi)
+            for midi in obs["alternatives"]
+            if any(abs(higher["midi"] - midi - semitones) < 0.7 for semitones in (12, 19, 24, 28, 31))
+        }
+        choices = [
+            event
+            for event in events
+            if event["midi"] in lower
+            and event["model_id"] not in used
+            and abs(event["onset_us"] - higher["onset_us"]) <= 20_000
+            and abs(event["onset_us"] - obs["onset_us"]) <= MATCH_US
+            and event["onset_activation"] >= 0.5
+            and event["activation"] >= max(0.3, 0.9 * higher["activation"])
+        ]
+        if len({event["midi"] for event in choices}) == 1:
+            selected = max(choices, key=lambda event: event["activation"])
+            used.add(selected["model_id"])
+            associations[obs["id"]] = {**selected, "association": "measured_alternative"}
+
+
 def mono_associations(features, report, track, fret_count):
     """One-to-one agreement, measured alternatives, corroborated missing attacks."""
     if not report or report.get("status") != "ready":
@@ -278,6 +311,7 @@ def mono_associations(features, report, track, fret_count):
                 "association": "agrees" if same_pitch else "measured_alternative",
             }
             used.add(model["model_id"])
+    prefer_measured_fundamentals(observations, events, associations, used)
     recovered, pending = [], []
     index = next_observation_id(observations)
     for group in report["attacks"]:
