@@ -50,6 +50,9 @@ def main(argv=None):
     preview.add_argument("project", type=Path)
     preview.add_argument("--analysis")
     preview.add_argument("--manual", action="store_true")
+    preview.add_argument("--auto-grid", action="store_true", help="Оценить темп по атакам")
+    preview.add_argument("--meter", choices=("auto", "4/4", "3/4", "6/8"), default="auto")
+    preview.add_argument("--pickup-eighths", type=int, help="Затакт в восьмых")
     apply_rhythm = sub.add_parser("rhythm-apply")
     apply_rhythm.add_argument("project", type=Path)
     apply_rhythm.add_argument("--plan", required=True)
@@ -84,7 +87,9 @@ def main(argv=None):
     review.add_argument("project", type=Path)
     review.add_argument("--analysis", required=True)
     review.add_argument("--proposal", required=True)
-    review.add_argument("--choice", help='JSON: {"string":1,"fret":12} либо ID техники как JSON-строка "notation"')
+    review.add_argument(
+        "--choice", help='JSON: {"string":1,"fret":12} либо ID техники как JSON-строка "notation"'
+    )
     review.add_argument("--reject", action="store_true")
     edit = sub.add_parser("edit")
     edit.add_argument("project", type=Path)
@@ -149,7 +154,13 @@ def main(argv=None):
             plan = make_plan(
                 state,
                 path,
-                RhythmRequest(analysis_id=args.analysis, source="manual" if args.manual else "analysis"),
+                RhythmRequest(
+                    analysis_id=args.analysis,
+                    source="manual" if args.manual else "analysis",
+                    auto_grid=args.auto_grid,
+                    meter=args.meter,
+                    pickup_eighths=args.pickup_eighths,
+                ),
             )
             print(json.dumps({"plan_id": plan["id"], "variants": len(plan["variants"])}))
         elif args.command == "rhythm-apply":
@@ -312,6 +323,9 @@ def main(argv=None):
                         "technique_measurements": state.get("technique_measurements", {}),
                         "rhythm_grids": state.get("rhythm_grids", {}),
                         "rhythm_edits": state.get("rhythm_edits", []),
+                        "phrase_reviews": state.get("phrase_reviews", {}),
+                        "phrase_rhythms": state.get("phrase_rhythms", {}),
+                        "phrase_applications": state.get("phrase_applications", []),
                         "rhythm_plans": export_rhythm_plans(path, state),
                         "analyses": export_analysis_reports(path, state),
                         "vision": state.get("vision", {"calibrations": []}),

@@ -33,18 +33,20 @@ from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
 from .performance_model import build_performance_model
 from .phrase_preview import MAX_VIDEO_BYTES, extract_video_phrase, phrase_preview
-from .phrase_project import apply_saved_phrase, project_phrase_plan, save_phrase_decision
+from .phrase_project import apply_saved_phrase, project_phrase_plan, save_phrase_decision, save_phrase_rhythm
 from .phrase_review import PhraseDecision
 from .project import Conflict, Projects, public_project, utc_now
 from .recording_preview import (
     RecordingCommit,
     RecordingDecision,
     RecordingPreviews,
+    RecordingRhythm,
     canonical_id,
     file_digest,
     json_digest,
     publish_recording,
 )
+from .recording_tempo import RhythmSelection
 from .research_partial_input import prepare_partial_audio
 from .research_partial_media import original_media_status, prepare_original_media
 from .research_partial_preview import DraftPreviews
@@ -73,6 +75,11 @@ class Command(StrictModel):
 
 
 class ProjectPhraseDecision(PhraseDecision):
+    expected_revision: int = Field(ge=0)
+    idempotency_key: str = Field(min_length=8, max_length=128)
+
+
+class ProjectPhraseRhythm(RhythmSelection):
     expected_revision: int = Field(ge=0)
     idempotency_key: str = Field(min_length=8, max_length=128)
 
@@ -464,7 +471,9 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             else:
                 phrase, track = await run_in_threadpool(extract_video_phrase, path, tuning)
             if phrase["status"] == "needs_polyphonic_model":
-                raise ValueError("Для аккордов подготовьте локальную модель Basic Pitch и повторите анализ")
+                reason = phrase.get("models", {}).get("audio", {}).get("reason")
+                message = "Для аккордов нужна работающая локальная модель Basic Pitch. Повторите анализ."
+                raise ValueError(f"{message} {reason}" if reason else message)
             rendered = await run_in_threadpool(phrase_preview, phrase, track, 24, bpm)
             return await run_in_threadpool(
                 recording_previews.prepare, path, name, tuning, bpm, phrase, track, rendered
@@ -495,6 +504,10 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.post("/api/v1/recording-preview/{preview_id}")
     def change_video_preview(preview_id: str, body: RecordingDecision):
         return recording_operation(recording_previews.change, preview_id, body)
+
+    @app.post("/api/v1/recording-preview/{preview_id}/rhythm")
+    def change_video_rhythm(preview_id: str, body: RecordingRhythm):
+        return recording_operation(recording_previews.change_rhythm, preview_id, body)
 
     @app.post("/api/v1/recording-preview/{preview_id}/commit")
     def commit_video_preview(preview_id: str, body: RecordingCommit):
@@ -704,6 +717,26 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 },
                 lambda state: save_phrase_decision(state, directory, analysis_id, decision),
                 "Проверка распознанной партии",
+            )
+            plan = project_phrase_plan(state, directory, analysis_id)
+            return {
+                **plan["preview"],
+                "project_revision": state["revision"],
+                "project": public_project(state),
+            }
+
+    @app.post("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview/rhythm")
+    def change_phrase_rhythm(project_id: str, analysis_id: str, body: ProjectPhraseRhythm):
+        selection = RhythmSelection.model_validate(body.model_dump(include=set(RhythmSelection.model_fields)))
+        with projects.lock:
+            directory = projects.directory(project_id)
+            state = projects.change(
+                project_id,
+                body.expected_revision,
+                body.idempotency_key,
+                {"kind": "phrase_rhythm", "analysis_id": analysis_id, "selection": selection.model_dump()},
+                lambda state: save_phrase_rhythm(state, directory, analysis_id, selection),
+                "Ритм распознанной партии",
             )
             plan = project_phrase_plan(state, directory, analysis_id)
             return {
@@ -993,6 +1026,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     "rhythm_plans": export_rhythm_plans(projects.directory(project_id), state),
                     "analysis_sessions": state.get("analysis_sessions", {}),
                     "phrase_reviews": state.get("phrase_reviews", {}),
+                    "phrase_rhythms": state.get("phrase_rhythms", {}),
                     "phrase_applications": state.get("phrase_applications", []),
                     "recording_publication": state.get("recording_publication"),
                     "vision": state.get("vision", {"calibrations": []}),

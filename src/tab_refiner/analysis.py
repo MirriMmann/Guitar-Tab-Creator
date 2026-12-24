@@ -308,6 +308,7 @@ def review_proposal(state, directory, payload):
         patch = {"anchors": validate_anchors(proposal["target_anchors"])}
         state["anchors"] = patch["anchors"]
         state["manual_sync_override"] = False
+        state["automatic_anchors"] = patch["anchors"]
     elif proposal["kind"] == "sync_anchor":
         beat = proposal["target_beat"]
         if rational_value(note["beat_position"]) != rational_value(beat):
@@ -318,6 +319,7 @@ def review_proposal(state, directory, payload):
             raise Conflict("На этой доле уже есть ручной якорь; он не заменён")
         patch = {"beat": beat, "time_us": proposal["target_onset_us"]}
         state["anchors"] = validate_anchors([*state["anchors"], patch])
+        state["manual_sync_override"] = True
     elif proposal["kind"] == "timing":
         if any("time" in e["locked_fields"] for e in members):
             raise Conflict("Время ноты закреплено вручную")

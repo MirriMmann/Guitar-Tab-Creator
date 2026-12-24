@@ -272,3 +272,39 @@ def test_previous_rhythm_algorithm_requires_new_preview(audio_project):
     assert load_plan(directory, plan["id"], state)["stale"]
     with pytest.raises(Conflict, match="устарел"):
         apply_plan(state, directory, {"plan_id": plan["id"], "variant": 0})
+
+
+def test_global_tempo_change_cannot_move_another_tracks_locked_time(audio_project):
+    store, state, _ = audio_project
+    other = next(e for e in events_with_time(state) if e["track"] == 1)
+    state = change(store, state, "track", {"track": 1})
+    state = change(store, state, "note", {"id": other["id"], "patch": {"locked_fields": ["time"]}})
+    state = change(store, state, "track", {"track": 0})
+    state = save_grid(state, {"bpm": 90.0, "origin_us": 0})
+    plan = make_plan(state, store.directory(state["id"]), RhythmRequest(source="manual"))
+    assert all(
+        not v["actionable"] and "закреплённое время другой дорожки" in v["blocked_reason"]
+        for v in plan["variants"]
+    )
+    state = save_grid(state, {"bpm": 120.0, "meter": "3/4", "origin_us": 0})
+    with pytest.raises(ValueError, match="Размер и затакт общие"):
+        make_plan(state, store.directory(state["id"]), RhythmRequest(source="manual"))
+
+
+def test_automatic_rhythm_uses_measured_pulse_with_a_manual_anchor(audio_project):
+    store, state, _ = audio_project
+    anchor = {"beat": {"num": 0, "den": 1}, "time_us": 1_200_000}
+    state = change(store, state, "sync", {"anchors": [anchor]})
+    selected = [e for e in events_with_time(state) if e["track"] == state["selected_track"]]
+    for i, event in enumerate(selected):
+        start = 1_200_000 + i * 312_500
+        state["timing"][event["id"]] = {"onset_us": start, "offset_us": start + 250_000}
+    directory = store.directory(state["id"])
+    plan = make_plan(state, directory, RhythmRequest(source="manual", auto_grid=True))
+    assert plan["grid"]["bpm"] == 96 and plan["grid"]["origin_us"] == anchor["time_us"]
+    assert plan["variants"][0]["actionable"]
+    applied = apply_plan(state, directory, {"plan_id": plan["id"], "variant": 0})
+    assert anchor in applied["anchors"] and applied["manual_sync_override"]
+    assert [e["onset_us"] for e in events_with_time(applied) if e["track"] == 0 and not e["tie"]] == [
+        1_200_000 + i * 312_500 for i in range(len(selected))
+    ]

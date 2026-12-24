@@ -6,7 +6,7 @@ import { Waveform } from './Waveform';
 import { AudioReview } from './AudioReview';
 import {reviewExcerpt,type ReviewPlayback} from './ReviewExcerpt';
 import {AudioDraft} from './AudioDraft';
-import {PhraseReview,PhraseScore,VideoPhrasePreview,phraseClock,phraseStart,phraseEnd,type PhrasePreviewData,type PhraseDecision} from './PhrasePreview';
+import {PhraseReview,PhraseRhythm,PhraseScore,VideoPhrasePreview,phraseClock,phraseStart,phraseEnd,type PhrasePreviewData,type PhraseDecision,type RhythmSelection} from './PhrasePreview';
 import {OriginalRecording} from './OriginalRecording';
 import {InitialReview,reviewTarget} from './InitialReview';
 import {RhythmPanel} from './RhythmPanel';
@@ -346,12 +346,12 @@ function App(){
     if(e.key==='ArrowRight'){e.preventDefault();step(1);}if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}
   };window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);});
 
-  const changePhrase=async(decision:PhraseDecision)=>{
+  const updatePhrase=async(payload:PhraseDecision|RhythmSelection,suffix="")=>{
     const p=projectRef.current,id=phraseAnalysis,key=phraseKey;
     if(!p||busy||revisionPending)throw Error('Дождитесь обновления проекта');
     stopPlayback();setBusy(true);
-    const path=`/projects/${p.id}/analyses/${id}/phrase-preview`;
-    const request=jsonPost({...decision,expected_revision:p.revision,idempotency_key:crypto.randomUUID()});
+    const path=`/projects/${p.id}/analyses/${id}/phrase-preview${suffix}`;
+    const request=jsonPost({...payload,expected_revision:p.revision,idempotency_key:crypto.randomUUID()});
     try{
       let preview:PhrasePreviewData;
       try{preview=await api<PhrasePreviewData>(path,request);}
@@ -370,6 +370,8 @@ function App(){
       throw e;
     }finally{setBusy(false);}
   };
+  const changePhrase=(decision:PhraseDecision)=>updatePhrase(decision);
+  const changePhraseRhythm=(selection:RhythmSelection)=>updatePhrase(selection,"/rhythm");
   const applyPhrase=async()=>{
     if(!activePhrase?.can_apply||busy||revisionPending)return;
     stopPlayback();
@@ -452,6 +454,7 @@ function App(){
             endUs:Math.min(Math.floor(sourceEnd),phraseEnd(activePhrase)+100000)});
         }}>{reviewPlayback?.key===`phrase:${phraseAnalysis}`&&playing?'Остановить фразу':'Прослушать всю фразу'}</button></div>}
         <PhraseScore preview={activePhrase} time={time} onSeek={seekFromControl} onApi={setTabApi}/>
+        <PhraseRhythm preview={activePhrase} onChange={changePhraseRhythm} disabled={busy||revisionPending||!!mediaBusy}/>
         <div className="phraseReview" aria-label="Сохранение распознанной партии">
           <strong>Версия выбранной дорожки</strong>
           <small>Замена всей дорожки «{activePhrase.target_track||track?.name}» ({activePhrase.replaced_count??events.length} прежних атак). Заменяются также ноты вне участка анализа. Техники и обозначения черновика могут потребовать повторного внесения. Исходник и история доступны после сохранения.</small>

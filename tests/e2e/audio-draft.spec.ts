@@ -17,7 +17,7 @@ async function prepare(page:Page,research=false){
   if(research)await page.getByLabel('Сохранять музыкальные свидетельства (эксперимент)',{exact:true}).check();
   await page.getByLabel('Запись WAV', {exact:true}).setInputFiles({name:'recording.wav',mimeType:'audio/wav',buffer});
   await page.getByLabel('Темп (BPM)',{exact:true}).fill('120');
-  await expect(page.getByText('Начало по первой распознанной ноте. Размер 4/4, сетка 1/16 или 1/32. Аппликатура предварительная.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Начало по первой распознанной ноте. Размер и детализация сетки подбираются по записи. Аппликатура предварительная.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Подготовить черновик',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Черновик готов'})).toBeVisible({timeout:120000});
   expect(await (await page.request.get('/api/v1/projects')).json()).toEqual(before);

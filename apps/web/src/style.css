@@ -91,3 +91,15 @@
 .phraseReviewHeading,.phraseReviewActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .phraseReviewActions label{min-width:0}.phraseReviewActions select{max-width:100%}
 .phraseReviewHeading span,.phraseReview small{color:var(--muted)}
+
+.phraseRhythm{padding:12px 16px;border-top:1px solid var(--line);font-size:13px;color:#c6d2db}
+.phraseRhythm summary{cursor:pointer;font-weight:600;width:fit-content;padding:4px 0}
+.phraseRhythmBody{display:grid;gap:12px;padding-top:12px}
+.phraseRhythmBody label{min-width:0}
+.phraseRhythmBody select,.phraseRhythmBody input{width:100%;min-width:0;min-height:36px}
+.phraseRhythmBody small,.phraseRhythmNotice{color:var(--muted);font-size:12px;line-height:1.6}
+.phraseRhythmBody>button{justify-self:start;min-height:36px}
+.phraseRhythmBody [role=alert]{color:#ffb4a9}
+.phraseRhythmNotice{padding:10px 16px;border-top:1px solid var(--line)}
+.rhythmChoiceFields{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin-top:12px}
+.rhythmChoiceFields input,.rhythmChoiceFields select{min-width:0}

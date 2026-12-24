@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react';
 import {api,type ResearchPreview} from './types';
 
-type Preview={bpm?:number;origin_us?:number;provisional:boolean;recognizer:string;gp_roundtrip_verified:boolean;gp_base64:string;note_count:number;duration_shortened_count:number};
+type Preview={bpm?:number;origin_us?:number;meter?:string;pickup_eighths?:number;subdivision?:number;provisional:boolean;recognizer:string;gp_roundtrip_verified:boolean;gp_base64:string;note_count:number;duration_shortened_count:number};
 const recoveryKey='researchDraftPending';
 const audioRecoveryKey='audioRecordingPending';
 
@@ -75,11 +75,11 @@ export function AudioDraft({disabled,onOpen,onResearchOpen,onResumeLegacy}:{disa
         <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={inputsLocked} onChange={e=>{setBpm(e.target.value);reset();}}/></label>
         <label>Строй<select value={tuning} disabled={inputsLocked} onChange={e=>{setTuning(e.target.value);reset();}}><option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option></select></label>
       </div>
-      <small>Начало по первой распознанной ноте. Размер 4/4, сетка 1/16 или 1/32. Аппликатура предварительная.</small>
+      <small>Начало по первой распознанной ноте. Размер и детализация сетки подбираются по записи. Аппликатура предварительная.</small>
       <button type="button" disabled={inputsLocked||!file||!!bpm.trim()&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Подготовить черновик</button>
       {pending&&<p role="status">{preview||researchPreview||recoveryId?'Создание проекта и подготовка записи…':'Обработка записи…'}</p>}
       {error&&<p role="alert">{error}</p>}
-      {preview&&<div className="audioDraftResult"><p role="status">Черновик готов · {preview.note_count} нот{preview.bpm?` · ${preview.bpm} BPM`:''}</p>
+      {preview&&<div className="audioDraftResult"><p role="status">Черновик готов · {preview.note_count} нот{preview.bpm?` · ${preview.bpm} BPM`:''}{preview.meter&&` · ${preview.meter}`}{!!preview.pickup_eighths&&` · затакт ${preview.pickup_eighths}/8`}{preview.subdivision&&` · 1/${preview.subdivision}`}</p>
         <small>Проверьте высоты и аппликатуру. {preview.duration_shortened_count>0?'Укорочены длительности: '+preview.duration_shortened_count+'. ':''}Открытие создаст новый проект и прикрепит эту запись для сверки.</small>
         <button type="button" className="primary" disabled={locked} onClick={()=>void open()}>Открыть черновик</button></div>}
       {legacyId&&!preview&&<div className="audioDraftResult">

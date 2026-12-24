@@ -858,10 +858,15 @@ def recording_phrase(
                 "alternatives": alternatives if obs["reviewable"] else [],
             }
         )
+    from .recording_tempo import measured_accents
+
     return {
         "algorithm": TRANSCRIPTION_VERSION,
         "status": "provisional",
         "notes": notes,
+        "rhythm_accents": measured_accents(notes, frames),
+        "analysis_start_us": start_us,
+        "analysis_end_us": end_us,
         "excluded": sorted(excluded, key=lambda e: e["onset_us"]),
         "recognition": "polyphonic" if polyphonic else "monophonic",
     }

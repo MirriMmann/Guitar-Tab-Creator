@@ -19,6 +19,7 @@ from tab_refiner.api import create_app
 from tab_refiner.fusion import TRANSCRIPTION_VERSION
 from tab_refiner.gp import NODE, ROOT, call_worker, import_gp
 from tab_refiner.media import binaries, run_process
+from tab_refiner.notation_grid import uniform_score_meter
 from tab_refiner.phrase_preview import phrase_preview
 
 ORIGIN = "http://127.0.0.1:8765"
@@ -139,6 +140,19 @@ def test_review_reopens_and_applies_exact_version_to_selected_track(tmp_path, pr
         first = ok(client.get(route))
         assert first["can_apply"], first["apply_error"]
         assert first["track_index"] == 1
+        assert not first["rhythm_editable"]
+        assert (
+            client.post(
+                route + "/rhythm",
+                json={
+                    "bpm": 96,
+                    "meter": "3/4",
+                    "expected_revision": project["revision"],
+                    "idempotency_key": str(uuid4()),
+                },
+            ).status_code
+            == 422
+        )
         key = str(uuid4())
         revised = ok(decision(client, route, project, "obs-0", chosen, key))
         assert revised["reviewed"] == ["obs-0"]
@@ -327,6 +341,24 @@ def test_video_review_restart_atomic_sync_and_idempotent_publication(tmp_path, v
         reviewed = ok(client.post(route, json=body))
         assert reviewed["reviewed"] == ["obs-0"]
         assert ok(client.post(route, json=body))["version"] == reviewed["version"]
+        rhythm = {
+            "bpm": 96,
+            "meter": "3/4",
+            "pickup_eighths": 1,
+            "expected_version": reviewed["version"],
+            "idempotency_key": str(uuid4()),
+        }
+        previous = reviewed
+        reviewed = ok(client.post(route + "/rhythm", json=rhythm))
+        assert reviewed["choices"] == previous["choices"] and reviewed["reviewed"] == previous["reviewed"]
+        assert reviewed["bpm"] == 96 and reviewed["meter"] == "3/4" and reviewed["pickup_eighths"] == 1
+        assert list(reviewed["addresses"].values()) == list(previous["addresses"].values())
+        assert ok(client.post(route + "/rhythm", json=rhythm)) == reviewed
+        assert (
+            client.post(route + "/rhythm", json={**rhythm, "idempotency_key": str(uuid4())}).status_code
+            == 409
+        )
+        assert client.post(route + "/commit", json={"version": previous["version"]}).status_code == 409
         assert ok(client.get("/api/v1/projects")) == []
     with connect(root) as client:
         loaded = ok(client.get(route))
@@ -379,6 +411,26 @@ def test_single_track_replacement_saves_recording_clock_and_original_score(tmp_p
         preview = ok(client.get(route))
         assert preview["can_apply"], preview["apply_error"]
         assert preview["anchors"][0]["time_us"] == 1_200_000
+        assert preview["rhythm_editable"]
+        selection = {
+            "bpm": 90,
+            "meter": "6/8",
+            "pickup_eighths": 2,
+            "expected_revision": project["revision"],
+            "idempotency_key": str(uuid4()),
+        }
+        original = preview
+        preview = ok(client.post(route + "/rhythm", json=selection))
+        project = preview["project"]
+        assert preview["version"] != original["version"] and preview["can_apply"]
+        assert preview["meter"] == "6/8" and preview["bpm"] == 90
+        assert ok(client.post(route + "/rhythm", json=selection))["version"] == preview["version"]
+        assert (
+            command(
+                client, project, "phrase_apply", {"analysis_id": analysis_id, "version": original["version"]}
+            ).status_code
+            == 409
+        )
         applied = ok(
             command(
                 client, project, "phrase_apply", {"analysis_id": analysis_id, "version": preview["version"]}
@@ -386,6 +438,8 @@ def test_single_track_replacement_saves_recording_clock_and_original_score(tmp_p
         )
         assert applied["score"]["score_json"] == preview["score_json"]
         assert applied["anchors"] == preview["anchors"]
+        assert uniform_score_meter(json.loads(applied["score"]["score_json"])) == ("6/8", 2)
+        assert applied["automatic_anchors"] == applied["anchors"]
         assert [(e["onset_us"], e["base_midi"]) for e in applied["events"] if not e["tie"]] == [
             (1_200_000, 76),
             (2_000_000, 64),
@@ -425,7 +479,18 @@ def test_legacy_wav_publication_retry_has_one_receipt_and_preserves_origin(tmp_p
         assert len(ok(client.get("/api/v1/projects"))) == 1
 
 
-def test_recognized_track_can_extend_shared_grid_without_changing_other_notes(tmp_path, project_gp):
+@pytest.mark.parametrize("meter,pickup,bars", [("4/4", 0, 2), ("3/4", 1, 3)])
+def test_recognized_track_can_extend_shared_grid_without_changing_other_notes(
+    tmp_path, project_gp, meter, pickup, bars
+):
+    if pickup:
+        raw = json.loads(import_gp(project_gp)["score_json"])
+        raw["masterbars"][0].update(timesignaturenumerator=3, timesignaturedenominator=4, isanacrusis=True)
+        for track in raw["tracks"]:
+            voice = track["staves"][0]["bars"][0]["voices"][0]
+            voice["beats"] = voice["beats"][:1]
+            voice["beats"][0]["duration"] = 8
+        project_gp = base64.b64decode(call_worker("export", score_json=json.dumps(raw))["data"])
     with connect(tmp_path / "projects") as client:
         project = create(client, project_gp)
         anchors = [
@@ -444,7 +509,8 @@ def test_recognized_track_can_extend_shared_grid_without_changing_other_notes(tm
         )
         preview = ok(client.get(route))
         assert preview["can_apply"], preview["apply_error"]
-        assert preview["bar_count"] == 2 and preview["anchors"] == anchors
+        assert preview["bar_count"] == bars and preview["anchors"] == anchors
+        assert (preview["meter"], preview["pickup_eighths"]) == (meter, pickup)
         applied = ok(
             command(
                 client, project, "phrase_apply", {"analysis_id": analysis_id, "version": preview["version"]}
@@ -452,4 +518,5 @@ def test_recognized_track_can_extend_shared_grid_without_changing_other_notes(tm
         )
         assert applied["anchors"] == anchors and applied["score"]["tempo"] == project["score"]["tempo"]
         assert [event for event in applied["events"] if event["track"] == 1] == other
-        assert applied["score"]["bar_count"] == 2
+        assert applied["score"]["bar_count"] == bars
+        assert not applied["score"]["diagnostics"]

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Score,type TabApi} from './Score';
-import {API,api,jsonPost,pitch,seconds,timeBeat,type Project,type RecognitionModels} from './types';
+import {API,api,jsonPost,pitch,seconds,timeBeat,type Project,type RecognitionModels,type Meter} from './types';
 
 type Position={midi:number;string:number;fret:number};
 export type PhraseChoice=Position&{observation_id:string};
@@ -9,10 +9,18 @@ export type PhrasePoint={
   observation_id:string; onset_us:number; offset_us:number; selected:Position|null;
   reasons:('pitch'|'hand_position'|'missing'|'model_weak')[]; alternatives:Position[];
 };
+export type RhythmSelection={bpm:number|null;meter:Meter|'auto';pickup_eighths:number|null};
+export type TimingMetrics={onset_mae_ms:number;offset_mae_ms:number;duration_mae_ms:number;internal_rest_count:number;max_onset_error_ms:number};
 export type PhrasePreviewData={
   score_json:string;gp_base64:string;preview_id?:string;note_count:number;excluded_count:number;bar_count:number;
   subdivision:number;bpm:number;tempo_source:'estimated'|'manual'|'fallback'|'project';
-  anchors:Project['anchors'];addresses:Record<string,number>;review_points:PhrasePoint[];
+  meter?:Meter;pickup_eighths?:number;meter_source?:'default'|'estimated'|'manual'|'project';
+  leading_silence_us?:number;timing_metrics?:TimingMetrics;tempo_ambiguous?:boolean;
+  tempo_candidates?:{bpm:number;onset_fit_ms:number;cost:number;subdivision:number}[];
+  meter_candidates?:{meter:Meter;pickup_eighths:number;accent_db:number;supporting_bars:number}[];
+  requested_rhythm?:RhythmSelection;rhythm_editable?:boolean;
+  excluded_summary?:Record<string,number>;duration_shortened_count?:number;
+  anchors:Project['anchors'];addresses:Record<string,number>;event_timing?:Record<string,{onset_us:number;offset_us:number}>;review_points:PhrasePoint[];
   version:string;reviewed:string[];choices:PhraseChoice[];omitted?:string[];project_revision?:number;project?:Project;
   start_us:number;end_us:number;track_index:number;tempo:Project['score']['tempo'];
   can_apply?:boolean;apply_error?:string|null;replaced_count?:number;target_track?:string;
@@ -42,23 +50,78 @@ export function PhraseScore({preview,time,onSeek,onApi}:{preview:PhrasePreviewDa
     preview.tempo_source==='project'?'сетка проекта':'временный темп';
   return <>
     <div className="phraseSummary" role="status">
-      <span>{preview.note_count} нот · {preview.bar_count} такт(а) · 4/4 · {preview.bpm} BPM ({tempo})</span>
+      <span>{preview.note_count} нот · {preview.bar_count} такт(а) · {preview.meter??'4/4'} · {preview.bpm} BPM ({tempo}) · 1/{preview.subdivision}{!!preview.pickup_eighths&&` · затакт ${preview.pickup_eighths}/8`}</span>
       <span>Начало в записи {seconds(phraseStart(preview))} с{preview.excluded_count>0&&` · пропущено наблюдений: ${preview.excluded_count}`}</span>
+      {!!preview.leading_silence_us&&preview.leading_silence_us!==phraseStart(preview)&&<span>До первой включённой атаки {seconds(preview.leading_silence_us)} с</span>}
+      {preview.timing_metrics&&<span>Среднее округление атак {preview.timing_metrics.onset_mae_ms.toFixed(0)} мс · окончаний {preview.timing_metrics.offset_mae_ms.toFixed(0)} мс</span>}
+      {!!preview.duration_shortened_count&&<span>Длительности ограничены следующей атакой у {preview.duration_shortened_count} нот</span>}
       {preview.models?.audio?.status==='ready'&&<span>Basic Pitch · {preview.recognition==='polyphonic'?'аккорды и двойные ноты':'одиночные ноты'}</span>}
       {preview.models?.audio?.status==='unavailable'&&<span>{preview.models.audio.reason||'Локальная модель недоступна'}. Использован классический анализ.</span>}
     </div>
     {error&&<p role="alert">{error}</p>}
     <div className="scoreScroll">
       <Score scoreJson={preview.score_json} track={preview.track_index??0} showRhythm onApi={instance=>{setScore(instance);onApi?.(instance);}} onError={setError}
-        onNote={address=>{const onset=preview.addresses[address];if(onset!==undefined)onSeek(onset/1e6);}}/>
+        onNote={address=>{const onset=preview.addresses[address]??preview.event_timing?.[address]?.onset_us;if(onset!==undefined)onSeek(onset/1e6);}}/>
     </div>
   </>;
+}
+
+export function PhraseRhythm({preview,onChange,disabled=false}:{
+  preview:PhrasePreviewData;onChange:(selection:RhythmSelection)=>Promise<void>;disabled?:boolean;
+}){
+  const requested=preview.requested_rhythm;
+  const [bpm,setBpm]=useState(requested?.bpm==null?'':String(requested.bpm));
+  const [meter,setMeter]=useState<RhythmSelection['meter']>(requested?.meter??'auto');
+  const [pickup,setPickup]=useState(requested?.pickup_eighths==null?'':String(requested.pickup_eighths));
+  const [saving,setSaving]=useState(false),[error,setError]=useState('');
+  useEffect(()=>{
+    setBpm(requested?.bpm==null?'':String(requested.bpm));
+    setMeter(requested?.meter??'auto');
+    setPickup(requested?.pickup_eighths==null?'':String(requested.pickup_eighths));
+  },[requested?.bpm,requested?.meter,requested?.pickup_eighths]);
+  if(preview.rhythm_editable===false)return <p className="phraseRhythmNotice">Сохранена общая сетка проекта. Общий ритм моноголосной партии можно уточнить во вкладке «Ритм».</p>;
+  const locked=disabled||saving;
+  const maxPickup=meter==='3/4'||meter==='6/8'?5:7;
+  const valid=(!bpm||Number.isInteger(Number(bpm))&&Number(bpm)>=40&&Number(bpm)<=240)&&
+    (!pickup||Number.isInteger(Number(pickup))&&Number(pickup)>=0&&Number(pickup)<=maxPickup);
+  const apply=async()=>{
+    if(locked||!valid)return;
+    setSaving(true);setError('');
+    try{await onChange({bpm:bpm?Number(bpm):null,meter,pickup_eighths:pickup===''?null:Number(pickup)});}
+    catch(e){setError((e as Error).message);}finally{setSaving(false);}
+  };
+  return <details className="phraseRhythm">
+    <summary>Темп, размер и затакт</summary>
+    <div className="phraseRhythmBody">
+      {preview.tempo_source==='fallback'?<small>Для оценки темпа мало атак. Сейчас используется {preview.bpm} BPM.</small>:
+        preview.tempo_ambiguous&&<small>Интервалы между атаками допускают несколько вариантов темпа.</small>}
+      {!!preview.tempo_candidates?.length&&<label>Варианты темпа<select name="tempo_candidate" aria-label="Варианты темпа" value="" disabled={locked} onChange={e=>setBpm(e.target.value)}>
+        <option value="" disabled>Выбрать BPM по атакам</option>
+        {preview.tempo_candidates.map(c=><option key={c.bpm} value={c.bpm}>{c.bpm} BPM · отклонение {c.onset_fit_ms.toFixed(0)} мс</option>)}
+      </select></label>}
+      <div className="formGrid rhythmChoiceFields">
+        <label>Темп партии (BPM)<input name="bpm" type="number" min={40} max={240} step={1} placeholder="Автооценка" value={bpm} disabled={locked} onChange={e=>setBpm(e.target.value)}/></label>
+        <label>Размер партии<select name="meter" value={meter} disabled={locked} onChange={e=>{setMeter(e.target.value as RhythmSelection['meter']);setPickup('');}}>
+          <option value="auto">Автоматически</option><option value="4/4">4/4</option><option value="3/4">3/4</option><option value="6/8">6/8</option>
+        </select></label>
+        <label>Затакт в восьмых<input name="pickup_eighths" type="number" min={0} max={maxPickup} step={1} placeholder="Автооценка" value={pickup} disabled={locked} onChange={e=>setPickup(e.target.value)}/></label>
+      </div>
+      {!!preview.meter_candidates?.length&&<small>По акцентам {preview.meter_candidates.map(c=>`${c.meter}${c.pickup_eighths?` с затактом ${c.pickup_eighths}/8`:''} (${c.supporting_bars} такт.)`).join(' · ')}</small>}
+      {preview.meter_source==='default'&&<small>Пока используется 4/4. Для определения размера нужно несколько тактов с выраженными акцентами.</small>}
+      <small>BPM относится к четверти и в размере 6/8. Затакт 0 означает полный первый такт. При пересчёте сохраняются выбранные ноты и времена записи.</small>
+      <button type="button" className="secondary" disabled={locked||!valid} onClick={()=>void apply()}>{saving?'Обновляем ритм…':'Обновить ритм'}</button>
+      {error&&<p role="alert">{error}</p>}
+    </div>
+  </details>;
 }
 
 function positionLabel(position:Position){
   return `${pitch(position.midi)} · ${position.string} струна · ${position.fret===0?'открытая':`${position.fret} лад`}`;
 }
 
+const exclusionLabels:Record<string,string>={outside_or_empty:'вне участка или нет длительности',unknown:'не определена нота',noise:'шум',
+  unconfirmed_attack:'атака не подтверждена',model_unconfirmed:'не подтверждена составляющая аккорда',
+  model_rejected:'отброшен кандидат модели',model_candidate:'слабое свидетельство модели',omitted:'исключено вручную'};
 const reasonLabels={pitch:'Высота неоднозначна',hand_position:'Положение руки расходится с выбранным ладом',
   missing:'Слышна атака, для неё не выбрана нота',model_weak:'Модель выделила слабую составляющую аккорда'};
 
@@ -111,7 +174,7 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
       {isOmitted?<strong>Нота исключена</strong>:(adjustment||point.selected)&&<strong>{positionLabel((adjustment||point.selected)!)}</strong>}
       <div className="phraseReviewActions">
         {!!point.alternatives.length&&<>
-          <label>Вариант<select aria-label="Вариант в предпросмотре" value={selected} disabled={locked} onChange={e=>setSelected(e.target.value)}>
+          <label>Вариант<select name="note_choice" aria-label="Вариант в предпросмотре" value={selected} disabled={locked} onChange={e=>setSelected(e.target.value)}>
             <option value="">Выбрать высоту и аппликатуру</option>
             {point.alternatives.map((option,i)=><option key={i} value={i}>{positionLabel(option)}</option>)}
           </select></label>
@@ -124,6 +187,7 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
       </div>
     </>}
     {!!preview.excluded_count&&<small>Вне табулатуры осталось наблюдений: {preview.excluded_count}. Их можно сверить по исходной записи.</small>}
+    {!!preview.excluded_summary&&Object.keys(preview.excluded_summary).length>0&&<small>Причины исключений · {Object.entries(preview.excluded_summary).map(([reason,count])=>`${exclusionLabels[reason]??reason} (${count})`).join(' · ')}</small>}
     {saving&&<small role="status">Обновляем табулатуру…</small>}
     {error&&<p role="alert">{error}</p>}
   </section>;
@@ -177,6 +241,25 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
       setResult(uploaded);setIdentifier(uploaded.preview_id);
     }catch(e){setError((e as Error).message);}
     finally{active.current=false;setPending(false);}
+  };
+  const changeRhythm=async(selection:RhythmSelection)=>{
+    if(!preview||active.current||locked)throw Error('Дождитесь сохранения');
+    active.current=true;setPending(true);
+    const path=route(preview.preview_id);
+    const request=jsonPost({...selection,expected_version:preview.version,idempotency_key:crypto.randomUUID()});
+    try{
+      let saved:PreparedVideo;
+      try{saved=await api<PreparedVideo>(path+'/rhythm',request);}
+      catch(e){
+        const status=(e as {status?:number}).status;
+        if(status!==undefined&&status<500)throw e;
+        saved=await api<PreparedVideo>(path+'/rhythm',request);
+      }
+      setResult(saved);
+    }catch(e){
+      if((e as {status?:number}).status===409)setResult(await api<VideoResult>(path));
+      throw e;
+    }finally{active.current=false;setPending(false);}
   };
   const decide=async(decision:PhraseDecision)=>{
     if(!preview||active.current||locked)throw Error('Дождитесь сохранения');
@@ -270,6 +353,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
             setTime(element.currentTime);
           }}/>
         <PhraseScore preview={preview} time={time} onSeek={seek}/>
+        <PhraseRhythm preview={preview} onChange={changeRhythm} disabled={locked}/>
         <PhraseReview key={preview.preview_id} preview={preview} onSeek={seek} onListen={listen} onChange={decide} disabled={locked}/>
       </>}
       {result&&<button className="primary" disabled={locked} onClick={()=>void open()}>{preview?'Открыть партию в проекте':'Открыть сохранённый проект'}</button>}

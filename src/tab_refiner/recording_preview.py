@@ -20,9 +20,15 @@ from .media import prepare_media
 from .phrase_preview import limited_anchors, phrase_preview
 from .phrase_review import PhraseChoice, PhraseDecision, apply_decision, review_state
 from .project import Conflict, Projects
+from .recording_tempo import RhythmSelection
 
 
 class RecordingDecision(PhraseDecision):
+    expected_version: str = Field(min_length=1, max_length=128)
+    idempotency_key: str = Field(min_length=8, max_length=128)
+
+
+class RecordingRhythm(RhythmSelection):
     expected_version: str = Field(min_length=1, max_length=128)
     idempotency_key: str = Field(min_length=8, max_length=128)
 
@@ -122,6 +128,7 @@ def publish_recording(store, identifier, gp, source, name, anchors, event_timing
             ]
             state["range"] = {"start_us": 0, "end_us": metadata["duration_us"]}
             state["anchors"] = anchors
+            state["automatic_anchors"] = anchors
             if event_timing and set(event_timing) != set(state["event_ids"]):
                 raise ValueError("Временные метки не покрывают сохранённую партитуру")
             for address, values in event_timing.items():
@@ -203,6 +210,11 @@ class RecordingPreviews:
             "name": data["name"],
             "tuning": data["tuning"],
             "requested_bpm": data["bpm"],
+            "requested_rhythm": {
+                "bpm": data["bpm"],
+                "meter": data.get("meter", "auto"),
+                "pickup_eighths": data.get("pickup_eighths"),
+            },
         }
 
     def status(self, identifier):
@@ -279,8 +291,38 @@ class RecordingPreviews:
                 data["bpm"],
                 choices=choices,
                 omitted=review.get("omitted", ()),
+                meter=data.get("meter", "auto"),
+                pickup_eighths=data.get("pickup_eighths"),
             )
         data.update(rendered=rendered, review=review, revision=data["revision"] + 1)
+        data["requests"][key] = signature
+        atomic_json(folder / "preview.json", data)
+        return self.response(data)
+
+    def change_rhythm(self, identifier, request):
+        if publication_receipt(self.store, canonical_id(identifier)) is not None:
+            raise Conflict("Партия уже открыта в проекте")
+        folder, data = self.read(identifier)
+        signature = json_digest({"kind": "rhythm", **request.model_dump(exclude={"idempotency_key"})})
+        key = request.idempotency_key
+        previous = data["requests"].get(key)
+        if previous is not None:
+            if previous != signature:
+                raise Conflict("Ключ запроса уже использован для другого решения")
+            return self.response(data)
+        if str(data["revision"]) != request.expected_version:
+            raise Conflict("Предпросмотр изменился. Откройте сохранённую версию")
+        selection = request.model_dump(include=set(RhythmSelection.model_fields))
+        review = data["review"]
+        rendered = phrase_preview(
+            data["phrase"],
+            data["track"],
+            24,
+            choices=[PhraseChoice.model_validate(choice) for choice in review["choices"]],
+            omitted=review.get("omitted", ()),
+            **selection,
+        )
+        data.update(**selection, rendered=rendered, revision=data["revision"] + 1)
         data["requests"][key] = signature
         atomic_json(folder / "preview.json", data)
         return self.response(data)
@@ -304,6 +346,12 @@ class RecordingPreviews:
             "source_sha256": data["source_sha256"],
             "gp_sha256": hashlib.sha256(gp).hexdigest(),
             "review": data["review"],
+            "rhythm": {
+                "bpm": preview["bpm"],
+                "meter": preview.get("meter", "4/4"),
+                "pickup_eighths": preview.get("pickup_eighths", 0),
+                "subdivision": preview["subdivision"],
+            },
             "clock_sha256": json_digest([preview["anchors"], preview["event_timing"]]),
             "algorithm": data["phrase"].get("algorithm"),
         }

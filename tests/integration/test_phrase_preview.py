@@ -1,8 +1,10 @@
 import base64
+import json
 
 import pytest
 
 from tab_refiner.gp import import_gp
+from tab_refiner.notation_grid import uniform_score_meter
 from tab_refiner.phrase_preview import phrase_preview
 from tab_refiner.phrase_review import PhraseChoice
 
@@ -116,3 +118,41 @@ def test_simultaneous_notes_and_recovered_string_survive_gp_roundtrip():
     assert len(result["anchors"]) == 3 and result["note_count"] == 4
     attack_times = [values["onset_us"] for values in result["event_timing"].values()]
     assert attack_times.count(200_000) == 3
+
+
+@pytest.mark.parametrize("meter,pickup", [("3/4", 1), ("6/8", 2)])
+def test_pickup_rest_and_fast_attacks_roundtrip(meter, pickup):
+    origin = 3_200_000
+    notes = [note(f"obs-{i}", origin + i * 31_250, origin + i * 31_250 + 25_000, 63, 1, 0) for i in range(8)]
+    notes.append(note("obs-8", origin + 2_000_000, origin + 2_500_000, 64, 1, 1))
+    result = phrase_preview(
+        {"status": "provisional", "notes": notes, "excluded": [], "analysis_start_us": 100_000},
+        {"tuning": [63, 58, 54, 49, 44, 39], "capo": 0},
+        24,
+        120,
+        meter=meter,
+        pickup_eighths=pickup,
+    )
+    score = import_gp(base64.b64decode(result["gp_base64"]))
+    assert uniform_score_meter(json.loads(score["score_json"])) == (meter, pickup)
+    assert not score["diagnostics"] and result["subdivision"] == 64
+    assert result["leading_silence_us"] == 3_100_000
+    assert result["timing_metrics"]["internal_rest_count"] >= 1
+    assert [result["event_timing"][n["address"]]["onset_us"] for n in score["events"] if not n["tie"]] == [
+        n["onset_us"] for n in notes
+    ]
+    assert result["anchors"][-1]["time_us"] == notes[-1]["offset_us"]
+
+
+def test_fast_three_four_meter_covers_supported_recording_length():
+    notes = [note("obs-0", 0, 100_000, 63, 1, 0), note("obs-1", 119_500_000, 119_900_000, 64, 1, 1)]
+    result = phrase_preview(
+        {"status": "provisional", "notes": notes, "excluded": []},
+        {"tuning": [63, 58, 54, 49, 44, 39], "capo": 0},
+        24,
+        240,
+        meter="3/4",
+        pickup_eighths=1,
+    )
+    assert 120 < result["bar_count"] <= 161
+    assert result["note_count"] == 2 and result["anchors"][-1]["time_us"] == 119_900_000

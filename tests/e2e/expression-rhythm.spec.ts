@@ -38,7 +38,7 @@ test('continuous bend review, guarded rhythm alternatives, export and undo',asyn
   expect(Number.isFinite(plan.grid.bpm)).toBe(true);
   const variants=page.getByLabel('Вариант ритма');
   await expect(variants).toBeVisible({timeout:120000});
-  await expect(variants.locator('option')).toHaveCount(3);
+  expect(await variants.locator('option').count()).toBeGreaterThanOrEqual(3);
   // The same bend can fit its acoustic duration but cannot be extended
   // across a notated duration split without redistributing its curve.
   const blocked=plan.variants.findIndex((v:{subdivision:number;sustain:string})=>v.subdivision===16&&v.sustain==='next');

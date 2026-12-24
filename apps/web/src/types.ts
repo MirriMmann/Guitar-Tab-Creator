@@ -2,6 +2,7 @@ export type RecognitionModels = {
   audio?:{status:string;reason?:string;cache_hit?:boolean}|null;
   hand?:{status:string;reason?:string;cache_hit?:boolean}|null;
 };
+export type Meter = "4/4" | "3/4" | "6/8";
 export type Rational = { num: number; den: number };
 export type Event = {
   source_address?: string;
@@ -23,7 +24,7 @@ export type Asset = {
 export type Project = {
   recording_publication?:{id:string;version:string;source_sha256:string;gp_sha256:string};
   draft_evidence?:{schema:string;provisional:boolean;audio_sha256:string;gp_sha256:string;ledger_sha256:string};
-  rhythm_grids?:Record<string,{bpm:number;origin_us:number;beat_times:{beat:Rational;time_us:number}[]}>;
+  rhythm_grids?:Record<string,{bpm:number;origin_us:number;meter?:Meter;pickup_eighths?:number;beat_times:{beat:Rational;time_us:number}[]}>;
   id: string; name: string; revision: number; can_undo: boolean; can_redo: boolean;
   selected_track: number; fret_count: number; events: Event[]; original_events: Event[];
   score: { title: string; score_json: string; tracks: Track[]; tempo: {beat: number; bpm: number}[];

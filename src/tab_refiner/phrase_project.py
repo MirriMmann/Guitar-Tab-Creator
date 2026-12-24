@@ -7,10 +7,17 @@ from copy import deepcopy
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from .analysis import fingerprint, load_analysis
-from .audio_draft import resolve_grid_overlaps
-from .domain import beat_to_time_us, events_with_time
+from .audio_draft import grid_timing_metrics, recording_grid_cost, resolve_grid_overlaps
+from .domain import automatic_sync_clock, beat_to_time_us, events_with_time
 from .fusion import TRANSCRIPTION_VERSION
 from .gp import call_worker
+from .notation_grid import (
+    MAX_RECORDING_BARS,
+    SUBDIVISIONS,
+    bars_for_ticks,
+    fit_attack_ticks,
+    uniform_score_meter,
+)
 from .phrase_preview import phrase_preview, render_phrase
 from .phrase_review import (
     PhraseChoice,
@@ -20,8 +27,9 @@ from .phrase_review import (
     review_state,
 )
 from .project import Conflict
+from .recording_tempo import RhythmSelection
 
-PLAN_VERSION = "saved-phrase-v1"
+PLAN_VERSION = "saved-phrase-v2"
 TECHNIQUE_FIELDS = (
     "bend_points",
     "slide_out",
@@ -87,12 +95,29 @@ def time_beat(state, time_us):
 def project_clock_preview(state, phrase, track, saved):
     notes = sorted(chosen_notes(phrase, saved), key=lambda n: n["onset_us"])
     bpm = max(40, min(240, round(state["score"]["tempo"][0]["bpm"])))
-    for subdivision in (16, 32):
+    meter, pickup = uniform_score_meter(json.loads(state["score"]["score_json"]))
+    onsets = sorted({n["onset_us"] for n in notes})
+
+    def clock(beat):
+        return beat_to_time_us(beat, state["anchors"], state["score"]["tempo"])
+
+    candidates = []
+    for subdivision in SUBDIVISIONS:
+        try:
+            ticks, cost = fit_attack_ticks(
+                onsets,
+                lambda time: time_beat(state, time),
+                clock,
+                resolution=subdivision,
+                subdivision=subdivision,
+                strict=True,
+            )
+        except ValueError:
+            continue
+        positions = dict(zip(onsets, ticks, strict=True))
         items = []
         for note in notes:
-            start = round(time_beat(state, note["onset_us"]) * subdivision / 4)
-            if start < 0:
-                raise ValueError("Атака раньше начала общей нотной сетки. Уточните синхронизацию")
+            start = positions[note["onset_us"]]
             end = max(start + 1, round(time_beat(state, note["offset_us"]) * subdivision / 4))
             items.append(
                 {
@@ -108,9 +133,12 @@ def project_clock_preview(state, phrase, track, saved):
             )
         if not items or resolve_grid_overlaps(items):
             continue
-        bars = (max(n["end_tick"] for n in items) + subdivision - 1) // subdivision
-        if bars > 120:
-            raise ValueError("Партия не помещается в 120 тактов общей сетки")
+        bars = bars_for_ticks(max(n["end_tick"] for n in items), subdivision, meter, pickup)
+        if bars > MAX_RECORDING_BARS:
+            continue
+        for item in items:
+            item["onset_error_us"] = clock(item["start_tick"] * 4 / subdivision) - item["onset_us"]
+            item["offset_error_us"] = clock(item["end_tick"] * 4 / subdivision) - item["offset_us"]
         grid = {
             "schema": "draft-export-d1.v1",
             "exportable": True,
@@ -121,9 +149,21 @@ def project_clock_preview(state, phrase, track, saved):
             "bars": bars,
             "subdivision": subdivision,
             "notes": items,
+            "meter": meter,
+            "pickup_eighths": pickup,
         }
-        return render_phrase(phrase, notes, grid, 0, "project", review_points(phrase))
-    raise ValueError("Атаки не помещаются в существующую нотную сетку")
+        grid.update(
+            timing_metrics=grid_timing_metrics(grid), grid_cost=recording_grid_cost(grid, cost, len(onsets))
+        )
+        candidates.append(grid)
+    if not candidates:
+        raise ValueError("Атаки не помещаются в существующую нотную сетку. Уточните синхронизацию")
+    best = min(g["grid_cost"] for g in candidates)
+    grid = min((g for g in candidates if g["grid_cost"] <= best + 2), key=lambda g: g["subdivision"])
+    grid["grid_candidates"] = [
+        {"subdivision": g["subdivision"], "cost": g["grid_cost"], **g["timing_metrics"]} for g in candidates
+    ]
+    return render_phrase(phrase, notes, grid, 0, "project", review_points(phrase))
 
 
 def selected_address(address, track):
@@ -204,15 +244,19 @@ def replacement_state(state, score, preview, version):
     }
 
 
-def make_plan(state, result, saved, version):
+def keeps_clock(state):
+    return (
+        len(state["score"]["tracks"]) > 1
+        or (bool(state["anchors"]) and not automatic_sync_clock(state))
+        or state.get("manual_sync_override", False)
+    )
+
+
+def make_plan(state, result, saved, version, selection):
     phrase = result["transcription"]
     track = next(t for t in state["score"]["tracks"] if t["index"] == state["selected_track"])
     choices = [PhraseChoice.model_validate(value) for value in saved["choices"]]
-    keep_clock = (
-        len(state["score"]["tracks"]) > 1
-        or bool(state["anchors"])
-        or state.get("manual_sync_override", False)
-    )
+    keep_clock = keeps_clock(state)
     updates = None
     error = None
     preview = None
@@ -221,7 +265,12 @@ def make_plan(state, result, saved, version):
             project_clock_preview(state, phrase, track, saved)
             if keep_clock
             else phrase_preview(
-                phrase, track, state["fret_count"], choices=choices, omitted=saved.get("omitted", ())
+                phrase,
+                track,
+                state["fret_count"],
+                choices=choices,
+                omitted=saved.get("omitted", ()),
+                **selection,
             )
         )
         merged = call_worker(
@@ -248,14 +297,23 @@ def make_plan(state, result, saved, version):
         if keep_clock:
             preview.update(anchors=state["anchors"], tempo_source="project", bpm=score["tempo"][0]["bpm"])
         updates = replacement_state(state, score, preview, version)
+        if not keep_clock:
+            updates["automatic_anchors"] = deepcopy(preview["anchors"])
     except ValueError as exc:
         error = str(exc)
         if preview is None:
             preview = phrase_preview(
-                phrase, track, state["fret_count"], choices=choices, omitted=saved.get("omitted", ())
+                phrase,
+                track,
+                state["fret_count"],
+                choices=choices,
+                omitted=saved.get("omitted", ()),
+                **selection,
             )
     preview.update(
         **saved,
+        requested_rhythm=selection,
+        rhythm_editable=not keep_clock,
         version=version,
         apply_error=error,
         can_apply=updates is not None,
@@ -269,6 +327,9 @@ def make_plan(state, result, saved, version):
 def project_phrase_plan(state, directory, analysis_id):
     result = phrase_analysis(state, directory, analysis_id)
     saved = review_state(state.get("phrase_reviews", {}).get(analysis_id))
+    selection = RhythmSelection.model_validate(
+        state.get("phrase_rhythms", {}).get(analysis_id, {})
+    ).model_dump()
     version = digest(
         [
             PLAN_VERSION,
@@ -277,7 +338,9 @@ def project_phrase_plan(state, directory, analysis_id):
             state["event_ids"],
             state.get("event_origins", {}),
             state.get("manual_sync_override", False),
+            automatic_sync_clock(state),
             saved["choices"],
+            selection,
             *([saved["omitted"]] if saved.get("omitted") else []),
         ]
     )
@@ -293,7 +356,7 @@ def project_phrase_plan(state, directory, analysis_id):
                 return plan
         except (ValueError, KeyError, TypeError):
             pass
-    plan = make_plan(state, result, saved, version)
+    plan = make_plan(state, result, saved, version, selection)
     folder.mkdir(exist_ok=True)
     temporary = path.with_suffix(f".{uuid4()}.tmp")
     try:
@@ -315,6 +378,16 @@ def save_phrase_decision(state, directory, analysis_id, decision):
     return state
 
 
+def save_phrase_rhythm(state, directory, analysis_id, selection):
+    if keeps_clock(state):
+        raise ValueError(
+            "Сетка проекта закреплена якорями или другими дорожками. Используйте вкладку «Ритм» для общей сетки"
+        )
+    state.setdefault("phrase_rhythms", {})[analysis_id] = selection.model_dump()
+    project_phrase_plan(state, directory, analysis_id)
+    return state
+
+
 def apply_saved_phrase(state, directory, payload):
     analysis_id = payload.get("analysis_id")
     plan = project_phrase_plan(state, directory, analysis_id)
@@ -330,6 +403,7 @@ def apply_saved_phrase(state, directory, payload):
             "version": plan["version"],
             "track": state["selected_track"],
             "review": review_state(state.get("phrase_reviews", {}).get(analysis_id)),
+            "rhythm": plan["preview"]["requested_rhythm"],
             "note_count": plan["preview"]["note_count"],
             "excluded_count": plan["preview"]["excluded_count"],
         }

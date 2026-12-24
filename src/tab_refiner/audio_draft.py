@@ -10,6 +10,16 @@ import numpy as np
 
 from .fusion import TRANSCRIPTION_VERSION, recognize_recording
 from .gp import call_worker, import_gp
+from .notation_grid import (
+    MAX_RECORDING_BARS,
+    SUBDIVISIONS,
+    bar_lengths,
+    bars_for_ticks,
+    fit_attack_ticks,
+    quantization_quality,
+    uniform_score_meter,
+    validate_pickup,
+)
 from .recording_tempo import estimate_grid
 from .research_draft_free import candidates
 
@@ -19,8 +29,6 @@ TUNINGS = {
     "half-step": [63, 58, 54, 49, 44, 39],
     "drop-d": [64, 59, 55, 50, 45, 38],
 }
-
-MAX_TICKS = 1920
 
 
 def resolve_grid_overlaps(notes):
@@ -55,15 +63,34 @@ def resolve_grid_overlaps(notes):
     return issues
 
 
-def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16):
+def make_grid(
+    items,
+    tuning,
+    fret_count,
+    capo,
+    bpm,
+    origin_us,
+    *,
+    subdivision=16,
+    meter=None,
+    pickup_eighths=0,
+    attack_ticks=None,
+):
     """Build a provisional monophonic grid with every exclusion explicit."""
     candidates([], tuning, fret_count, capo)
     if type(bpm) is not int or not 40 <= bpm <= 240:
         raise ValueError("tempo must be an integer in 40..240 BPM")
     if type(origin_us) is not int or not 0 <= origin_us <= 120_000_000:
         raise ValueError("invalid grid origin")
-    if type(subdivision) is not int or subdivision not in (16, 32):
+    if type(subdivision) is not int or subdivision not in SUBDIVISIONS:
         raise ValueError("unsupported draft subdivision")
+    time_signature = meter or "4/4"
+    validate_pickup(time_signature, pickup_eighths)
+    tick_limit = sum(
+        bar_lengths(
+            MAX_RECORDING_BARS if meter is not None else 120, subdivision, time_signature, pickup_eighths
+        )
+    )
     tick_us = 240_000_000 / (bpm * subdivision)
     notes, issues = [], []
     used = set()
@@ -75,9 +102,13 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16
         if not item["fingerings"] or item["midi"] is None:
             issues.append({"source_id": identity, "reason": "unplayable_pitch"})
             continue
-        start = round((item["onset_us"] - origin_us) / tick_us)
+        start = (
+            attack_ticks[item["onset_us"]]
+            if attack_ticks is not None
+            else round((item["onset_us"] - origin_us) / tick_us)
+        )
         end = max(start + 1, round((item["offset_us"] - origin_us) / tick_us))
-        if item["onset_us"] < origin_us or end > 120 * subdivision:
+        if item["onset_us"] < origin_us or end > tick_limit:
             issues.append({"source_id": identity, "reason": "outside_grid"})
             continue
         fingering = min(item["fingerings"], key=lambda f: (f["fret"], f["string"]))
@@ -95,7 +126,9 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16
     for note in notes:
         note["onset_error_us"] = round(origin_us + note["start_tick"] * tick_us - note["onset_us"])
         note["offset_error_us"] = round(origin_us + note["end_tick"] * tick_us - note["offset_us"])
-    bars = (max((n["end_tick"] for n in notes), default=0) + subdivision - 1) // subdivision
+    bars = bars_for_ticks(
+        max((n["end_tick"] for n in notes), default=0), subdivision, time_signature, pickup_eighths
+    )
     return {
         "schema": "draft-export-d1.v1",
         "provisional": True,
@@ -110,7 +143,8 @@ def make_grid(items, tuning, fret_count, capo, bpm, origin_us, *, subdivision=16
         "subdivision": subdivision,
         "observations": items,
         "exportable": bool(notes) and not issues,
-        "rhythm": f"user-specified 4/4, 1/{subdivision} grid",
+        "rhythm": f"user-specified {time_signature}, 1/{subdivision} grid",
+        **({"meter": time_signature, "pickup_eighths": pickup_eighths} if meter is not None else {}),
         "fingering_policy": "lowest relative fret, then highest string; unconfirmed",
     }
 
@@ -123,11 +157,97 @@ def make_adaptive_grid(items, tuning, fret_count, capo, bpm, origin_us):
     return baseline
 
 
+def grid_timing_metrics(grid):
+    notes = grid["notes"]
+    if not notes:
+        return {}
+    attacks = {n["start_tick"]: n["onset_error_us"] for n in notes}
+    onset = [abs(v) / 1000 for v in attacks.values()]
+    offset = [abs(n["offset_error_us"]) / 1000 for n in notes]
+    duration = [abs(n["offset_error_us"] - n["onset_error_us"]) / 1000 for n in notes]
+    cursor, gaps = notes[0]["end_tick"], 0
+    for note in notes[1:]:
+        if note["start_tick"] > cursor:
+            gaps += 1
+        cursor = max(cursor, note["end_tick"])
+    return {
+        "attack_count": len(attacks),
+        "onset_mae_ms": sum(onset) / len(onset),
+        "max_onset_error_ms": max(onset),
+        "offset_mae_ms": sum(offset) / len(offset),
+        "duration_mae_ms": sum(duration) / len(duration),
+        "internal_rest_count": gaps,
+        "duration_shortened_count": sum(n.get("duration_shortened", False) for n in notes),
+    }
+
+
+def recording_grid_cost(grid, attack_cost, attack_count):
+    return quantization_quality(
+        grid_timing_metrics(grid),
+        attack_cost,
+        attack_count,
+        [n["end_tick"] for n in grid["notes"]],
+        grid["subdivision"],
+        grid["subdivision"],
+    )
+
+
+def make_recording_grid(
+    items, tuning, fret_count, capo, bpm, origin_us, *, meter="4/4", pickup_eighths=0, adaptive=True
+):
+    """Select a readable grid by comparing measured attacks, releases and subdivisions."""
+    onsets = sorted({n["onset_us"] for n in items})
+    period = 60_000_000 / bpm
+    candidates = []
+    for subdivision in SUBDIVISIONS if adaptive else (16,):
+        try:
+            ticks, cost = fit_attack_ticks(
+                onsets,
+                lambda time: (time - origin_us) / period,
+                lambda beat: round(origin_us + beat * period),
+                resolution=subdivision,
+                subdivision=subdivision,
+                strict=True,
+            )
+        except ValueError:
+            continue
+        grid = make_grid(
+            items,
+            tuning,
+            fret_count,
+            capo,
+            bpm,
+            origin_us,
+            subdivision=subdivision,
+            meter=meter,
+            pickup_eighths=pickup_eighths,
+            attack_ticks=dict(zip(onsets, ticks, strict=True)),
+        )
+        if not grid["exportable"]:
+            continue
+        grid.update(
+            timing_metrics=grid_timing_metrics(grid), grid_cost=recording_grid_cost(grid, cost, len(onsets))
+        )
+        candidates.append(grid)
+    if not candidates:
+        raise ValueError(
+            "Ритмическая сетка не вмещает все атаки. Попробуйте более короткий участок или другой BPM."
+        )
+    best = min(g["grid_cost"] for g in candidates)
+    selected = min((g for g in candidates if g["grid_cost"] <= best + 2), key=lambda g: g["subdivision"])
+    selected["grid_candidates"] = [
+        {"subdivision": g["subdivision"], "cost": g["grid_cost"], **g["timing_metrics"]} for g in candidates
+    ]
+    return selected
+
+
 def render_gp(report, *, include_score=False):
     """Create GP through the existing semantic round-trip gate and verify attacks."""
     if report.get("schema") != "draft-export-d1.v1" or report.get("exportable") is not True:
         raise ValueError("unresolved draft; GP export refused")
     payload = {key: report[key] for key in ("tuning", "fret_count", "capo", "bpm", "bars", "subdivision")}
+    if "meter" in report:
+        payload.update(meter=report["meter"], pickup_eighths=report.get("pickup_eighths", 0))
     payload["notes"] = [
         {key: n[key] for key in ("midi", "start_tick", "end_tick", "fingering")} for n in report["notes"]
     ]
@@ -153,6 +273,14 @@ def render_gp(report, *, include_score=False):
         )
     if sorted(actual) != sorted(expected) or score["diagnostics"] or score["bar_count"] != report["bars"]:
         raise ValueError("GP reimport differs from provisional grid")
+    if "meter" in report:
+        import json
+
+        if uniform_score_meter(json.loads(score["score_json"])) != (
+            report["meter"],
+            report.get("pickup_eighths", 0),
+        ):
+            raise ValueError("GP reimport differs from the selected meter or pickup")
     result = {"data": response["data"], "score_verified": True}
     if include_score:
         result["score"] = score
@@ -230,6 +358,10 @@ def audio_draft(data, bpm, tuning, *, adaptive_grid=False):
         "recognizer": TRANSCRIPTION_VERSION,
         "bpm": rendered["bpm"],
         "origin_us": rendered["start_us"],
+        "meter": rendered["meter"],
+        "pickup_eighths": rendered["pickup_eighths"],
+        "tempo_source": rendered["tempo_source"],
+        "timing_metrics": rendered["timing_metrics"],
         "gp_roundtrip_verified": True,
         "gp_base64": rendered["gp_base64"],
         "note_count": rendered["note_count"],

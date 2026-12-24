@@ -1,57 +1,94 @@
 """Build a provisional score and a recording clock from the selected attacks."""
 
 import json
+from collections import Counter
 from fractions import Fraction
 from threading import Event
 
 from .audio import decode_pcm
-from .audio_draft import TUNINGS, make_adaptive_grid, make_grid, render_gp
+from .audio_draft import TUNINGS, make_recording_grid, render_gp
 from .domain import validate_anchors
 from .fusion import recognize_recording
 from .media import binaries, run_process
 from .phrase_review import review_points, reviewed_notes
-from .recording_tempo import estimate_grid
+from .recording_tempo import recording_meter, tempo_options
 
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
 MAX_VIDEO_SECONDS = 120
 
 
-def phrase_preview(phrase, track, fret_count, bpm=None, *, choices=(), omitted=(), adaptive_grid=True):
+def phrase_preview(
+    phrase,
+    track,
+    fret_count,
+    bpm=None,
+    *,
+    choices=(),
+    omitted=(),
+    adaptive_grid=True,
+    meter="auto",
+    pickup_eighths=None,
+):
     points = review_points(phrase)
     notes = reviewed_notes(phrase["notes"], points, choices, omitted)
     if phrase["status"] != "provisional" or not notes:
-        raise ValueError("Для предпросмотра нужны распознанные одиночные ноты")
-    origin = min(n["onset_us"] for n in notes)
-    tempo_source = "manual"
-    if bpm is None:
-        try:
-            bpm, _ = estimate_grid(sorted({n["onset_us"] for n in notes}))
-            tempo_source = "estimated"
-        except ValueError:
-            bpm, tempo_source = 120, "fallback"
+        raise ValueError("Для предпросмотра нужны распознанные ноты")
+    onsets = sorted({n["onset_us"] for n in notes})
+    origin = onsets[0]
     items = [
         {
             "source_id": n["observation_id"],
             "midi": n["midi"],
-            "onset_us": n["onset_us"],
-            "offset_us": n["offset_us"],
+            "onset_us": n["onset_us"] - origin,
+            "offset_us": n["offset_us"] - origin,
             "fingerings": [{"string": n["string"], "fret": n["fret"]}],
             **({"attack_group": n["attack_group"]} if "attack_group" in n else {}),
         }
         for n in notes
     ]
-    # The grid works in phrase-relative time, even for a late excerpt.
-    relative = [
-        {**n, "onset_us": n["onset_us"] - origin, "offset_us": n["offset_us"] - origin} for n in items
-    ]
-    build_grid = make_adaptive_grid if adaptive_grid else make_grid
-    grid = build_grid(relative, track["tuning"], fret_count, track["capo"], bpm, 0)
-    if not grid["exportable"]:
-        raise ValueError(
-            "Ритмическая сетка не вмещает все атаки. Попробуйте более короткий участок или другой BPM."
+
+    # The notation starts at the first measured sound, even for a late excerpt.
+    def for_tempo(value):
+        signature = recording_meter(
+            onsets,
+            value,
+            phrase.get("rhythm_accents", []),
+            meter=meter,
+            pickup_eighths=pickup_eighths,
         )
-    rendered = render_phrase(phrase, notes, grid, origin, tempo_source, points)
-    rendered["duration_shortened_count"] = sum(n["duration_shortened"] for n in grid["notes"])
+        grid = make_recording_grid(
+            items,
+            track["tuning"],
+            fret_count,
+            track["capo"],
+            value,
+            0,
+            meter=signature["meter"],
+            pickup_eighths=signature["pickup_eighths"],
+            adaptive=adaptive_grid,
+        )
+        return grid, signature
+
+    evaluated = {}
+
+    def quality(value):
+        try:
+            evaluated[value] = for_tempo(value)
+            return evaluated[value][0]["grid_cost"]
+        except ValueError:
+            return None
+
+    tempo = tempo_options(onsets, bpm, grid_quality=quality)
+    grid, signature = evaluated.get(tempo["bpm"]) or for_tempo(tempo["bpm"])
+    rendered = render_phrase(phrase, notes, grid, origin, tempo["tempo_source"], points)
+    rendered.update(
+        tempo_candidates=tempo["tempo_candidates"],
+        tempo_ambiguous=tempo["tempo_ambiguous"],
+        meter_source=signature["meter_source"],
+        meter_candidates=signature["meter_candidates"],
+        leading_silence_us=max(0, origin - phrase.get("analysis_start_us", 0)),
+        duration_shortened_count=sum(n["duration_shortened"] for n in grid["notes"]),
+    )
     return rendered
 
 
@@ -74,7 +111,7 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
         starts[n["start_tick"]] = min(starts.get(n["start_tick"], n["onset_us"]), n["onset_us"])
     anchors = [anchor(tick, onset + origin) for tick, onset in sorted(starts.items())]
     last = max(grid["notes"], key=lambda n: (n["end_tick"], n["offset_us"]))
-    anchors.append(anchor(last["end_tick"], last["offset_us"] + origin))
+    anchors.append(anchor(last["end_tick"], max(n["offset_us"] for n in grid["notes"]) + origin))
     score = gp["score"]
     source = {note["observation_id"]: note for note in notes}
     attacks = {(n["start_tick"], n["fingering"]["string"]): n for n in grid["notes"]}
@@ -98,6 +135,8 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
             "observation_id": note["observation_id"],
             "source_event_id": note.get("source_event_id"),
         }
+    excluded = Counter(n["reason"] for n in phrase["excluded"] if n["observation_id"] not in source)
+    excluded["omitted"] += sum(n["observation_id"] not in source for n in phrase["notes"])
     return {
         "score_json": score["score_json"],
         "gp_base64": gp["data"],
@@ -109,6 +148,11 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
         + sum(n["observation_id"] not in source for n in phrase["notes"]),
         "bar_count": grid["bars"],
         "subdivision": grid["subdivision"],
+        "meter": grid.get("meter", "4/4"),
+        "pickup_eighths": grid.get("pickup_eighths", 0),
+        "excluded_summary": {reason: count for reason, count in excluded.items() if count},
+        **({"timing_metrics": grid["timing_metrics"]} if "timing_metrics" in grid else {}),
+        **({"grid_candidates": grid["grid_candidates"]} if "grid_candidates" in grid else {}),
         "bpm": grid["bpm"],
         "tempo": score["tempo"],
         "tempo_source": tempo_source,

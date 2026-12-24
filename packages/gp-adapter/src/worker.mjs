@@ -110,10 +110,24 @@ function mergePhrase(score, request, options) {
   const before = semanticSnapshot(score);
   const keepClock = request.keep_clock;
   if (raw.tracks.length > 1 && !keepClock) throw Error('Нельзя изменить общий темп остальных дорожек');
-  if (keepClock && raw.masterbars.some(b =>
-      b.timesignaturenumerator !== 4 || b.timesignaturedenominator !== 4 ||
-      b.isrepeatstart || b.repeatcount || b.alternateendings || b.isanacrusis || b.isfreetime)) {
-    throw Error('Для замены с сохранением общей сетки требуется партия 4/4 без повторов и затакта');
+  const sharedMeter = raw.masterbars[0];
+  if (keepClock) {
+    const signature = b => `${b.timesignaturenumerator}/${b.timesignaturedenominator}`;
+    if (!['4/4','3/4','6/8'].includes(signature(sharedMeter)) || raw.masterbars.some((b,i) =>
+        signature(b) !== signature(sharedMeter) ||
+        b.isrepeatstart || b.repeatcount || b.alternateendings || (i>0 && b.isanacrusis) || b.isfreetime)) {
+      throw Error('Для сохранения общей сетки нужен постоянный размер 4/4, 3/4 или 6/8 без повторов');
+    }
+    if (phrase.masterbars.some(b=>signature(b)!==signature(sharedMeter)) ||
+        !!phrase.masterbars[0].isanacrusis!==!!sharedMeter.isanacrusis) {
+      throw Error('Размер предпросмотра отличается от общей нотной сетки');
+    }
+    if (sharedMeter.isanacrusis) {
+      const pickup = model.JsonConverter.jsonToScore(request.phrase_score_json, options);
+      if (pickup.masterBars[0].calculateDuration()!==score.masterBars[0].calculateDuration()) {
+        throw Error('Затакт предпросмотра отличается от общей нотной сетки');
+      }
+    }
   }
   let numeric = 0;
   const scan = object => {
@@ -158,15 +172,18 @@ function mergePhrase(score, request, options) {
   staff.bars = bars;
   if (!keepClock) raw.masterbars = phrase.masterbars;
   while (raw.masterbars.length < bars.length) {
-    raw.masterbars.push({timesignaturenumerator:4, timesignaturedenominator:4, tempoautomations:[]});
+    const last=raw.masterbars.at(-1);
+    raw.masterbars.push({timesignaturenumerator:last.timesignaturenumerator, timesignaturedenominator:last.timesignaturedenominator, tempoautomations:[]});
   }
   for (const track of raw.tracks) for (const s of track.staves) {
     while (s.bars.length < raw.masterbars.length) {
       const last = s.bars.at(-1) || {};
+      const master=raw.masterbars[s.bars.length];
+      const full=master.timesignaturenumerator/master.timesignaturedenominator===1;
       s.bars.push({
         id:fresh(), clef:last.clef, clefottava:last.clefottava,
         keysignature:last.keysignature, keysignaturetype:last.keysignaturetype,
-        voices:[{id:fresh(), beats:[{id:fresh(), duration:1, notes:[], isempty:false}]}],
+        voices:[{id:fresh(), beats:[{id:fresh(), duration:full?1:2, dots:full?0:1, notes:[], isempty:false}]}],
       });
     }
   }

@@ -72,6 +72,31 @@ def validate_anchors(anchors: list[dict]) -> list[dict]:
     return [a.model_dump() for a in parsed]
 
 
+def automatic_sync_clock(state):
+    """Only clocks with known automatic provenance may be rebuilt silently."""
+    anchors = state["anchors"]
+    if not anchors or state.get("manual_sync_override", False):
+        return False
+    if "automatic_anchors" in state:
+        return state["automatic_anchors"] == anchors
+    if state.get("recording_publication") and not any(
+        review.get("status") == "accepted" and review.get("accepted_patch") in anchors
+        for review in state.get("reviews", {}).values()
+    ):
+        return True
+    selected = {
+        state["event_ids"][e["address"]]
+        for e in state["score"]["events"]
+        if e["track"] == state["selected_track"]
+    }
+    return any(
+        review.get("status") == "accepted"
+        and review.get("event_id") in selected
+        and review.get("accepted_patch", {}).get("anchors") == anchors
+        for review in state.get("reviews", {}).values()
+    )
+
+
 def score_time_us(beat: float, tempo: list[dict]) -> int:
     total, previous, bpm = 0.0, 0.0, float(tempo[0]["bpm"] if tempo else 120)
     for point in tempo:
