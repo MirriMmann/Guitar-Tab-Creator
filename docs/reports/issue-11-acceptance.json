@@ -9,7 +9,7 @@
     "hand_prepared": "2680f4a5eaee5d03524904aa98b0218f2fbc5cf4013ac7b575563bb8ac57edfc",
     "hand_inference": "e9afd27d46e6361d722cf879d0046e8a06b33b670966c6b21f10fdc61bb17084"
   },
-  "scope": "Paired accuracy metrics use previously reviewed private recordings. Complete fragments, sparse reviewed attacks and written chord groups use separate metrics. Three fresh recordings have pre-reference predictions with classical audio, modeled audio and automatic video.",
+  "scope": "Paired accuracy metrics use previously reviewed private recordings. Complete fragments, sparse reviewed attacks and written chord groups use separate metrics. Three additional recordings were scored against written GP tabs supplied after the predictions were sealed.",
   "paired_summary": {
     "video_classic_only": {
       "onset": {
@@ -2553,7 +2553,7 @@
   },
   "fresh_recordings": {
     "inputs_manifest_sha256": "3ca9bc0df2e651c1df3bd165dbf204be63910a297aad879303af571454abe84c",
-    "reference_evaluation": "awaiting_control_tabs",
+    "reference_evaluation": "written_reference_compared",
     "cases": {
       "seven": {
         "tuning": "half-step",
@@ -2631,6 +2631,43 @@
           "same_attacks_and_pitches": 32,
           "changed_positions": 0,
           "predictions_sha256": "71567df1aebdb2bbb2c4830e2192ea66b2f54792d20fb3a42f8baa699415386e"
+        },
+        "written_reference": {
+          "reference_gp_sha256": "f6b9c62f4bff36fc18ef444832898e2da491fdb01c8b81f3a4700a12698d88a4",
+          "written_bpm": 180,
+          "source_bar_diagnostics": 1,
+          "modes": {
+            "classic": {
+              "reference_groups": 32,
+              "predicted_groups": 32,
+              "reference_notes": 32,
+              "predicted_notes": 32,
+              "correct_pitches": 32,
+              "correct_pairs": 9,
+              "fully_correct_groups": 9,
+              "minimum_note_changes": 23
+            },
+            "model": {
+              "reference_groups": 32,
+              "predicted_groups": 32,
+              "reference_notes": 32,
+              "predicted_notes": 32,
+              "correct_pitches": 32,
+              "correct_pairs": 9,
+              "fully_correct_groups": 9,
+              "minimum_note_changes": 23
+            },
+            "video": {
+              "reference_groups": 32,
+              "predicted_groups": 32,
+              "reference_notes": 32,
+              "predicted_notes": 32,
+              "correct_pitches": 32,
+              "correct_pairs": 9,
+              "fully_correct_groups": 9,
+              "minimum_note_changes": 23
+            }
+          }
         }
       },
       "bass-two": {
@@ -2709,6 +2746,43 @@
           "same_attacks_and_pitches": 34,
           "changed_positions": 11,
           "predictions_sha256": "9a7eafa7869c38d576f12e69270c5ce47af7c68681dca57a91a7cfdd8cdfeae7"
+        },
+        "written_reference": {
+          "reference_gp_sha256": "4ecac0d70a9167d41937d702be303f88e82eb0d657bdcbca09a2e3781579ea5e",
+          "written_bpm": 192,
+          "source_bar_diagnostics": 1,
+          "modes": {
+            "classic": {
+              "reference_groups": 33,
+              "predicted_groups": 35,
+              "reference_notes": 33,
+              "predicted_notes": 35,
+              "correct_pitches": 28,
+              "correct_pairs": 17,
+              "fully_correct_groups": 17,
+              "minimum_note_changes": 18
+            },
+            "model": {
+              "reference_groups": 33,
+              "predicted_groups": 35,
+              "reference_notes": 33,
+              "predicted_notes": 35,
+              "correct_pitches": 28,
+              "correct_pairs": 17,
+              "fully_correct_groups": 17,
+              "minimum_note_changes": 18
+            },
+            "video": {
+              "reference_groups": 33,
+              "predicted_groups": 35,
+              "reference_notes": 33,
+              "predicted_notes": 35,
+              "correct_pitches": 29,
+              "correct_pairs": 26,
+              "fully_correct_groups": 26,
+              "minimum_note_changes": 9
+            }
+          }
         }
       },
       "bass-three": {
@@ -2787,8 +2861,46 @@
           "same_attacks_and_pitches": 12,
           "changed_positions": 1,
           "predictions_sha256": "745a3e83afbd3eeb76428ef17633ae2b81664ac4de2f30317f64643024ba032f"
+        },
+        "written_reference": {
+          "reference_gp_sha256": "55183a865c895c26e5b1928c4a533bd9d0deed56b1c812fb326c001790c41a53",
+          "written_bpm": 120,
+          "source_bar_diagnostics": 3,
+          "modes": {
+            "classic": {
+              "reference_groups": 9,
+              "predicted_groups": 12,
+              "reference_notes": 10,
+              "predicted_notes": 12,
+              "correct_pitches": 9,
+              "correct_pairs": 8,
+              "fully_correct_groups": 7,
+              "minimum_note_changes": 4
+            },
+            "model": {
+              "reference_groups": 9,
+              "predicted_groups": 12,
+              "reference_notes": 10,
+              "predicted_notes": 12,
+              "correct_pitches": 9,
+              "correct_pairs": 8,
+              "fully_correct_groups": 7,
+              "minimum_note_changes": 4
+            },
+            "video": {
+              "reference_groups": 9,
+              "predicted_groups": 12,
+              "reference_notes": 10,
+              "predicted_notes": 12,
+              "correct_pitches": 9,
+              "correct_pairs": 8,
+              "fully_correct_groups": 7,
+              "minimum_note_changes": 4
+            }
+          }
         }
       }
-    }
+    },
+    "written_match_protocol": "Tie continuations are excluded. Equal group counts are matched in written order. Different counts use monotone alignment maximizing matched pitches and then exact positions. This is an optimistic comparison against written GP groups. Recorded onset times are unlabelled."
   }
 }
