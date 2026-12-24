@@ -336,7 +336,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
         {localModels&&models.audio&&<label>Тип исполнения<select aria-label="Тип исполнения видео" value={recognition} disabled={locked} onChange={e=>setRecognition(e.target.value)}><option value="auto">Автоматически</option><option value="mono">Одиночные ноты</option><option value="chords">Аккорды и двойные ноты</option></select></label>}
         <div className="audioDraftFields">
           <label>Строй<select value={tuning} disabled={locked} onChange={e=>setTuning(e.target.value)}>
-            <option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option>
+            <option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option><option value="bass-standard">Бас · стандартный EADG</option>
           </select></label>
           <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={locked} onChange={e=>setBpm(e.target.value)}/></label>
         </div>

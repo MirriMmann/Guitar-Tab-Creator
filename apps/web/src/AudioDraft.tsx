@@ -73,7 +73,7 @@ export function AudioDraft({disabled,onOpen,onResearchOpen,onResumeLegacy}:{disa
       <small>Mono PCM16 · 44,1 кГц · до 120 секунд</small>
       <div className="audioDraftFields">
         <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={inputsLocked} onChange={e=>{setBpm(e.target.value);reset();}}/></label>
-        <label>Строй<select value={tuning} disabled={inputsLocked} onChange={e=>{setTuning(e.target.value);reset();}}><option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option></select></label>
+        <label>Строй<select value={tuning} disabled={inputsLocked} onChange={e=>{setTuning(e.target.value);reset();}}><option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option><option value="bass-standard">Бас · стандартный EADG</option></select></label>
       </div>
       <small>Начало по первой распознанной ноте. Размер и детализация сетки подбираются по записи. Аппликатура предварительная.</small>
       <button type="button" disabled={inputsLocked||!file||!!bpm.trim()&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Подготовить черновик</button>

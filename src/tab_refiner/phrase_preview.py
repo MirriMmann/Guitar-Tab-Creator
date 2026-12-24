@@ -170,7 +170,7 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
 
 def extract_video_phrase(path, tuning, *, local_models=False, recognition="auto"):
     if tuning not in TUNINGS:
-        raise ValueError("Выберите строй гитары")
+        raise ValueError("Выберите строй инструмента")
     _, ffprobe = binaries()
     cancel = Event()
     metadata = json.loads(

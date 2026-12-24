@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from tab_refiner import analysis as analysis_module
 from tab_refiner import api as api_module
+from tab_refiner import phrase_preview as phrase_preview_module
 from tab_refiner import recording_preview as recording_module
 from tab_refiner.analysis import analysis_path, fingerprint
 from tab_refiner.api import create_app
@@ -302,6 +303,32 @@ def video_data(tmp_path):
         Event(),
     )
     return path.read_bytes()
+
+
+def test_video_draft_preserves_bass_tuning_and_program(tmp_path, video_data, monkeypatch):
+    tuning = [43, 38, 33, 28]
+
+    def recognize(_samples, track, _fret_count, _duration, _cancel, **_options):
+        assert track["tuning"] == tuning
+        return {
+            "status": "provisional",
+            "notes": [note("bass", 28, 4, 0, 250_000, 750_000)],
+            "excluded": [],
+        }, {}
+
+    monkeypatch.setattr(phrase_preview_module, "recognize_recording", recognize)
+    with connect(tmp_path / "projects") as client:
+        preview = ok(
+            client.post(
+                "/api/v1/recording-preview?tuning=bass-standard&bpm=120&name=bass.mp4",
+                content=video_data,
+                headers={"Content-Type": "video/mp4"},
+            )
+        )
+        score = import_gp(base64.b64decode(preview["gp_base64"]))
+        assert score["tracks"][0]["tuning"] == tuning
+        assert attacks(score, 0) == [(28, 4, 0)]
+        assert json.loads(score["score_json"])["tracks"][0]["playbackinfo"]["program"] == 33
 
 
 def test_video_review_restart_atomic_sync_and_idempotent_publication(tmp_path, video_data, monkeypatch):

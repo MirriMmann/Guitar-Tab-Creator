@@ -62,7 +62,11 @@ export function renderAudioDraft(p){
   }
   const score=new model.Score();score.title='Provisional audio draft - review required';
   const track=new model.Track();track.name='Audio draft';track.playbackInfo.primaryChannel=0;
-  track.playbackInfo.secondaryChannel=1;score.addTrack(track);
+  track.playbackInfo.secondaryChannel=1;
+  if(p.tuning.length===4 && Math.min(...p.tuning)<36){
+    track.playbackInfo.program=33;
+  }
+  score.addTrack(track);
   const staff=new model.Staff();staff.stringTuning=new model.Tuning('',p.tuning);staff.capo=p.capo;track.addStaff(staff);
   let barStart=0;
   for(let b=0;b<p.bars;b++){
