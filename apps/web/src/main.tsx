@@ -523,4 +523,21 @@ function AssetAlignment({asset,disabled,onSave}:{asset:Asset;disabled:boolean;on
   return <details><summary>Сдвиг и масштаб времени</summary><div className="formGrid"><label>Сдвиг, с<input value={offset} onChange={e=>setOffset(e.target.value)}/></label><label>Масштаб<input value={scale} onChange={e=>setScale(e.target.value)}/></label></div><button disabled={disabled} onClick={()=>onSave({id:asset.id,offset_us:Math.round(Number(offset)*1e6),scale:Number(scale)})}>Применить привязку</button></details>;
 }
 
-createRoot(document.getElementById('root')!).render(<App/>);
+const root=createRoot(document.getElementById('root')!);
+
+async function openWorkspace(){
+  const ticket=new URLSearchParams(window.location.hash.slice(1)).get('session');
+  if(ticket!==null)window.history.replaceState(null,'',window.location.pathname+window.location.search);
+  try{
+    if(ticket)await fetch('/api/v1/session',{method:'POST',headers:{'X-Tab-Refiner-Ticket':ticket}});
+    const session=await fetch('/api/v1/session',{cache:'no-store'});
+    if(!session.ok)throw new Error('Сессия недоступна');
+    root.render(<App/>);
+  }catch{
+    root.render(<main className="home"><div className="intro"><h1>Guitar Tab Refiner</h1>
+      <p>Откройте рабочее место через лаунчер или ссылку из команды запуска.</p></div></main>);
+  }
+}
+
+window.addEventListener('hashchange',()=>{if(window.location.hash.startsWith('#session='))void openWorkspace();});
+void openWorkspace();

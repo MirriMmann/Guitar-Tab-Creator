@@ -8,7 +8,6 @@ dependencies = [
     "uvicorn",
     "python-multipart",
     "av",
-    "pillow",
     "numpy>=2.5.5",
     "scipy>=1.18.1",
     "opencv-python-headless>=5.1.0.95",

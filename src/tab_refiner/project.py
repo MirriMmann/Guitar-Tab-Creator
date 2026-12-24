@@ -12,7 +12,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from .domain import events_with_time
-from .migrations import migrate
+from .migrations import initialize_schema, migrate
 
 
 class Conflict(ValueError):
@@ -52,6 +52,7 @@ class Projects:
             connection = sqlite3.connect(self.directory(project_id) / "project.sqlite", timeout=15)
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA foreign_keys=ON")
+            connection.execute("PRAGMA trusted_schema=OFF")
             try:
                 migrate(connection, self.directory(project_id))
                 yield connection
@@ -92,15 +93,7 @@ class Projects:
         if _initialize is not None:
             state = _initialize(state, directory)
         with closing(sqlite3.connect(directory / "project.sqlite")) as db, db:
-            db.executescript("""
-                PRAGMA user_version=2;
-                CREATE TABLE project (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER, cursor INTEGER, state TEXT);
-                CREATE TABLE history (ordinal INTEGER PRIMARY KEY, state TEXT NOT NULL, label TEXT NOT NULL);
-                CREATE TABLE requests (key TEXT PRIMARY KEY, digest TEXT NOT NULL);
-                CREATE TABLE jobs (id TEXT PRIMARY KEY, body TEXT NOT NULL);
-                CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
-                INSERT INTO schema_migrations VALUES(2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-            """)
+            initialize_schema(db)
             encoded = json.dumps(state, ensure_ascii=False)
             db.execute("INSERT INTO project VALUES(1,0,0,?)", (encoded,))
             db.execute("INSERT INTO history VALUES(0,?,?)", (encoded, "Создание проекта"))

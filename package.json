@@ -34,8 +34,6 @@
     "benchmark:multimodal": "node scripts/python.mjs -m benchmarks.multimodal_evaluation"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "@ffmpeg-installer/ffmpeg": "1.1.0",
-    "@ffprobe-installer/ffprobe": "2.1.2"
+    "@playwright/test": "1.65.2"
   }
 }

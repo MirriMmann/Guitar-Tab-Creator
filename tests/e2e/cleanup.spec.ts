@@ -13,7 +13,7 @@ test('cache cleanup and confirmed project deletion preserve other projects',asyn
       multipart:{file:{name:'reference.gp',mimeType:'application/octet-stream',buffer:readFileSync(resolve('tests/fixtures/stage0/reference.gp'))}}
     });expect(r.ok()).toBeTruthy();ids.push((await r.json()).id);
   }
-  const cache=resolve('.local/e2e-projects',ids[0],'assets',randomUUID(),'analysis-cache');
+  const cache=resolve(process.env.TAB_REFINER_E2E_DATA!,ids[0],'assets',randomUUID(),'analysis-cache');
   mkdirSync(cache,{recursive:true});writeFileSync(resolve(cache,'features.json'),'cached features');
   await page.reload();await page.getByRole('button',{name:names[0],exact:false}).click();
   await page.getByRole('button',{name:'Файлы',exact:true}).click();

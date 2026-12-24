@@ -1,92 +1,109 @@
 """Local FFmpeg pipeline. Frame navigation uses decoded PTS, never index/FPS."""
 
 import hashlib
-import io
 import json
 import os
 import shutil
-import stat
-import subprocess
 import sys
-import time
 import wave
 from array import array
+from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
 
-import av
+import cv2
 
 from .errors import Cancelled
-from .gp import NODE, ROOT
+from .gp import ROOT
+from .media_input import MAX_MEDIA_FRAMES, check_dimensions, input_options, open_local_media
+from .process_io import DEFAULT_OUTPUT_LIMIT, capture_process
 
 
 def binaries() -> tuple[str, str]:
-    ffmpeg, ffprobe = os.environ.get("TAB_REFINER_FFMPEG"), os.environ.get("TAB_REFINER_FFPROBE")
-    if not (ffmpeg and ffprobe):
-        command = "console.log(JSON.stringify([require('@ffmpeg-installer/ffmpeg').path,require('@ffprobe-installer/ffprobe').path]))"
-        result = subprocess.run(
-            [NODE, "-e", command],
-            cwd=ROOT,
-            capture_output=True,
-            timeout=15,
-            check=True,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+    names = ("ffmpeg", "ffprobe")
+    configured = tuple(os.environ.get("TAB_REFINER_" + name.upper()) for name in names)
+    if any(configured):
+        if not all(configured):
+            raise ValueError("Укажите обе программы TAB_REFINER_FFMPEG и TAB_REFINER_FFPROBE")
+        return configured
+    if os.name == "nt":
+        paths = tuple(ROOT / ".tools/media" / (name + ".exe") for name in names)
+        if all(path.is_file() for path in paths):
+            return tuple(str(path) for path in paths)
+    available = tuple(shutil.which(name) for name in names)
+    if all(available):
+        return available
+    raise ValueError("Нужны FFmpeg и FFprobe. В Windows выполните npm run setup")
+
+
+def run_process(
+    args,
+    cancel,
+    timeout=300,
+    *,
+    source=None,
+    output_limit=DEFAULT_OUTPUT_LIMIT,
+    output_file=None,
+    file_limit=None,
+):
+    # Only the app opens the input path. FFmpeg receives a seekable stdin handle.
+    with Path(source).open("rb") if source is not None else nullcontext() as file:
+        result = capture_process(
+            args,
+            cancel=cancel,
+            timeout=timeout,
+            input_file=file,
+            output_limit=output_limit,
+            output_file=output_file,
+            file_limit=file_limit,
         )
-        ffmpeg, ffprobe = json.loads(result.stdout)
-    # npm ci --ignore-scripts skips the ffprobe package's postinstall chmod.
-    # Restore owner execute only for the installed binaries inside this repo.
-    if os.name != "nt":
-        for binary in (ffmpeg, ffprobe):
-            path = Path(binary).resolve()
-            if path.is_relative_to(ROOT / "node_modules") and not os.access(path, os.X_OK):
-                path.chmod(path.stat().st_mode | stat.S_IXUSR)
-    return ffmpeg, ffprobe
+    if result.returncode:
+        raise ValueError("Ошибка декодирования: " + result.stderr.decode(errors="replace")[-1400:])
+    return result.stdout
 
 
-def run_process(args: list[str], cancel, timeout: int = 300) -> bytes:
-    started = time.monotonic()
-    process = subprocess.Popen(
-        args,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-    )
+def write_media(args, source, temporary, destination, cancel, limit):
     try:
-        while True:
-            if cancel.is_set():
-                raise Cancelled("Подготовка отменена")
-            if time.monotonic() - started > timeout:
-                raise ValueError("Превышено время подготовки медиа")
-            try:
-                output, error = process.communicate(timeout=0.15)
-                break
-            except subprocess.TimeoutExpired:
-                continue
-        if process.returncode:
-            raise ValueError("Ошибка декодирования: " + error.decode(errors="replace")[-1400:])
-        return output
+        run_process([*args, str(temporary)], cancel, source=source, output_file=temporary, file_limit=limit)
+        temporary.replace(destination)
     finally:
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.communicate(timeout=1)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.communicate()
+        temporary.unlink(missing_ok=True)
 
 
 def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
+    options = input_options(source)
+    source = source.resolve(strict=True)
     ffmpeg, ffprobe = binaries()
     progress("metadata", "Чтение параметров файла")
     metadata = json.loads(
         run_process(
-            [ffprobe, "-v", "error", "-show_format", "-show_streams", "-of", "json", str(source)], cancel, 20
+            [
+                ffprobe,
+                "-v",
+                "error",
+                "-max_alloc",
+                "268435456",
+                *options,
+                "-show_format",
+                "-show_streams",
+                "-of",
+                "json",
+                "fd:",
+            ],
+            cancel,
+            timeout=20,
+            source=source,
+            output_limit=2 * 1024**2,
         )
     )
     video = next((s for s in metadata["streams"] if s["codec_type"] == "video"), None)
     audio = next((s for s in metadata["streams"] if s["codec_type"] == "audio"), None)
     if not video and not audio:
         raise ValueError("В файле нет видео или аудио")
+    if video:
+        check_dimensions(video.get("width") or 0, video.get("height") or 0)
+    if audio and not 1 <= audio.get("channels", 0) <= 8:
+        raise ValueError("Поддерживается звук от 1 до 8 каналов")
     duration = float(metadata.get("format", {}).get("duration", 0))
     if not 0 < duration <= 600:
         raise ValueError("Ручной прототип поддерживает фрагменты от 0 до 600 секунд; выберите короткий клип")
@@ -112,25 +129,32 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
     if audio:
         progress("waveform", "Подготовка звука и огибающей")
         temporary = directory / "audio.tmp.wav"
-        run_process(
+        write_media(
             [
                 ffmpeg,
                 "-v",
                 "error",
                 "-nostdin",
+                "-max_alloc",
+                "268435456",
                 "-y",
+                *options,
                 "-i",
-                str(source),
+                "fd:",
+                "-map",
+                "0:a:0",
                 "-vn",
                 "-acodec",
                 "pcm_s16le",
                 "-ar",
                 "44100",
-                str(temporary),
             ],
+            source,
+            temporary,
+            directory / "audio.wav",
             cancel,
+            round((duration + 3) * 44100 * 2 * result["channels"]),
         )
-        temporary.replace(directory / "audio.wav")
         with wave.open(str(directory / "audio.wav")) as sound:
             channels, rate, count = sound.getnchannels(), sound.getframerate(), sound.getnframes()
             step = max(1, count // 2000)
@@ -162,6 +186,9 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
                     ffprobe,
                     "-v",
                     "error",
+                    "-max_alloc",
+                    "268435456",
+                    *options,
                     "-select_streams",
                     "v:0",
                     "-show_frames",
@@ -169,11 +196,15 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
                     "frame=best_effort_timestamp_time",
                     "-of",
                     "json",
-                    str(source),
+                    "fd:",
                 ],
                 cancel,
+                source=source,
+                output_limit=16 * 1024**2,
             )
         )
+        if len(frames["frames"]) > MAX_MEDIA_FRAMES:
+            raise ValueError("Слишком много исходных кадров")
         result["frames_us"] = sorted(
             {
                 round((float(f["best_effort_timestamp_time"]) - start_time) * 1_000_000)
@@ -183,17 +214,20 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
         )
         progress("proxy", "Подготовка видео для просмотра")
         temporary = directory / "preview.tmp.mp4"
-        run_process(
+        write_media(
             [
                 ffmpeg,
                 "-v",
                 "error",
                 "-nostdin",
+                "-max_alloc",
+                "268435456",
                 "-y",
                 "-copyts",
                 "-start_at_zero",
+                *options,
                 "-i",
-                str(source),
+                "fd:",
                 "-map",
                 "0:v:0",
                 "-threads",
@@ -201,7 +235,7 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
                 "-an",
                 "-vf",
                 "scale=1280:720:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
-                "-vsync",
+                "-fps_mode",
                 "vfr",
                 "-c:v",
                 "libx264",
@@ -213,28 +247,38 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
                 "yuv420p",
                 "-movflags",
                 "+faststart",
-                str(temporary),
+                "-maxrate",
+                "6M",
+                "-bufsize",
+                "12M",
             ],
+            source,
+            temporary,
+            directory / "preview.mp4",
             cancel,
+            min(512 * 1024**2, round(duration * 750_000) + 16 * 1024**2),
         )
-        temporary.replace(directory / "preview.mp4")
     progress("done", "Медиа готовы")
     return result
 
 
-@lru_cache(maxsize=12)
+@lru_cache(maxsize=4)
 def source_frame(source: str, target_us: int, source_start_us: int) -> tuple[bytes, int]:
     """Decode requested source ROI frame on demand; no frame-index/FPS arithmetic."""
-    with av.open(source) as container:
+    with open_local_media(source) as container:
         stream = container.streams.video[0]
         target = (target_us + source_start_us) / 1_000_000
         container.seek(max(0, round(target / float(stream.time_base))), stream=stream, backward=True)
-        for frame in container.decode(stream):
+        for count, frame in enumerate(container.decode(stream), 1):
+            if count > MAX_MEDIA_FRAMES:
+                raise ValueError("Слишком много исходных кадров")
+            check_dimensions(frame.width, frame.height)
             if frame.pts is None:
                 continue
             time_us = round(float(frame.pts * frame.time_base) * 1_000_000) - source_start_us
             if time_us + 1 >= target_us:
-                output = io.BytesIO()
-                frame.to_image().save(output, format="PNG")
-                return output.getvalue(), time_us
+                ok, png = cv2.imencode(".png", frame.to_ndarray(format="bgr24"))
+                if not ok:
+                    raise ValueError("Не удалось подготовить PNG исходного кадра")
+                return png.tobytes(), time_us
     raise ValueError("Не удалось декодировать исходный кадр")

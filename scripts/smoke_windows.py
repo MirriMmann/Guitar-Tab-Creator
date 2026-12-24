@@ -16,6 +16,8 @@ import wave
 from pathlib import Path
 from uuid import uuid4
 
+from tab_refiner.session import read_session, request_ticket
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -92,13 +94,33 @@ def main():
         urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(cookies)
     )
 
+    def pair_browser():
+        owner = read_session(data / "projects")
+        if not owner or owner["url"] != url:
+            raise ValueError("Missing local launcher session")
+        req = urllib.request.Request(
+            url + "/api/v1/session",
+            data=b"",
+            method="POST",
+            headers={"Origin": url, "X-Tab-Refiner-Ticket": request_ticket(url, owner["token"])},
+        )
+        with opener.open(req, timeout=10) as response:
+            if response.status != 204:
+                raise ValueError("Browser pairing failed")
+        return owner["token"]
+
+    owner_token = pair_browser()
+
     def request(path, body=None, raw=None, content_type=None, method=None):
         payload = raw if raw is not None else json.dumps(body).encode() if body is not None else None
+        headers = {"Origin": url, "Content-Type": content_type or "application/json"}
+        if path == "/api/v1/shutdown":
+            headers["Authorization"] = "Bearer " + owner_token
         req = urllib.request.Request(
             url + path,
             data=payload,
             method=method,
-            headers={"Origin": url, "Content-Type": content_type or "application/json"},
+            headers=headers,
         )
         with opener.open(req, timeout=180) as response:
             data = response.read()
@@ -137,7 +159,7 @@ def main():
         raise TimeoutError("Package background job did not complete")
 
     try:
-        request("/")  # same-origin HttpOnly cookie, no token printed or shared
+        request("/")  # Verify the packaged frontend is present.
         health = request("/health")
         assert health["version"] == "0.6.0-preview.1"
         gp = data / "draft.gp"
@@ -238,6 +260,7 @@ def main():
         control.wait(timeout=15)
         control, session = launch()
         url = session["url"]
+        owner_token = pair_browser()
         request("/")
         recovered = request(f"/api/v1/projects/{pid}")
         assert recovered["score"] == state["score"] and recovered["can_undo"]

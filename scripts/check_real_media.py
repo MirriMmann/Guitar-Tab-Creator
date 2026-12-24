@@ -1,11 +1,11 @@
 """Local smoke test of real media. Does not evaluate note recognition accuracy."""
 
-import io
 import json
 import time
 from threading import Event
 
-from PIL import Image
+import cv2
+import numpy as np
 
 from tab_refiner.gp import ROOT
 from tab_refiner.media import prepare_media, source_frame
@@ -25,7 +25,10 @@ def main():
         for target in (times[0], times[len(times) // 2], times[-1]):
             data, pts = source_frame(str(source), target, metadata["source_start_us"])
             assert abs(pts - target) <= 1
-            assert Image.open(io.BytesIO(data)).size == (metadata["width"], metadata["height"])
+            assert cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR).shape[:2] == (
+                metadata["height"],
+                metadata["width"],
+            )
             inspected.append({"requested_us": target, "decoded_us": pts})
         cases.append(
             {

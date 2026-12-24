@@ -7,17 +7,21 @@ import shutil
 import sqlite3
 import stat
 import zipfile
-from contextlib import closing
-from pathlib import PurePosixPath
+from contextlib import closing, nullcontext
+from pathlib import Path, PurePosixPath
 from uuid import UUID, uuid4
 
-from .migrations import migrate
+from .media_input import validate_source_name
+from .migrations import migrate, validate_imported_schema
 from .project import Conflict, utc_now
 from .research_partial_review import validate_review_decision_history
 from .research_partial_storage import validate_draft_history
 
 MAX_BYTES = 16 * 1024**3
 MAX_FILES = 50000
+MAX_ZIP_DIRECTORY_BYTES = 16 * 1024**2
+MAX_JSON_BYTES = 64 * 1024**2
+MAX_DATABASE_BYTES = 256 * 1024**2
 
 
 def digest(path):
@@ -92,6 +96,16 @@ def export_backup(store, project_id, destination, expected_revision=None):
             snapshot.unlink(missing_ok=True)
 
 
+def check_zip_directory(source):
+    # Use the CPython ZIP64-aware reader before ZipFile materializes the directory.
+    end = zipfile._EndRecData(source)
+    if end is None:
+        raise ValueError("Резервная копия не является ZIP-архивом")
+    if end[zipfile._ECD_ENTRIES_TOTAL] > MAX_FILES or end[zipfile._ECD_SIZE] > MAX_ZIP_DIRECTORY_BYTES:
+        raise ValueError("Слишком большой каталог файлов резервной копии")
+    source.seek(0)
+
+
 def safe_entries(archive):
     entries = archive.infolist()
     if len(entries) > MAX_FILES or sum(e.file_size for e in entries) > MAX_BYTES:
@@ -100,6 +114,12 @@ def safe_entries(archive):
     for entry in entries:
         path = PurePosixPath(entry.filename)
         name = entry.filename
+        if path.name.lower().endswith((".sqlite-wal", ".sqlite-shm", ".sqlite-journal")):
+            raise ValueError("Побочные файлы SQLite не входят в резервную копию")
+        if path.suffix.lower() == ".json" and entry.file_size > MAX_JSON_BYTES:
+            raise ValueError("Слишком большой JSON в резервной копии")
+        if name.casefold() == "project.sqlite" and entry.file_size > MAX_DATABASE_BYTES:
+            raise ValueError("Слишком большая база резервной копии")
         if (
             not name
             or len(name) > 1024
@@ -114,6 +134,7 @@ def safe_entries(archive):
             or entry.flag_bits & 1
             or name.casefold() in names
             or entry.is_dir()
+            or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
             or any(
                 p.split(".")[0].upper()
                 in {
@@ -138,19 +159,20 @@ def validate_state(state, project_id):
     for value in state["event_ids"].values():
         UUID(value)
     for asset in state["assets"]:
-        UUID(asset["id"])
-        filename = asset["source_file"]
-        if (
-            PurePosixPath(filename).name != filename
-            or any(c in filename for c in "\\:")
-            or filename in (".", "..")
-        ):
-            raise ValueError("Небезопасное имя медиаресурса")
+        if str(UUID(asset["id"])) != asset["id"]:
+            raise ValueError("Недопустимый идентификатор медиаресурса")
+        validate_source_name(asset["source_file"])
 
 
 def restore_backup(store, source):
-    if source.stat().st_size > MAX_BYTES:
-        raise ValueError("Архив проекта больше 16 ГБ")
+    with source.open("rb") if isinstance(source, Path) else nullcontext(source) as stream:
+        if stream.seek(0, os.SEEK_END) > MAX_BYTES:
+            raise ValueError("Архив проекта больше 16 ГБ")
+        check_zip_directory(stream)
+        return restore_checked_archive(store, stream)
+
+
+def restore_checked_archive(store, source):
     staging = store.root / f".restore-{uuid4()}"
     staging.mkdir()
     try:
@@ -185,13 +207,13 @@ def restore_backup(store, source):
         new_id = str(uuid4())
         restored_at = utc_now()
         with closing(sqlite3.connect(staging / "project.sqlite")) as db, db:
-            if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                raise ValueError("Повреждена база резервной копии")
-            if db.execute("PRAGMA user_version").fetchone()[0] not in (1, 2):
-                raise ValueError("Версия проекта не поддерживается")
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+            db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_JSON_BYTES)
+            validate_imported_schema(db)
             for table in ("project", "history"):
                 key = "id" if table == "project" else "ordinal"
-                for row in db.execute(f"SELECT {key},state FROM {table}").fetchall():
+                for row in db.execute(f"SELECT {key},state FROM {table}"):
                     state = json.loads(row[1])
                     validate_state(state, original_id)
                     state.setdefault("recovery", {}).update(
@@ -218,7 +240,7 @@ def restore_backup(store, source):
                     raise ValueError("В архиве отсутствует исходный медиаресурс")
                 if asset.get("source_sha256") and digest(source_file) != asset["source_sha256"]:
                     raise ValueError("Контрольная сумма исходного медиа не совпадает")
-            for row in db.execute("SELECT id,body FROM jobs").fetchall():
+            for row in db.execute("SELECT id,body FROM jobs"):
                 job = json.loads(row[1])
                 job["project_id"] = new_id
                 if job["status"] in ("running", "queued"):
@@ -233,6 +255,8 @@ def restore_backup(store, source):
                     result["project_id"] = new_id
                     path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf8")
         with closing(sqlite3.connect(staging / "project.sqlite")) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_JSON_BYTES)
             migrate(db, staging)
         os.replace(staging, store.root / new_id)
         return store.get(new_id)

@@ -13,6 +13,7 @@ from scipy import fft, signal
 
 from .domain import StrictModel
 from .media import Cancelled, binaries, run_process
+from .media_input import input_options, media_type
 
 ALGORITHM = "audio-baseline-7.0"
 RATE = 22050
@@ -539,13 +540,16 @@ def decode_pcm(
     """Original 44.1 kHz PCM, including a delayed audio stream's initial silence."""
     if not 1 <= channels <= 8:
         raise ValueError("Аудиобазовый режим поддерживает от 1 до 8 каналов")
+    if not 0 < duration_seconds <= 120 or not 0 <= start_seconds <= 600:
+        raise ValueError("Аудиоанализ поддерживает участки до 120 секунд в записи до 600 секунд")
     ffmpeg, _ = binaries()
-    args = [ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe"]
-    if input_format is not None:
-        args += ["-f", input_format]
+    options = input_options(source)
+    if input_format is not None and media_type(source)[0] != input_format:
+        raise ValueError("Тип входного файла не соответствует формату записи")
+    args = [ffmpeg, "-nostdin", "-v", "error", "-max_alloc", "268435456", *options]
     args += [
         "-i",
-        str(source),
+        "fd:",
         "-map",
         "0:a:0",
         "-af",
@@ -562,7 +566,13 @@ def decode_pcm(
         "f32le",
         "pipe:1",
     ]
-    raw = run_process(args, cancel, timeout=timeout)
+    raw = run_process(
+        args,
+        cancel,
+        timeout=timeout,
+        source=source,
+        output_limit=round((duration_seconds + 1) * 44100 * channels * 4),
+    )
     if not raw or len(raw) % (4 * channels):
         raise ValueError("Нет пригодного PCM-звука на выбранном участке")
     return np.frombuffer(raw, dtype="<f4").reshape(-1, channels)

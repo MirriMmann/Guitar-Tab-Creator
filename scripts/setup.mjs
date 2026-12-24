@@ -17,4 +17,8 @@ if(!existsSync(uv)){
   }
 }
 run(uv,['sync','--locked','--python','3.12'],{...process.env,UV_PYTHON_INSTALL_DIR:root+'/.tools/python',UV_CACHE_DIR:root+'/.tools/uv-cache'});
+if(process.platform==='win32'){
+  const python=fileURLToPath(new URL('../.venv/Scripts/python.exe',import.meta.url));
+  run(python,['scripts/build_windows.py','--media-only','--fetch'],{...process.env,PYTHONUTF8:'1'});
+}
 console.log('\nГотово. Запуск: npm start\n');

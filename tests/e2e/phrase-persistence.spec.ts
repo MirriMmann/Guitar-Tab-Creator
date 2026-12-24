@@ -4,7 +4,6 @@ import {createRequire} from 'node:module';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
-const require=createRequire(import.meta.url);
 const folder=resolve('artifacts/phrase-persistence');
 const movie=resolve(folder,'recording.mp4');
 let scoreJson:string,gpBase64:string;
@@ -31,7 +30,7 @@ test.beforeAll(()=>{
     }
   }
   const wav=resolve(folder,'recording.wav');writeFileSync(wav,buffer);
-  const ffmpeg=spawnSync(require('@ffmpeg-installer/ffmpeg').path,[
+  const ffmpeg=spawnSync((process.env.TAB_REFINER_FFMPEG || (process.platform==='win32'?resolve('.tools/media/ffmpeg.exe'):'ffmpeg')),[
     '-v','error','-y','-f','lavfi','-i','color=c=black:s=160x90:r=15:d=3','-i',wav,
     '-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-shortest',movie,
   ],{encoding:'utf8',windowsHide:true});
@@ -148,5 +147,8 @@ test('saved MP4 preview survives reload and retries publication without duplicat
   expect(project.score.score_json).toBe(preview.score_json);
   expect(project.anchors).toEqual(preview.anchors);
   const source=await page.request.get('/api/v1/projects/'+id+'/assets/'+project.assets[0].id+'/file/source');
+  expect(source.headers()['content-type']).toBe('application/octet-stream');
+  expect(source.headers()['content-disposition']).toMatch(/^attachment;/);
+  expect(source.headers()['x-content-type-options']).toBe('nosniff');
   expect(await source.body()).toEqual(readFileSync(movie));
 });

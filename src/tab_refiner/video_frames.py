@@ -1,8 +1,7 @@
 """Stream exact indexed camera frames with a bounded number of live images."""
 
-import av
-
 from .errors import Cancelled
+from .media_input import MAX_MEDIA_FRAMES, check_dimensions, open_local_media
 
 
 def iter_indexed_frames(
@@ -10,14 +9,17 @@ def iter_indexed_frames(
 ):
     """Use source PTS, optionally resizing images for the classical tracker."""
     selected = set(selected_pts)
-    with av.open(str(source)) as container:
+    with open_local_media(source) as container:
         stream = container.streams.video[0]
         container.seek(
             max(0, round((start_us + source_start_us) / 1e6 / float(stream.time_base))),
             stream=stream,
             backward=True,
         )
-        for frame in container.decode(stream):
+        for count, frame in enumerate(container.decode(stream), 1):
+            if count > MAX_MEDIA_FRAMES:
+                raise ValueError("Слишком много исходных кадров")
+            check_dimensions(frame.width, frame.height)
             if cancel.is_set():
                 raise Cancelled("Анализ отменён")
             if frame.pts is None:

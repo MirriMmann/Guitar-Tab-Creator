@@ -10,6 +10,7 @@ from .audio_draft import TUNINGS, make_recording_grid, render_gp
 from .domain import validate_anchors
 from .fusion import recognize_recording
 from .media import binaries, run_process
+from .media_input import input_options, media_type
 from .phrase_review import review_points, reviewed_notes
 from .recording_tempo import recording_meter, tempo_options
 
@@ -171,6 +172,8 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
 def extract_video_phrase(path, tuning, *, local_models=False, recognition="auto"):
     if tuning not in TUNINGS:
         raise ValueError("Выберите строй инструмента")
+    if media_type(path)[0] != "mov":
+        raise ValueError("Отправьте запись в формате MP4")
     _, ffprobe = binaries()
     cancel = Event()
     metadata = json.loads(
@@ -179,20 +182,21 @@ def extract_video_phrase(path, tuning, *, local_models=False, recognition="auto"
                 ffprobe,
                 "-v",
                 "error",
-                "-protocol_whitelist",
-                "file",
-                "-f",
-                "mov",
+                "-max_alloc",
+                "268435456",
+                *input_options(path),
                 "-select_streams",
                 "a:0",
                 "-show_entries",
                 "format=duration:stream=channels",
                 "-of",
                 "json",
-                str(path),
+                "fd:",
             ],
             cancel,
             timeout=20,
+            source=path,
+            output_limit=1024**2,
         )
     )
     try:

@@ -1,4 +1,3 @@
-import io
 import json
 import os
 import subprocess
@@ -8,8 +7,9 @@ import time
 from itertools import pairwise
 from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
-from PIL import Image
 
 from tab_refiner.gp import ROOT
 from tab_refiner.media import Cancelled, binaries, prepare_media, run_process, source_frame
@@ -59,7 +59,7 @@ def test_vfr_media_preserves_channels_and_source_frame_pts(tmp_path):
     for target in (times[0], times[len(times) // 2], times[-1]):
         data, pts = source_frame(str(source), target, metadata["source_start_us"])
         assert abs(pts - target) <= 1
-        assert Image.open(io.BytesIO(data)).size == (160, 120)
+        assert cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR).shape[:2] == (120, 160)
     assert stages == ["metadata", "waveform", "frames", "proxy", "done"]
 
 

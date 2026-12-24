@@ -5,9 +5,10 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import zipfile
 from pathlib import Path, PurePosixPath
+
+from .process_io import capture_process
 
 ROOT = Path(os.environ.get("TAB_REFINER_APP_ROOT", Path(__file__).resolve().parents[2])).resolve()
 NODE = os.environ.get("TAB_REFINER_NODE") or shutil.which("node") or "node"
@@ -40,17 +41,15 @@ def validate_gp(data: bytes):
 
 def call_worker(action: str, **payload) -> dict:
     try:
-        completed = subprocess.run(
-            [NODE, str(WORKER)],
-            input=json.dumps({"action": action, **payload}).encode(),
-            capture_output=True,
+        completed = capture_process(
+            [NODE, "--max-old-space-size=384", str(WORKER)],
+            input_data=json.dumps({"action": action, **payload}).encode(),
             timeout=30,
             cwd=ROOT,
-            check=False,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            output_limit=64 * 1024**2,
         )
         response = json.loads(completed.stdout)
-    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as error:
+    except (OSError, ValueError) as error:
         raise GpError("GP-адаптер не ответил. Проверьте Node.js и целостность файла") from error
     if not response.get("ok"):
         raise GpError(response.get("error", "Ошибка GP-адаптера"))

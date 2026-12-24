@@ -127,3 +127,46 @@ def test_windows_blocked_work_keeps_cleanup_within_cancellation_budget(monkeypat
     assert child_cancel.is_set()
     assert calls == ["taskkill-tree", "terminate", "kill", "close"]
     assert elapsed < 2
+
+
+def test_worker_result_survives_delayed_process_exit(monkeypatch):
+    calls = []
+    pending = []
+
+    class Process:
+        alive = True
+
+        def start(self):
+            pass
+
+        def is_alive(self):
+            return self.alive
+
+        def join(self, timeout=None):
+            if timeout is None:
+                self.alive = False
+
+        def close(self):
+            assert not self.alive
+            calls.append("close-process")
+
+    process = Process()
+    messages = SimpleNamespace(
+        get=lambda timeout: ("result", {"value": 42}),
+        close=lambda: calls.append("close-queue"),
+        cancel_join_thread=lambda: None,
+    )
+    context = SimpleNamespace(Event=threading.Event, Queue=lambda: messages, Process=lambda **_: process)
+    monkeypatch.setattr(worker.multiprocessing, "get_context", lambda _: context)
+    monkeypatch.setattr(worker, "stop_process", lambda process: calls.append("stop-requested"))
+
+    def thread(*, target, args, daemon):
+        assert daemon
+        return SimpleNamespace(start=lambda: pending.append((target, args)))
+
+    monkeypatch.setattr(worker, "threading", SimpleNamespace(Thread=thread))
+    assert execute(work, (42,), threading.Event(), lambda *args: None) == {"value": 42}
+    assert calls == ["stop-requested", "close-queue"]
+    target, args = pending.pop()
+    target(*args)
+    assert calls[-1] == "close-process"

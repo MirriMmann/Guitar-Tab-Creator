@@ -41,7 +41,7 @@ def data_key(path):
 
 def diagnostics(store):
     versions = {}
-    for name in ("fastapi", "uvicorn", "numpy", "scipy", "opencv-python-headless", "av", "pillow"):
+    for name in ("fastapi", "uvicorn", "numpy", "scipy", "opencv-python-headless", "av"):
         try:
             versions[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:

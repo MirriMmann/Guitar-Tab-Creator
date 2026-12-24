@@ -2,13 +2,11 @@ import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRequire } from 'node:module';
-const require=createRequire(import.meta.url);
 const clip=resolve('artifacts/stage1/synthetic.mp4');
 
 test.beforeAll(()=>{
   mkdirSync(resolve('artifacts/stage1'),{recursive:true});
-  const result=spawnSync(require('@ffmpeg-installer/ffmpeg').path,[
+  const result=spawnSync((process.env.TAB_REFINER_FFMPEG || (process.platform==='win32'?resolve('.tools/media/ffmpeg.exe'):'ffmpeg')),[
     '-v','error','-nostdin','-y','-f','lavfi','-i','testsrc=size=320x180:rate=20',
     '-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-t','6','-c:v','libx264',
     '-pix_fmt','yuv420p','-c:a','aac','-shortest',clip,

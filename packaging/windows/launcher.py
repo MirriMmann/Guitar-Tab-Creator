@@ -2,12 +2,12 @@
 
 import argparse
 import ctypes
-import hashlib
 import json
 import os
 import secrets
 import socket
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -15,36 +15,39 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from tab_refiner.runtime import data_key
+from tab_refiner.session import (
+    NoRedirect,
+    browser_url,
+    matches_secret,
+    read_session,
+    request_ticket,
+    session_path,
+)
+
 DATA = Path(
     os.environ.get("TAB_REFINER_DATA", Path(os.environ["LOCALAPPDATA"]) / "GuitarTabRefiner/data/projects")
 ).resolve()
 
 
-def health(url):
+def existing_session():
+    saved = read_session(DATA)
+    if saved is None:
+        return None
     try:
-        # No system proxy, external host or telemetry even with proxy env vars.
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(url + "/health", timeout=0.5) as response:
-            return json.load(response)
+        request_ticket(saved["url"], saved["token"])
     except (OSError, ValueError):
-        return {}
+        return None
+    return saved
 
 
 def start():
     DATA.mkdir(parents=True, exist_ok=True)
-    data_identity = hashlib.sha256(str(DATA).casefold().encode()).hexdigest()[:24]
-    descriptor = DATA.parent / "instance-session.json"
-    if descriptor.exists():
-        try:
-            saved = json.loads(descriptor.read_text(encoding="utf8"))
-            if saved["url"].startswith("http://127.0.0.1:") and health(saved["url"]).get("data_key") == data_identity:
-                return None, saved["url"], saved.get("token")
-        except (ValueError, KeyError, OSError):
-            pass
-    for port in range(8765, 8786):
-        url = f"http://127.0.0.1:{port}"
-        if health(url).get("data_key") == data_identity:
-            return None, url, None
+    saved = existing_session()
+    if saved:
+        return None, saved["url"], saved["token"]
     with socket.socket() as candidate:
         try:
             candidate.bind(("127.0.0.1", 8765))
@@ -70,10 +73,8 @@ def start():
     )
     url = f"http://127.0.0.1:{port}"
     for _ in range(200):
-        if health(url).get("data_key") == data_identity:
-            temporary = descriptor.with_suffix(".tmp")
-            temporary.write_text(json.dumps({"url": url, "token": token, "data_key": data_identity}), encoding="utf8")
-            temporary.replace(descriptor)
+        saved = read_session(DATA)
+        if saved and saved["url"] == url and matches_secret(saved["token"], token):
             return process, url, token
         if process.poll() is not None:
             break
@@ -89,7 +90,9 @@ def stop(process, url, token):
         url + "/api/v1/shutdown", method="POST", headers={"Authorization": "Bearer " + token, "Origin": url}
     )
     try:
-        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=2).close()
+        urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(
+            request, timeout=2
+        ).close()
         if process is not None:
             process.wait(timeout=5)
     except (OSError, subprocess.TimeoutExpired):
@@ -113,33 +116,32 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true", help="Package acceptance automation only")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--session-path", action="store_true", help="Print the owner session descriptor path")
     args = parser.parse_args()
+    if args.session_path:
+        print(session_path(DATA))
+        return
     mutex = None
     try:
         DATA.mkdir(parents=True, exist_ok=True)
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateMutexW.restype = ctypes.c_void_p
         kernel.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
-        data_identity = hashlib.sha256(str(DATA).casefold().encode()).hexdigest()[:24]
+        data_identity = data_key(DATA)
         mutex = kernel.CreateMutexW(None, False, "Local\\GuitarTabRefiner-" + data_identity)
         kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
         if kernel.WaitForSingleObject(mutex, 0) not in (0, 128):
             for _ in range(100):
-                descriptor = DATA.parent / "instance-session.json"
-                if descriptor.exists():
-                    saved = json.loads(descriptor.read_text(encoding="utf8"))
-                    if (
-                        saved["url"].startswith("http://127.0.0.1:")
-                        and health(saved["url"]).get("data_key") == data_identity
-                    ):
-                        if not args.no_browser:
-                            webbrowser.open(saved["url"])
-                        return
+                saved = existing_session()
+                if saved:
+                    if not args.no_browser:
+                        webbrowser.open(browser_url(saved["url"], saved["token"]))
+                    return
                 time.sleep(0.1)
             raise RuntimeError("Первый экземпляр ещё запускается. Повторите через несколько секунд")
         process, url, token = start()
         if not args.no_browser:
-            webbrowser.open(url)
+            webbrowser.open(browser_url(url, token))
         if args.headless:
             (DATA.parent / "smoke-session.json").write_text(
                 json.dumps({"url": url, "pid": process.pid if process else None}), encoding="utf8"
@@ -149,8 +151,6 @@ def main():
                     process.wait()
                 finally:
                     stop(process, url, token)
-            return
-        if process is None and not token:
             return
         import tkinter as tk
         from tkinter import messagebox
@@ -165,9 +165,12 @@ def main():
             text="Рабочее место открыто в браузере.\nЗаписи остаются на этом компьютере.",
             font=("Segoe UI", 11),
         ).pack(pady=5)
-        tk.Button(window, text="Открыть рабочее место", width=32, command=lambda: webbrowser.open(url)).pack(
-            pady=5
-        )
+        tk.Button(
+            window,
+            text="Открыть рабочее место",
+            width=32,
+            command=lambda: webbrowser.open(browser_url(url, token)),
+        ).pack(pady=5)
         tk.Button(
             window, text="Папка проектов и журналов", width=32, command=lambda: os.startfile(DATA.parent)
         ).pack(pady=5)

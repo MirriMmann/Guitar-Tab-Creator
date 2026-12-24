@@ -58,7 +58,7 @@ def test_sampling_matches_timestamp_rounding_and_emits_each_index_once(monkeypat
         seek=lambda *args, **kwargs: None,
         decode=lambda stream: iter([frame, frame]),
     )
-    monkeypatch.setattr("tab_refiner.video_frames.av.open", lambda source: nullcontext(container))
+    monkeypatch.setattr("tab_refiner.video_frames.open_local_media", lambda source: nullcontext(container))
     records = list(
         iter_video(
             "unused", {"source_start_us": 0, "frames_us": [313]}, 313, 313, TrackingConfig(), {313}, Event()
@@ -77,7 +77,7 @@ def test_indexed_decoder_keeps_original_resolution_for_model_roi(monkeypatch):
         seek=lambda *args, **kwargs: None,
         decode=lambda stream: iter([frame]),
     )
-    monkeypatch.setattr("tab_refiner.video_frames.av.open", lambda source: nullcontext(container))
+    monkeypatch.setattr("tab_refiner.video_frames.open_local_media", lambda source: nullcontext(container))
     assert [pts for pts, _ in iter_indexed_frames("unused", 0, 313, 313, [313], Event())] == [313]
     assert resized == [{"width": 1920, "height": 1080, "format": "rgb24"}]
     cancel = Event()

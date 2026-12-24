@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import secrets
+import shutil
 import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +18,7 @@ from tempfile import NamedTemporaryFile
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, File, Query, Request, UploadFile
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
@@ -25,12 +26,14 @@ from starlette.concurrency import run_in_threadpool
 
 from .analysis import AnalysisJobs, export_analysis_reports, load_analysis, review_proposal
 from .audio_draft import MAX_AUDIO_BYTES, audio_draft
+from .backup import MAX_BYTES as MAX_BACKUP_BYTES
 from .backup import export_backup, restore_backup
 from .domain import NotePatch, StrictModel, events_with_time, validate_anchors
 from .fusion import AnalysisConfig, save_hand_range
 from .gp import ROOT, call_worker, import_gp
 from .maintenance import CleanupRequest, clean_storage, storage_usage
 from .media import Cancelled, prepare_media, source_frame
+from .media_input import MEDIA_TYPES, media_type, validate_source_name
 from .performance_model import build_performance_model
 from .phrase_preview import MAX_VIDEO_BYTES, extract_video_phrase, phrase_preview
 from .phrase_project import apply_saved_phrase, project_phrase_plan, save_phrase_decision, save_phrase_rhythm
@@ -53,6 +56,8 @@ from .research_partial_preview import DraftPreviews
 from .research_partial_review import apply_initial_review_decision, initial_review
 from .rhythm import RhythmRequest, apply_plan, export_rhythm_plans, load_plan, make_plan, save_grid
 from .runtime import VERSION, data_key, diagnostics
+from .session import BrowserSession, matches_secret
+from .uploads import MAX_GP_BYTES, MAX_MEDIA_BYTES, upload_files
 from .vision import (
     Calibration,
     TrackingConfig,
@@ -64,7 +69,7 @@ from .vision import (
     video_asset,
 )
 
-MEDIA_SUFFIXES = {".mp4", ".mov", ".mkv", ".wav", ".flac", ".mp3", ".m4a", ".webm"}
+MEDIA_SUFFIXES = set(MEDIA_TYPES)
 
 
 class Command(StrictModel):
@@ -280,6 +285,10 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     origin = origin or os.environ.get("TAB_REFINER_ORIGIN", "http://127.0.0.1:8765")
     projects = Projects(data_root or Path(os.environ.get("TAB_REFINER_DATA", ROOT / ".local/projects")))
     token = os.environ.get("TAB_REFINER_SESSION") or secrets.token_urlsafe(32)
+    if not token.isascii():
+        raise ValueError("TAB_REFINER_SESSION должен состоять из ASCII-символов")
+    browser_session = BrowserSession()
+    cookie_name = "tab_refiner_session_" + origin.rsplit(":", 1)[-1]
     jobs = MediaJobs(projects)
     analysis_jobs = AnalysisJobs(projects, jobs.executor, jobs.cancels)
     vision_jobs = VisionJobs(projects, jobs.executor, jobs.cancels, analysis_jobs.start_lock)
@@ -297,6 +306,29 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     app.state.projects, app.state.jobs, app.state.token = projects, jobs, token
     app.state.analysis_jobs = analysis_jobs
     app.state.vision_jobs = vision_jobs
+    app.state.issue_browser_ticket = browser_session.issue
+
+    @app.get("/api/v1/session")
+    def session_status():
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/v1/session-ticket")
+    def issue_session_ticket():
+        return JSONResponse({"ticket": browser_session.issue()}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/v1/session")
+    def redeem_session_ticket(request: Request):
+        if not browser_session.redeem(request.headers.get("x-tab-refiner-ticket", "")):
+            return JSONResponse(
+                {"detail": "Ссылка использована или истекла. Откройте приложение через запуск"},
+                401,
+                headers={"Cache-Control": "no-store"},
+            )
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        response.set_cookie(
+            cookie_name, browser_session.secret, httponly=True, samesite="strict", path="/api/"
+        )
+        return response
 
     @app.get("/health")
     def health():
@@ -329,19 +361,9 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         return {"stopping": True}
 
     @app.post("/api/v1/projects/restore")
-    async def restore_project(file: Annotated[UploadFile, File()]):
-        temporary = projects.root / f".upload-{uuid4()}.gtrproject"
-        try:
-            with temporary.open("xb") as output:
-                size = 0
-                while chunk := await file.read(1024 * 1024):
-                    size += len(chunk)
-                    if size > 16 * 1024**3:
-                        raise ValueError("Резервная копия больше 16 ГБ")
-                    output.write(chunk)
-            return public_project(await run_in_threadpool(restore_backup, projects, temporary))
-        finally:
-            temporary.unlink(missing_ok=True)
+    async def restore_project(request: Request):
+        async with upload_files(request, file=MAX_BACKUP_BYTES) as (file,):
+            return public_project(await run_in_threadpool(restore_backup, projects, file.file))
 
     @app.post("/api/v1/projects/{project_id}/backup")
     async def backup_project(project_id: str, revision: int | None = None):
@@ -364,26 +386,27 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         request_origin = request.headers.get("origin")
         if request_origin and request_origin != origin:
             return JSONResponse({"detail": "Недопустимый Origin"}, 403)
-        if request.headers.get("sec-fetch-site") == "cross-site":
+        if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
             return JSONResponse({"detail": "Межсайтовый запрос запрещён"}, 403)
-        if request.url.path.startswith("/api/"):
-            bearer = request.headers.get("authorization", "").removeprefix("Bearer ")
-            cookie = request.cookies.get("tab_refiner_session", "")
-            if not secrets.compare_digest(bearer, token) and not secrets.compare_digest(cookie, token):
-                return JSONResponse(
-                    {"detail": "Откройте приложение заново для создания локальной сессии"}, 401
-                )
-            if (
-                request.method not in ("GET", "HEAD")
-                and not request_origin
-                and not secrets.compare_digest(bearer, token)
-            ):
-                return JSONResponse({"detail": "Для изменения проекта нужен Origin"}, 403)
+        path = request.url.path
+        if path.startswith("/api/"):
+            bearer = request.headers.get("authorization", "")
+            owner = bearer.startswith("Bearer ") and matches_secret(bearer[7:], token)
+            if path == "/api/v1/session" and request.method == "POST":
+                if request_origin != origin:
+                    return JSONResponse({"detail": "Для входа нужен Origin"}, 403)
+            elif not owner:
+                owner_only = path in ("/api/v1/session-ticket", "/api/v1/shutdown")
+                cookie = request.cookies.get(cookie_name, "")
+                if owner_only or not matches_secret(cookie, browser_session.secret):
+                    return JSONResponse({"detail": "Откройте рабочее место через запуск приложения"}, 401)
+                if request.method not in ("GET", "HEAD", "OPTIONS") and request_origin != origin:
+                    return JSONResponse({"detail": "Для изменения проекта нужен Origin"}, 403)
         response = await call_next(request)
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
-        if request.url.path == "/":
-            response.set_cookie("tab_refiner_session", token, httponly=True, samesite="strict")
+        if path.startswith("/api/"):
+            response.headers["Content-Security-Policy"] = "sandbox"
         return response
 
     @app.exception_handler(Conflict)
@@ -520,8 +543,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     @app.post("/api/v1/recording-project")
     async def open_audio_recording(
-        gp: Annotated[UploadFile, File()],
-        recording: Annotated[UploadFile, File()],
+        request: Request,
         operation_id: str,
         origin_us: Annotated[int, Query(ge=0, le=120_000_000)] = 0,
     ):
@@ -530,17 +552,13 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             raise Conflict("Дождитесь завершения текущего сохранения")
         path = None
         try:
-            data = await gp.read(32 * 1024 * 1024 + 1)
-            if not 0 < len(data) <= 32 * 1024 * 1024:
-                raise ValueError("GP больше 32 МиБ")
-            with NamedTemporaryFile(suffix=".wav", dir=recording_previews.root, delete=False) as fp:
-                path = Path(fp.name)
-                size = 0
-                while chunk := await recording.read(1024 * 1024):
-                    size += len(chunk)
-                    if size > MAX_AUDIO_BYTES:
-                        return JSONResponse({"detail": "WAV больше 11 МиБ"}, 413)
-                    fp.write(chunk)
+            async with upload_files(request, gp=MAX_GP_BYTES, recording=MAX_AUDIO_BYTES) as (gp, recording):
+                data = await gp.read()
+                filename = recording.filename or "recording.wav"
+                with NamedTemporaryFile(suffix=".wav", dir=recording_previews.root, delete=False) as fp:
+                    path = Path(fp.name)
+                    while chunk := await recording.read(1024 * 1024):
+                        fp.write(chunk)
             anchors = [{"beat": {"num": 0, "den": 1}, "time_us": origin_us}] if origin_us else []
             receipt = {
                 "id": identifier,
@@ -556,7 +574,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 identifier,
                 data,
                 path,
-                recording.filename or "recording.wav",
+                filename,
                 anchors,
                 {},
                 receipt,
@@ -630,9 +648,11 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         return public_project(state)
 
     @app.post("/api/v1/projects")
-    async def create_project(request: Request, file: Annotated[UploadFile, File()]):
-        data = await file.read(32 * 1024 * 1024 + 1)
-        return await new_project(data, file.filename or "draft.gp", request.query_params.get("name", ""))
+    async def create_project(request: Request):
+        async with upload_files(request, file=MAX_GP_BYTES) as (file,):
+            return await new_project(
+                await file.read(), file.filename or "draft.gp", request.query_params.get("name", "")
+            )
 
     @app.post("/api/v1/example")
     async def example():
@@ -871,13 +891,17 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
             if any(j["status"] in ("queued", "running") for j in projects.jobs(project_id)):
                 raise Conflict("Дождитесь подготовки предыдущего файла или отмените её")
             suffix = Path(source_name).suffix.lower()
-            if suffix not in MEDIA_SUFFIXES:
-                raise ValueError("Поддерживаются MP4/MOV/MKV/WebM, WAV/FLAC/MP3/M4A")
+            media_type(source_name)
             asset_id = str(uuid4())
             directory = projects.directory(project_id) / "assets" / asset_id
             directory.mkdir()
             destination = directory / ("source" + suffix)
-            copy_source(destination)
+            try:
+                copy_source(destination)
+            except BaseException:
+                destination.unlink(missing_ok=True)
+                directory.rmdir()
+                raise
             asset = {
                 "id": asset_id,
                 "name": Path(source_name).name,
@@ -916,26 +940,33 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.post("/api/v1/projects/{project_id}/media/local")
     async def add_local_media(project_id: str, body: LocalMedia):
         path = local_file(body.relative_path)
-        if path.stat().st_size > 2 * 1024**3:
-            raise ValueError("Лимит файла — 2 ГБ")
-        import shutil
 
-        return await run_in_threadpool(
-            start_asset, project_id, path.name, lambda destination: shutil.copyfile(path, destination)
-        )
+        def copy(destination):
+            with path.open("rb") as source, destination.open("xb") as output:
+                copy_asset(source, output)
+
+        return await run_in_threadpool(start_asset, project_id, path.name, copy)
+
+    def copy_asset(source, output):
+        size = 0
+        while chunk := source.read(1024 * 1024):
+            size += len(chunk)
+            if size > MAX_MEDIA_BYTES:
+                raise ValueError("Лимит файла — 2 ГБ")
+            output.write(chunk)
+        if size == 0:
+            raise ValueError("Пустой медиафайл")
 
     @app.post("/api/v1/projects/{project_id}/media")
-    async def upload_media(project_id: str, file: Annotated[UploadFile, File()]):
-        def copy(destination):
-            size = 0
-            with destination.open("wb") as output:
-                while chunk := file.file.read(1024 * 1024):
-                    size += len(chunk)
-                    if size > 2 * 1024**3:
-                        raise ValueError("Лимит файла — 2 ГБ")
-                    output.write(chunk)
+    async def upload_media(project_id: str, request: Request):
+        projects.directory(project_id)
+        async with upload_files(request, file=MAX_MEDIA_BYTES) as (file,):
 
-        return await run_in_threadpool(start_asset, project_id, file.filename or "media.mp4", copy)
+            def copy(destination):
+                with destination.open("xb") as output:
+                    shutil.copyfileobj(file.file, output, 1024 * 1024)
+
+            return await run_in_threadpool(start_asset, project_id, file.filename or "media.mp4", copy)
 
     @app.get("/api/v1/projects/{project_id}/jobs")
     def list_jobs(project_id: str):
@@ -975,7 +1006,9 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         asset = next((a for a in state["assets"] if a["id"] == asset_id), None)
         if not asset or asset["status"] != "ready":
             raise FileNotFoundError()
-        return asset, projects.directory(project_id) / "assets" / asset["id"]
+        canonical_id(asset_id)
+        validate_source_name(asset["source_file"])
+        return asset, projects.directory(project_id) / "assets" / asset_id
 
     @app.get("/api/v1/projects/{project_id}/assets/{asset_id}/file/{kind}")
     def media_file(project_id: str, asset_id: str, kind: str):
@@ -986,7 +1019,9 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         path = folder / mapping[kind]
         if not path.is_file():
             raise FileNotFoundError()
-        return FileResponse(path)
+        if kind == "source":
+            return FileResponse(path, media_type="application/octet-stream", filename=path.name)
+        return FileResponse(path, media_type=media_type(path)[1])
 
     @app.get("/api/v1/projects/{project_id}/assets/{asset_id}/frame")
     async def frame(project_id: str, asset_id: str, time_us: int):

@@ -92,6 +92,11 @@ def stop_process(process):
         process.join(0.2)
 
 
+def reap_process(process):
+    process.join()
+    process.close()
+
+
 def execute(function, args, cancel, progress):
     from .runtime import configure_threads
 
@@ -106,6 +111,7 @@ def execute(function, args, cancel, progress):
     started = time.monotonic()
     process.start()
     requested = None
+    received_result = False
     # Windows tree termination can consume 0.5s plus two joins. Reserve
     # more of the two-second cancellation budget for that cleanup.
     cooperative_grace = 0.5 if os.name == "nt" else 0.8
@@ -140,10 +146,17 @@ def execute(function, args, cancel, progress):
             elif kind == "error":
                 raise ValueError(value)
             elif kind == "result":
+                received_result = True
                 return value
     finally:
-        process.join(0.1)
-        stop_process(process)
-        process.close()
-        messages.close()
-        messages.cancel_join_thread()
+        try:
+            # The child can send the result before its queue and runtime have exited.
+            process.join(1.0 if received_result else 0.1)
+            stop_process(process)
+            if process.is_alive():
+                threading.Thread(target=reap_process, args=(process,), daemon=True).start()
+            else:
+                process.close()
+        finally:
+            messages.close()
+            messages.cancel_join_thread()

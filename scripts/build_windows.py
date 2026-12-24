@@ -62,6 +62,20 @@ def fetch(item, enabled):
     return path
 
 
+def install_media(archive_path, target, version):
+    target.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive_path) as archive:
+        for name in ("ffmpeg.exe", "ffprobe.exe"):
+            member = f"ffmpeg-{version}-essentials_build/bin/{name}"
+            temporary = target / (name + ".tmp")
+            try:
+                with archive.open(member) as source, temporary.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+                temporary.replace(target / name)
+            finally:
+                temporary.unlink(missing_ok=True)
+
+
 def copy_tree(source, target):
     shutil.copytree(
         source, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"), dirs_exist_ok=True
@@ -118,17 +132,24 @@ def compile_cs(source, destination, define=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true")
+    parser.add_argument(
+        "--media-only", action="store_true", help="Provision the verified development media tools"
+    )
     parser.add_argument("--refresh", type=Path, help="Refresh an owned payload after local fixes")
     args = parser.parse_args()
     if os.name != "nt" or platform.machine().upper() not in ("AMD64", "X86_64"):
         raise ValueError("Пакет Windows x64 собирается на Windows x64")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    inputs = json.loads((ROOT / "packaging/windows/runtime-lock.json").read_text(encoding="utf8"))
+    if args.media_only:
+        item = inputs["media"]
+        install_media(fetch(item, args.fetch), ROOT / ".tools/media", item["version"])
+        return
     if not (ROOT / "apps/web/dist/index.html").is_file():
         raise ValueError("Сначала npm run build")
-    CACHE.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(OUT).free < 1500 * 1024**2:
         raise ValueError("Для сборки нужно хотя бы 1.5 ГБ свободного места")
-    inputs = json.loads((ROOT / "packaging/windows/runtime-lock.json").read_text(encoding="utf8"))
     archives = {key: fetch(item, args.fetch) for key, item in inputs.items()}
     if args.refresh:
         bundle = args.refresh.resolve()
@@ -174,12 +195,7 @@ def main():
     example.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "tests/fixtures/stage0/reference.gp", example)
     media = bundle / "runtime/media"
-    media.mkdir(exist_ok=True)
-    for package, filename in (
-        ("@ffmpeg-installer/win32-x64", "ffmpeg.exe"),
-        ("@ffprobe-installer/win32-x64", "ffprobe.exe"),
-    ):
-        shutil.copyfile(ROOT / "node_modules" / package / filename, media / filename)
+    install_media(archives["media"], media, inputs["media"]["version"])
     for filename in ("entry.py", "launcher.py"):
         shutil.copyfile(ROOT / "packaging/windows" / filename, bundle / filename)
     compile_cs(ROOT / "packaging/windows/Launcher.cs", bundle / "Guitar Tab Refiner.exe")
