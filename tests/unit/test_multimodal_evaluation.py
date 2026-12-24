@@ -20,6 +20,7 @@ from benchmarks.multimodal_evaluation import (
     wilson,
     write_new,
 )
+from benchmarks.multimodal_search_comparison import fingering_review_diagnostics
 
 SHA = "a" * 64
 DATASET_SHA = "b" * 64
@@ -99,6 +100,23 @@ def test_duplicate_predictions_do_not_reuse_one_attack_and_open_fret_is_known():
     assert summary["strong_notes"]["pitch"]["wrong"] == 1
     assert summary["strong_notes"]["fingering"]["wrong"] == 1
     assert summary["candidate_recall"] == 1
+
+
+@pytest.mark.parametrize("options", [None, [], [{"midi": 63, "string": 1, "fret": 0}]])
+def test_fingering_review_distinguishes_retained_and_offered_positions(options):
+    reference = Clip.model_validate(clip())
+    correct = {"midi": 63, "string": 1, "fret": 0}
+    stream = predictions([{"id": "p", "midi": 63, "string": 2, "fret": 5, "onset_us": 100_000}]).clips[0]
+    phrase = {"notes": [{"observation_id": "p", "alternatives": [correct], "visual": {"weight": 0.6}}]}
+    points = [] if options is None else [{"observation_id": "p", "alternatives": options}]
+    assert fingering_review_diagnostics(reference, stream, phrase, points) == {
+        "errors": 1,
+        "outside_review": int(options is None),
+        "retained_alternative": 1,
+        "retained_in_review": int(options is not None),
+        "offered_alternative": int(bool(options)),
+        "with_visual_weight": 1,
+    }
 
 
 def test_hold_is_not_a_second_attack():

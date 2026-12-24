@@ -59,7 +59,7 @@ def prediction(case, clip, phrase):
     )
 
 
-def conditional_fingering(reference, stream):
+def _matched_pitch_attacks(reference, stream):
     truth = [
         n
         for n in reference.notes
@@ -73,11 +73,50 @@ def conditional_fingering(reference, stream):
     pairs = match(
         predicted, truth, lambda a, b: a.midi is not None and abs(a.midi - b.midi) <= PITCH_SEMITONES
     )
-    known = [(predicted[i], truth[j]) for i, j in pairs if truth[j].string is not None]
+    return [(predicted[i], truth[j]) for i, j in pairs]
+
+
+def conditional_fingering(reference, stream):
+    known = [(p, t) for p, t in _matched_pitch_attacks(reference, stream) if t.string is not None]
     return {
         "matched_known": len(known),
         "correct": sum((a.string, a.fret) == (b.string, b.fret) for a, b in known),
     }
+
+
+def _contains_position(options, target):
+    return any(
+        (candidate["string"], candidate["fret"]) == (target.string, target.fret)
+        and abs(candidate["midi"] - target.midi) <= PITCH_SEMITONES
+        for candidate in options
+    )
+
+
+def fingering_review_diagnostics(reference, stream, phrase, points):
+    """Count wrong positions on matched pitches and attacks with known fingering."""
+    selected = {note["observation_id"]: note for note in phrase["notes"]}
+    queued = {point["observation_id"]: point["alternatives"] for point in points}
+    counts = Counter(
+        errors=0,
+        outside_review=0,
+        retained_alternative=0,
+        retained_in_review=0,
+        offered_alternative=0,
+        with_visual_weight=0,
+    )
+    for note, target in _matched_pitch_attacks(reference, stream):
+        if target.string is None or (note.string, note.fret) == (target.string, target.fret):
+            continue
+        evidence = selected[note.id]
+
+        retained = _contains_position(evidence.get("alternatives", ()), target)
+        counts["errors"] += 1
+        counts["outside_review"] += note.id not in queued
+        counts["retained_alternative"] += retained
+        counts["retained_in_review"] += retained and note.id in queued
+        counts["offered_alternative"] += _contains_position(queued.get(note.id, ()), target)
+        counts["with_visual_weight"] += (evidence.get("visual") or {}).get("weight", 0) > 0
+    return dict(counts)
 
 
 def repeated_pitch_strings(clips):

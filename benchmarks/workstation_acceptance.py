@@ -13,7 +13,12 @@ from fastapi.testclient import TestClient
 from benchmarks.chord_search_comparison import group_metrics, predicted_groups, reference_groups
 from benchmarks.librosa_comparison import digest, read
 from benchmarks.multimodal_evaluation import Dataset, evaluate_clip
-from benchmarks.multimodal_search_comparison import conditional_fingering, prediction, unreviewed_diagnostics
+from benchmarks.multimodal_search_comparison import (
+    conditional_fingering,
+    fingering_review_diagnostics,
+    prediction,
+    unreviewed_diagnostics,
+)
 from benchmarks.recording_evaluation import Inputs, partial_diagnostics, slice_prediction, validate_inputs
 from tab_refiner.api import create_app
 from tab_refiner.audio_draft import TUNINGS
@@ -58,15 +63,17 @@ def wait_job(client, route, job, ready):
     raise TimeoutError(f"Job did not finish at {job['stage']}")
 
 
-def metrics(case, clips, phrase, queued):
+def metrics(case, clips, phrase, points):
     result = []
     full = prediction(case, clips[0], phrase)
+    queued = {point["observation_id"] for point in points}
     for clip in clips:
         stream = slice_prediction(clip, full)
         if clip.annotation == "complete":
             row = evaluate_clip(clip, stream)
             row["conditional_fingering"] = conditional_fingering(clip, stream)
             row["outside_review"] = unreviewed_diagnostics(clip, stream, queued)
+            row["fingering_review"] = fingering_review_diagnostics(clip, stream, phrase, points)
             result.append(row)
         else:
             result.append({"partial": partial_diagnostics(clip, stream)})
@@ -128,7 +135,7 @@ def recording_only(client, projects, label, video, tuning, output, local_models)
         "review_points": len(preview["review_points"]),
         "exports": exports(client, project, output / f"{label}-video.gp"),
     }
-    return project, row, phrase, review_ids(preview)
+    return project, row, phrase, preview["review_points"]
 
 
 def source_hash(client, url):
@@ -143,10 +150,6 @@ def source_hash(client, url):
 
 def verify_video(client, project, asset, video):
     assert digest(video) == source_hash(client, f"{API}/projects/{project['id']}/assets/{asset}/file/source")
-
-
-def review_ids(preview):
-    return {point["observation_id"] for point in preview["review_points"]}
 
 
 def start_analysis(client, project, asset):
@@ -248,7 +251,6 @@ def refine(client, label, source, case, clips, video, project, output):
         ]
     preview_url = f"{route}/analyses/{result['id']}/phrase-preview"
     preview = checked(client.get(preview_url)).json()
-    queued = review_ids(preview)
     row = {
         "input": "approximate_gp" if source else "own_video_draft",
         "media_seconds": media_seconds,
@@ -258,7 +260,7 @@ def refine(client, label, source, case, clips, video, project, output):
         "recognition": phrase.get("recognition"),
         "notes": len(phrase["notes"]),
         "review_points": len(preview["review_points"]),
-        "fragments": metrics(case, clips, phrase, queued),
+        "fragments": metrics(case, clips, phrase, preview["review_points"]),
         "apply": preview.get("can_apply"),
     }
     if not preview["can_apply"]:
@@ -314,12 +316,12 @@ def main():
                 (video,) = (media / "video-test").glob(label + "*.mp4")
                 tuning = "half-step"
             with connect(projects) as client:
-                project, video_only, phrase, queued = recording_only(
+                project, video_only, phrase, points = recording_only(
                     client, projects, label, video, tuning, output, not args.classic
                 )
                 row.update(video_only=video_only, video_project=project["id"])
                 if case:
-                    video_only["fragments"] = metrics(case, clips, phrase, queued)
+                    video_only["fragments"] = metrics(case, clips, phrase, points)
                     if not (args.video_only or args.classic) and case.calibrations:
                         source = (
                             case.draft_gp.checked_path(media)
