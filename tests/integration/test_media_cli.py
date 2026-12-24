@@ -37,7 +37,7 @@ def test_vfr_media_preserves_channels_and_source_frame_pts(tmp_path):
             "1.2",
             "-vf",
             "select='not(eq(mod(n,3),1))'",
-            "-vsync",
+            "-fps_mode",
             "vfr",
             "-c:v",
             "ffv1",
