@@ -13,6 +13,7 @@ import pytest
 
 from tab_refiner.gp import ROOT
 from tab_refiner.media import Cancelled, binaries, prepare_media, run_process, source_frame
+from tab_refiner.video_frames import iter_indexed_frames
 
 
 def test_vfr_media_preserves_channels_and_source_frame_pts(tmp_path):
@@ -61,6 +62,22 @@ def test_vfr_media_preserves_channels_and_source_frame_pts(tmp_path):
         assert abs(pts - target) <= 1
         assert cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR).shape[:2] == (120, 160)
     assert stages == ["metadata", "waveform", "frames", "proxy", "done"]
+
+    selected = times[::2]
+    frames = list(
+        iter_indexed_frames(
+            source,
+            metadata["source_start_us"],
+            times[0],
+            times[-1],
+            selected,
+            threading.Event(),
+            max_width=80,
+            pixel_format="gray",
+        )
+    )
+    assert [timestamp for timestamp, _ in frames] == selected
+    assert all(frame.shape == (60, 80) for _, frame in frames)
 
 
 def test_cancel_terminates_native_process_promptly():

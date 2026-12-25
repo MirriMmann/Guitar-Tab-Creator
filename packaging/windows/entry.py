@@ -10,6 +10,7 @@ os.environ["TAB_REFINER_APP_ROOT"] = str(root)
 os.environ["TAB_REFINER_NODE"] = str(root / "runtime/node/node.exe")
 os.environ["TAB_REFINER_FFMPEG"] = str(root / "runtime/media/ffmpeg.exe")
 os.environ["TAB_REFINER_FFPROBE"] = str(root / "runtime/media/ffprobe.exe")
+os.environ["TAB_REFINER_DECODER_APPCONTAINER"] = "1"
 sys.path.insert(0, str(root / "src"))
 
 if __name__ == "__main__":

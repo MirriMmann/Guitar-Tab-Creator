@@ -173,8 +173,10 @@ def publish_recording(store, identifier, gp, source, name, anchors, event_timing
     finally:
         try:
             remove_owned_folder(stage, store.root)
-        except OSError:
-            logging.getLogger(__name__).exception("Could not remove recording staging directory")
+        except OSError as error:
+            logging.getLogger(__name__).warning(
+                "Could not remove recording staging directory (errno=%s)", error.errno
+            )
 
 
 class RecordingPreviews:
@@ -371,8 +373,10 @@ class RecordingPreviews:
     def remove_published_preview(self, identifier):
         try:
             remove_owned_folder(self.root / identifier, self.root)
-        except OSError:
-            logging.getLogger(__name__).exception("Published recording; preview cleanup failed")
+        except OSError as error:
+            logging.getLogger(__name__).warning(
+                "Published recording; preview cleanup failed (errno=%s)", error.errno
+            )
 
     def discard(self, identifier):
         if publication_receipt(self.store, canonical_id(identifier)) is not None:

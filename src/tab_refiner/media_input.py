@@ -64,13 +64,18 @@ def reject_nested_io(_url, _flags, _options):
 def open_local_media(source):
     path = Path(source)
     container, _ = media_type(path)
+    with path.open("rb") as input_file, open_media_file(input_file, container) as decoded:
+        yield decoded
+
+
+@contextmanager
+def open_media_file(input_file, container):
+    if container not in {fmt for fmt, _ in MEDIA_TYPES.values()}:
+        raise ValueError("Недопустимый формат ввода")
     options = {"protocol_whitelist": "fd", "max_streams": "32"}
     if container == "mov":
         options.update(enable_drefs="0", use_absolute_path="0")
-    with (
-        path.open("rb") as input_file,
-        av.open(input_file, format=container, options=options, io_open=reject_nested_io) as decoded,
-    ):
+    with av.open(input_file, format=container, options=options, io_open=reject_nested_io) as decoded:
         for stream in decoded.streams.video:
             codec = stream.codec_context
             codec.options = {**codec.options, "max_pixels": str(MAX_FRAME_PIXELS), "threads": "2"}

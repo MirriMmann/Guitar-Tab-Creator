@@ -423,7 +423,7 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     @app.exception_handler(OSError)
     async def storage_error(request, error):
-        logging.getLogger(__name__).exception("Local filesystem operation failed")
+        logging.getLogger(__name__).warning("Local filesystem operation failed (errno=%s)", error.errno)
         detail = (
             "Недостаточно места на диске. Освободите место и повторите"
             if error.errno == errno.ENOSPC
@@ -433,7 +433,9 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     @app.exception_handler(sqlite3.DatabaseError)
     async def database_error(request, error):
-        logging.getLogger(__name__).exception("Local project database could not be read")
+        logging.getLogger(__name__).warning(
+            "Local project database could not be read (code=%s)", getattr(error, "sqlite_errorcode", None)
+        )
         return JSONResponse(
             {
                 "detail": "База проекта недоступна. Исходные файлы сохранены. Восстановите резервную копию отдельным проектом"

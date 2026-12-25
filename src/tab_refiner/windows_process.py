@@ -8,6 +8,7 @@ import subprocess
 from contextlib import ExitStack, contextmanager
 from ctypes import wintypes
 from math import ceil
+from pathlib import Path
 
 SIZE_T = ctypes.c_size_t
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
@@ -17,6 +18,7 @@ JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002
 PROC_THREAD_ATTRIBUTE_JOB_LIST = 0x0002000D
 EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+CREATE_UNICODE_ENVIRONMENT = 0x00000400
 STARTF_USESTDHANDLES = 0x0100
 
 
@@ -157,38 +159,54 @@ def _output_pipe(streams, launch):
     return streams.enter_context(os.fdopen(read_fd, "rb", closefd=False)), msvcrt.get_osfhandle(write_fd)
 
 
-def _launch(args, cwd, handles, job):
+def _launch(args, cwd, handles, job, sandbox=None):
+    inherited = (wintypes.HANDLE * len(handles))(*handles)
+    jobs = (wintypes.HANDLE * 1)(job)
+    values = [(PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited), (PROC_THREAD_ATTRIBUTE_JOB_LIST, jobs)]
+    executable, environment = None, None
+    flags = EXTENDED_STARTUPINFO_PRESENT | subprocess.CREATE_NO_WINDOW
+    if sandbox is not None:
+        values.append(sandbox)
+        executable = str(Path(args[0]).resolve(strict=True))
+        cwd = Path(executable).parent
+        windows = os.environ["SystemRoot"]
+        # Windows uses these standard paths to initialize and redirect its per-profile folders.
+        allowed = ("APPDATA", "LOCALAPPDATA", "SystemDrive", "TEMP", "TMP", "USERPROFILE")
+        paths = {name: os.environ[name] for name in allowed if name in os.environ}
+        paths.update(PATH=str(Path(windows) / "System32"), SystemRoot=windows, WINDIR=windows)
+        environment = ctypes.create_unicode_buffer(
+            "".join(f"{key}={paths[key]}\0" for key in sorted(paths, key=str.casefold))
+        )
+        flags |= CREATE_UNICODE_ENVIRONMENT
     attributes_size = SIZE_T()
     # The first call reports the buffer size.
-    _init_attributes(None, 2, 0, ctypes.byref(attributes_size))
+    _init_attributes(None, len(values), 0, ctypes.byref(attributes_size))
     _checked(attributes_size.value)
     attributes = ctypes.create_string_buffer(attributes_size.value)
-    _checked(_init_attributes(attributes, 2, 0, ctypes.byref(attributes_size)))
+    _checked(_init_attributes(attributes, len(values), 0, ctypes.byref(attributes_size)))
     try:
-        # Keep the arrays alive through CreateProcessW.
-        inherited = (wintypes.HANDLE * 3)(*handles)
-        jobs = (wintypes.HANDLE * 1)(job)
-        for attribute, value in (
-            (PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited),
-            (PROC_THREAD_ATTRIBUTE_JOB_LIST, jobs),
-        ):
-            _checked(_update_attribute(attributes, 0, attribute, value, ctypes.sizeof(value), None, None))
+        for attribute, value in values:
+            _checked(
+                _update_attribute(
+                    attributes, 0, attribute, ctypes.byref(value), ctypes.sizeof(value), None, None
+                )
+            )
         info = _StartupInfoEx()
         info.StartupInfo.cb = ctypes.sizeof(info)
         info.StartupInfo.dwFlags = STARTF_USESTDHANDLES
-        info.StartupInfo.hStdInput, info.StartupInfo.hStdOutput, info.StartupInfo.hStdError = handles
+        info.StartupInfo.hStdInput, info.StartupInfo.hStdOutput, info.StartupInfo.hStdError = handles[:3]
         info.lpAttributeList = ctypes.cast(attributes, ctypes.c_void_p)
         command = ctypes.create_unicode_buffer(subprocess.list2cmdline(args))
         child = _ProcessInformation()
         _checked(
             _create_process(
-                None,
+                executable,
                 command,
                 None,
                 None,
                 True,
-                EXTENDED_STARTUPINFO_PRESENT | subprocess.CREATE_NO_WINDOW,
-                None,
+                flags,
+                environment,
                 os.fsdecode(cwd) if cwd is not None else None,
                 ctypes.byref(info),
                 ctypes.byref(child),
@@ -234,8 +252,8 @@ class _RunningProcess:
 
 
 @contextmanager
-def start_in_job(args, *, input_file, cwd, commit_limit):
-    """Inherit the open input and two output pipes. The parent owns the only job handle."""
+def start_in_job(args, *, input_file, cwd, commit_limit, output_file=None, extra_files=()):
+    """Inherit standard handles and declared inputs. The parent owns the job handle."""
     # Close the job before waiting on the child and closing the pipe readers.
     with ExitStack() as streams, ExitStack() as job_lifetime:
         try:
@@ -243,18 +261,28 @@ def start_in_job(args, *, input_file, cwd, commit_limit):
             job_lifetime.callback(_winapi.CloseHandle, job)
             _set_limits(job, commit_limit)
             with ExitStack() as launch:
-                stdout, child_stdout = _output_pipe(streams, launch)
+                if output_file is None:
+                    stdout, child_stdout = _output_pipe(streams, launch)
+                else:
+                    stdout, child_stdout = None, msvcrt.get_osfhandle(output_file.fileno())
                 stderr, child_stderr = _output_pipe(streams, launch)
                 current = _winapi.GetCurrentProcess()
                 inherited = []
-                for handle in (msvcrt.get_osfhandle(input_file.fileno()), child_stdout, child_stderr):
+                handles = (msvcrt.get_osfhandle(input_file.fileno()), child_stdout, child_stderr)
+                for handle in (*handles, *(msvcrt.get_osfhandle(file.fileno()) for file in extra_files)):
                     duplicate = _winapi.DuplicateHandle(
                         current, handle, current, 0, True, _winapi.DUPLICATE_SAME_ACCESS
                     )
                     launch.callback(_winapi.CloseHandle, duplicate)
                     inherited.append(duplicate)
+                child_args = [*args, *(str(handle) for handle in inherited[3:])]
+                sandbox = None
+                if os.environ.get("TAB_REFINER_DECODER_APPCONTAINER") == "1":
+                    from .windows_sandbox import appcontainer_attribute
+
+                    sandbox = launch.enter_context(appcontainer_attribute())
                 process = _RunningProcess(
-                    _launch(args, cwd, inherited, job), args, stdout, stderr, job_lifetime
+                    _launch(child_args, cwd, inherited, job, sandbox), args, stdout, stderr, job_lifetime
                 )
                 streams.callback(process.close)
         except OSError as exc:

@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import sqlite3
 import sys
 from contextlib import closing, contextmanager
@@ -119,7 +120,7 @@ def test_child_output_is_capped_and_normal_bytes_are_complete(tmp_path):
         capture_process(args, input_file=file, output_limit=3)
 
 
-def test_interrupted_asset_copy_leaves_no_unregistered_asset(tmp_path, monkeypatch):
+def test_interrupted_asset_copy_leaves_no_unregistered_asset(tmp_path, monkeypatch, caplog):
     asset_root = tmp_path / "projects"
     app = create_app(asset_root, ORIGIN)
     with TestClient(app, base_url=ORIGIN) as client:
@@ -130,11 +131,13 @@ def test_interrupted_asset_copy_leaves_no_unregistered_asset(tmp_path, monkeypat
 
         def interrupt(source, output, length):
             output.write(source.read(1))
-            raise OSError("copy interrupted")
+            raise OSError(errno.EIO, "copy interrupted", "private-recording-path.mp4")
 
         monkeypatch.setattr("tab_refiner.api.shutil.copyfileobj", interrupt)
         response = client.post(f"{PROJECTS}/{identifier}/media", files={"file": ("clip.mp4", b"clip")})
         assert response.status_code == 500
+        assert "private-recording-path.mp4" not in caplog.text
+        assert f"errno={errno.EIO}" in caplog.text
         assert not list((asset_root / identifier / "assets").iterdir())
         assert client.get(f"{PROJECTS}/{identifier}").json()["assets"] == []
 

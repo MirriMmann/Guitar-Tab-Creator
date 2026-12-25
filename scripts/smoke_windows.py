@@ -6,6 +6,7 @@ import json
 import math
 import os
 import shutil
+import socket
 import struct
 import subprocess
 import tempfile
@@ -14,8 +15,10 @@ import urllib.error
 import urllib.request
 import wave
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
+from tab_refiner.process_io import capture_process
 from tab_refiner.session import read_session, request_ticket
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +35,53 @@ def run(args, **kwargs):
     )
     if result.returncode:
         raise ValueError(result.stderr.decode(errors="replace") + result.stdout.decode(errors="replace"))
+
+
+def verify_decoder_sandbox(bundle, data):
+    input_file = data / "probe-input.bin"
+    private_file = data / "probe-private.bin"
+    input_file.write_bytes(b"media input")
+    private_file.write_bytes(b"private test data")
+    probe = """
+import os
+import socket
+import sys
+from pathlib import Path
+
+assert sys.stdin.buffer.read() == b"media input"
+assert "TAB_REFINER_SMOKE_PRIVATE" not in os.environ
+try:
+    Path(sys.argv[1]).read_bytes()
+except PermissionError:
+    pass
+else:
+    raise RuntimeError("sandbox granted access to a private test file")
+try:
+    connection = socket.create_connection(("127.0.0.1", int(sys.argv[2])), timeout=1)
+except OSError:
+    pass
+else:
+    connection.close()
+    raise RuntimeError("sandbox granted access to the loopback test listener")
+print("sandbox checked")
+"""
+    with socket.socket() as listener, input_file.open("rb") as source:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            connection, _ = listener.accept()
+            connection.close()
+        options = {"TAB_REFINER_DECODER_APPCONTAINER": "1", "TAB_REFINER_SMOKE_PRIVATE": "probe"}
+        with patch.dict(os.environ, options):
+            result = capture_process(
+                [bundle / "runtime/python/python.exe", "-I", "-B", "-c", probe, private_file, str(port)],
+                input_file=source,
+                windows_commit_limit=512 * 1024**2,
+                timeout=20,
+            )
+    if result.returncode or result.stdout.strip() != b"sandbox checked":
+        raise ValueError("Sandbox verification failed: " + result.stderr.decode(errors="replace")[-1200:])
 
 
 def main():
@@ -266,8 +316,69 @@ def main():
         assert recovered["score"] == state["score"] and recovered["can_undo"]
         interrupted = next(j for j in request(f"/api/v1/projects/{pid}/jobs") if j["id"] == job["id"])
         assert interrupted["status"] == "interrupted", interrupted
+        verify_decoder_sandbox(bundle, data)
+        # Run the installed decoder and precise-frame worker on ordinary local input.
+        video = data / "decoder-check.mp4"
+        run(
+            [
+                bundle / "runtime/media/ffmpeg.exe",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=size=160x120:rate=5",
+                "-t",
+                "1",
+                "-c:v",
+                "libx264",
+                video,
+            ]
+        )
+        video_project = upload("/api/v1/projects", gp)["id"]
+        wait_job(video_project, upload(f"/api/v1/projects/{video_project}/media", video)["id"])
+        asset = request(f"/api/v1/projects/{video_project}")["assets"][0]
+        assert len(asset["frames_us"]) == 5
+        frame = request(
+            f"/api/v1/projects/{video_project}/assets/{asset['id']}/frame?time_us={asset['frames_us'][1]}",
+        )
+        assert frame.startswith(b"\x89PNG\r\n\x1a\n")
+        tracking_probe = """
+import os
+import sys
+from threading import Event
+
+sys.path.insert(0, sys.argv[1])
+os.environ["TAB_REFINER_DECODER_APPCONTAINER"] = "1"
+from tab_refiner.video_frames import iter_indexed_frames
+
+source_start, first, last = map(int, sys.argv[3:])
+frames = list(iter_indexed_frames(
+    sys.argv[2], source_start, first, last, {first, last}, Event(), max_width=80, pixel_format="gray"
+))
+assert [pts for pts, _ in frames] == [first, last]
+assert all(image.shape == (60, 80) for _, image in frames)
+"""
+        run(
+            [
+                bundle / "runtime/python/python.exe",
+                "-I",
+                "-B",
+                "-c",
+                tracking_probe,
+                bundle / "src",
+                video,
+                asset["source_start_us"],
+                asset["frames_us"][0],
+                asset["frames_us"][2],
+            ],
+            env=env,
+        )
         report = {
             "release_id": latest["release_id"],
+            "installed_video_and_source_frame": "passed",
+            "installed_selected_frame_stream": "passed",
+            "decoder_sandbox_handle_file_network_environment": "passed",
             "runtime_path": "installed runtime, not workspace .venv",
             "path_contains_dev_tools": False,
             "proxy": "unreachable; loopback explicitly bypassed",

@@ -10,13 +10,15 @@ from array import array
 from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import cv2
 
 from .errors import Cancelled
 from .gp import ROOT
-from .media_input import MAX_MEDIA_FRAMES, check_dimensions, input_options, open_local_media
+from .media_input import MAX_MEDIA_FRAMES, check_dimensions, input_options
 from .process_io import DEFAULT_OUTPUT_LIMIT, capture_process
+from .video_frames import read_exact_frame
 
 WINDOWS_DECODER_COMMIT_LIMIT = 1536 * 1024**2
 
@@ -65,12 +67,24 @@ def run_process(
     return result.stdout
 
 
-def write_media(args, source, temporary, destination, cancel, limit):
+def write_media(args, source, destination, cancel, limit, *, muxer):
+    temporary = None
     try:
-        run_process([*args, str(temporary)], cancel, source=source, output_file=temporary, file_limit=limit)
+        with NamedTemporaryFile(
+            "w+b", dir=destination.parent, prefix=destination.stem + "-", delete=False
+        ) as output:
+            temporary = Path(output.name)
+            run_process(
+                [*args, "-f", muxer, "fd:"],
+                cancel,
+                source=source,
+                output_file=output,
+                file_limit=limit,
+            )
         temporary.replace(destination)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
@@ -131,7 +145,6 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
         result["source_sha256"] = hashlib.file_digest(original, "sha256").hexdigest()
     if audio:
         progress("waveform", "Подготовка звука и огибающей")
-        temporary = directory / "audio.tmp.wav"
         write_media(
             [
                 ffmpeg,
@@ -153,10 +166,10 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
                 "44100",
             ],
             source,
-            temporary,
             directory / "audio.wav",
             cancel,
             round((duration + 3) * 44100 * 2 * result["channels"]),
+            muxer="wav",
         )
         with wave.open(str(directory / "audio.wav")) as sound:
             channels, rate, count = sound.getnchannels(), sound.getframerate(), sound.getnframes()
@@ -216,7 +229,6 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
             }
         )
         progress("proxy", "Подготовка видео для просмотра")
-        temporary = directory / "preview.tmp.mp4"
         write_media(
             [
                 ffmpeg,
@@ -248,18 +260,16 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
                 "23",
                 "-pix_fmt",
                 "yuv420p",
-                "-movflags",
-                "+faststart",
                 "-maxrate",
                 "6M",
                 "-bufsize",
                 "12M",
             ],
             source,
-            temporary,
             directory / "preview.mp4",
             cancel,
             min(512 * 1024**2, round(duration * 750_000) + 16 * 1024**2),
+            muxer="mp4",
         )
     progress("done", "Медиа готовы")
     return result
@@ -268,20 +278,8 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
 @lru_cache(maxsize=4)
 def source_frame(source: str, target_us: int, source_start_us: int) -> tuple[bytes, int]:
     """Decode requested source ROI frame on demand; no frame-index/FPS arithmetic."""
-    with open_local_media(source) as container:
-        stream = container.streams.video[0]
-        target = (target_us + source_start_us) / 1_000_000
-        container.seek(max(0, round(target / float(stream.time_base))), stream=stream, backward=True)
-        for count, frame in enumerate(container.decode(stream), 1):
-            if count > MAX_MEDIA_FRAMES:
-                raise ValueError("Слишком много исходных кадров")
-            check_dimensions(frame.width, frame.height)
-            if frame.pts is None:
-                continue
-            time_us = round(float(frame.pts * frame.time_base) * 1_000_000) - source_start_us
-            if time_us + 1 >= target_us:
-                ok, png = cv2.imencode(".png", frame.to_ndarray(format="bgr24"))
-                if not ok:
-                    raise ValueError("Не удалось подготовить PNG исходного кадра")
-                return png.tobytes(), time_us
-    raise ValueError("Не удалось декодировать исходный кадр")
+    timestamp, image = read_exact_frame(source, source_start_us, target_us)
+    ok, png = cv2.imencode(".png", image)
+    if not ok:
+        raise ValueError("Не удалось подготовить PNG исходного кадра")
+    return png.tobytes(), timestamp

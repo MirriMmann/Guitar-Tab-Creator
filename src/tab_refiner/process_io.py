@@ -4,7 +4,7 @@ import os
 import subprocess
 import threading
 import time
-from pathlib import Path
+from typing import BinaryIO
 
 from .errors import Cancelled
 
@@ -21,7 +21,7 @@ def capture_process(
     input_data=None,
     input_file=None,
     output_limit=DEFAULT_OUTPUT_LIMIT,
-    output_file: Path | None = None,
+    output_file: BinaryIO | None = None,
     file_limit: int | None = None,
     windows_commit_limit: int | None = None,
 ):
@@ -53,19 +53,21 @@ def capture_process(
             pass
 
     def check_file():
-        if output_file is not None and output_file.is_file() and output_file.stat().st_size > file_limit:
+        if output_file is not None and os.fstat(output_file.fileno()).st_size > file_limit:
             raise ValueError("Размер обработанного файла превышает допустимый лимит")
 
     started = time.monotonic()
     if os.name == "nt" and windows_commit_limit is not None:
         from .windows_process import start_in_job
 
-        child = start_in_job(args, input_file=input_file, cwd=cwd, commit_limit=windows_commit_limit)
+        child = start_in_job(
+            args, input_file=input_file, output_file=output_file, cwd=cwd, commit_limit=windows_commit_limit
+        )
     else:
         child = subprocess.Popen(
             args,
             stdin=stdin,
-            stdout=subprocess.PIPE,
+            stdout=output_file if output_file is not None else subprocess.PIPE,
             stderr=subprocess.PIPE,
             cwd=cwd,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
@@ -77,6 +79,7 @@ def capture_process(
                 (process.stdout, output, output_limit),
                 (process.stderr, errors, ERROR_OUTPUT_LIMIT),
             )
+            if pipe is not None
         ]
         writer = (
             threading.Thread(target=send, args=(process.stdin,), daemon=True)

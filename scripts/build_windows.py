@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sysconfig
@@ -12,9 +13,11 @@ import tarfile
 import tomllib
 import urllib.request
 import zipfile
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
@@ -23,6 +26,34 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache/stage6"
 OUT = ROOT / "artifacts/stage6"
 CSC = Path(os.environ.get("SystemRoot", "C:/Windows")) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+
+
+RUNTIME_PROBE = """
+import ctypes
+import json
+from pathlib import Path
+
+import av
+import cv2
+import fastapi
+import numpy
+import scipy
+import tkinter
+import uvicorn
+
+encoded, _ = cv2.imencode(".png", numpy.zeros((8, 8, 3), dtype=numpy.uint8))
+if not encoded:
+    raise ValueError("Не удалось проверить кодирование PNG в поставке")
+details = {"version": av.ffmpeg_version_info, "library_versions": av.library_versions}
+codecs = list(Path(av.__file__).parents[1].joinpath("av.libs").glob("avcodec-*.dll"))
+if len(codecs) == 1:
+    codec = ctypes.CDLL(str(codecs[0]))
+    for key, name in {"license": "avcodec_license", "configuration": "avcodec_configuration"}.items():
+        function = getattr(codec, name)
+        function.restype = ctypes.c_char_p
+        details[key] = function().decode()
+print(json.dumps(details))
+"""
 
 
 def sha(path):
@@ -44,6 +75,57 @@ def run(args, **kw):
             result.stdout.decode(errors="replace")[-3000:] + result.stderr.decode(errors="replace")[-3000:]
         )
     return result.stdout.decode(errors="replace").strip()
+
+
+@dataclass(frozen=True)
+class InstallerSigner:
+    tool: Path
+    thumbprint: str
+    timestamp_url: str
+
+    def sign(self, path):
+        run(
+            [
+                self.tool,
+                "sign",
+                "/sha1",
+                self.thumbprint,
+                "/fd",
+                "SHA256",
+                "/tr",
+                self.timestamp_url,
+                "/td",
+                "SHA256",
+                path,
+            ],
+            timeout=300,
+        )
+        run([self.tool, "verify", "/pa", "/all", "/tw", path], timeout=300)
+
+
+def signing_options(args, parser):
+    options = args.sign_tool, args.sign_thumbprint, args.timestamp_url
+    if not any(option is not None for option in options):
+        return None
+    if not all(options) or args.media_only:
+        parser.error("Укажите --sign-tool, --sign-thumbprint и --timestamp-url для полной сборки")
+    if not args.sign_tool.is_absolute() or not args.sign_tool.is_file():
+        parser.error("--sign-tool должен указывать абсолютный путь к SignTool из Windows SDK")
+    if re.fullmatch(r"[0-9a-fA-F]{40}", args.sign_thumbprint) is None:
+        parser.error("--sign-thumbprint должен содержать 40 шестнадцатеричных символов")
+    try:
+        timestamp = urlsplit(args.timestamp_url)
+    except ValueError:
+        parser.error("Некорректный --timestamp-url")
+    if timestamp.scheme not in {"http", "https"} or not timestamp.hostname or timestamp.username is not None:
+        parser.error("--timestamp-url должен указывать HTTP(S) URL службы RFC 3161")
+    return InstallerSigner(args.sign_tool, args.sign_thumbprint, args.timestamp_url)
+
+
+def verify_zip_manifest(installer, manifest):
+    with zipfile.ZipFile(installer) as archive:
+        if archive.read("release.json") != manifest.read_bytes():
+            raise ValueError("Подпись изменила манифест внутри установщика")
 
 
 def fetch(item, enabled):
@@ -105,6 +187,41 @@ def distributions():
     return selected
 
 
+def remove_unused_videoio_backend(bundle):
+    # Decoding is handled by PyAV and the pinned media utilities. OpenCV is used for image processing.
+    cv2 = bundle / "runtime/python/Lib/site-packages/cv2"
+    if not cv2.resolve().is_relative_to(bundle.resolve()):
+        raise ValueError("Неверный путь видеомодуля OpenCV")
+    for dll in cv2.glob("opencv_videoio_ffmpeg*_64.dll"):
+        dll.unlink()
+
+
+def native_components(bundle, selected, source_site):
+    site = bundle / "runtime/python/Lib/site-packages"
+    wheel_files = {}
+    for name, distribution in selected.items():
+        for entry in distribution.files or []:
+            path = distribution.locate_file(entry).resolve()
+            if path.is_relative_to(source_site):
+                wheel_files[path.relative_to(source_site).as_posix()] = name
+    groups = {}
+    for path in sorted(bundle.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in {".dll", ".exe", ".pyd"}:
+            continue
+        name = path.relative_to(bundle).as_posix()
+        if path.is_relative_to(site):
+            wheel = wheel_files.get(path.relative_to(site).as_posix())
+            if wheel is None:
+                raise ValueError(f"Нативный файл отсутствует в списке файлов установленного wheel: {name}")
+            origin = f"wheel:{wheel}"
+        elif path.is_relative_to(bundle / "runtime") and len(path.relative_to(bundle).parts) > 2:
+            origin = "runtime:" + path.relative_to(bundle).parts[1]
+        else:
+            origin = "application"
+        groups.setdefault(origin, []).append(name)
+    return groups
+
+
 def compile_cs(source, destination, define=None):
     args = [
         CSC,
@@ -136,7 +253,13 @@ def main():
         "--media-only", action="store_true", help="Provision the verified development media tools"
     )
     parser.add_argument("--refresh", type=Path, help="Refresh an owned payload after local fixes")
+    parser.add_argument("--sign-tool", type=Path, help="Absolute path to SignTool from the Windows SDK")
+    parser.add_argument(
+        "--sign-thumbprint", help="Code-signing certificate in the current user's personal store"
+    )
+    parser.add_argument("--timestamp-url", help="RFC 3161 timestamp service")
     args = parser.parse_args()
+    signer = signing_options(args, parser)
     if os.name != "nt" or platform.machine().upper() not in ("AMD64", "X86_64"):
         raise ValueError("Пакет Windows x64 собирается на Windows x64")
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -151,6 +274,7 @@ def main():
     if shutil.disk_usage(OUT).free < 1500 * 1024**2:
         raise ValueError("Для сборки нужно хотя бы 1.5 ГБ свободного места")
     archives = {key: fetch(item, args.fetch) for key, item in inputs.items()}
+    source_site = Path(sysconfig.get_path("purelib")).resolve()
     if args.refresh:
         bundle = args.refresh.resolve()
         if bundle.parent != OUT.resolve() or not bundle.name.startswith("0.6.0-preview.1-"):
@@ -177,16 +301,16 @@ def main():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read("node-v22.23.5-win-x64/" + name))
         selected = distributions()
-        site = Path(sysconfig.get_path("purelib"))
         target_site = bundle / "runtime/python/Lib/site-packages"
         for name, distribution in selected.items():
             for file in distribution.files or []:
                 source = distribution.locate_file(file).resolve()
-                if not source.is_relative_to(site) or not source.is_file() or source.suffix == ".pyc":
+                if not source.is_relative_to(source_site) or not source.is_file() or source.suffix == ".pyc":
                     continue
-                target = target_site / source.relative_to(site)
+                target = target_site / source.relative_to(source_site)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
+    remove_unused_videoio_backend(bundle)
     copy_tree(ROOT / "src/tab_refiner", bundle / "src/tab_refiner")
     copy_tree(ROOT / "packages/gp-adapter/src", bundle / "packages/gp-adapter/src")
     copy_tree(ROOT / "apps/web/dist", bundle / "apps/web/dist")
@@ -200,6 +324,9 @@ def main():
         shutil.copyfile(ROOT / "packaging/windows" / filename, bundle / filename)
     compile_cs(ROOT / "packaging/windows/Launcher.cs", bundle / "Guitar Tab Refiner.exe")
     compile_cs(ROOT / "packaging/windows/Setup.cs", bundle / "Uninstall.exe", "UNINSTALL")
+    if signer:
+        for filename in ("Guitar Tab Refiner.exe", "Uninstall.exe"):
+            signer.sign(bundle / filename)
     licenses = bundle / "licenses"
     licenses.mkdir(exist_ok=True)
     for package in ("react", "react-dom", "scheduler", "@coderline/alphatab"):
@@ -249,14 +376,21 @@ def main():
             raise ValueError("Неверный путь wheel")
         path.unlink()
     # Fresh Python must resolve only its bundled packages before we publish a manifest.
-    run(
+    runtime_probe = run(
         [
             bundle / "runtime/python/python.exe",
             "-I",
             "-B",
             "-c",
-            "import numpy,scipy,cv2,av,fastapi,uvicorn,tkinter;print('runtime OK')",
+            RUNTIME_PROBE,
         ]
+    )
+    native_manifest = {
+        "groups": native_components(bundle, selected, source_site),
+        "pyav_ffmpeg": json.loads(runtime_probe),
+    }
+    (licenses / "native-components.json").write_text(
+        json.dumps(native_manifest, ensure_ascii=False, indent=2), encoding="utf8"
     )
     print("Проверка файлов и запись манифеста", flush=True)
     files = {
@@ -291,7 +425,11 @@ def main():
     with zipfile.ZipFile(setup, "a", zipfile.ZIP_DEFLATED, compresslevel=5, allowZip64=True) as archive:
         for name in [*files, "release.json"]:
             archive.write(bundle / name, name)
+    if signer:
+        signer.sign(setup)
+        verify_zip_manifest(setup, manifest_file)
     result = {
+        "authenticode": "verified-with-timestamp" if signer else "unsigned",
         "release_id": release_id,
         "directory": str(bundle.relative_to(ROOT)),
         "installer": str(setup.relative_to(ROOT)),

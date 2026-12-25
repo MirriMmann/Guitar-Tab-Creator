@@ -4,7 +4,10 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -33,6 +36,61 @@ class Setup {
         dynamic link=shell.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,instance,new object[]{path});
         link.TargetPath=target;link.WorkingDirectory=Path.GetDirectoryName(target);link.Description=Product;link.Save();
     }
+    // Keep this identity identical to APP_CONTAINER_NAME in windows_sandbox.py.
+    const string DecoderProfile = "MirriMmann.GuitarTabRefiner.Media";
+
+    [DllImport("userenv.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int DeriveAppContainerSidFromAppContainerName(string name, out IntPtr sid);
+
+    [DllImport("advapi32.dll", ExactSpelling = true)]
+    static extern IntPtr FreeSid(IntPtr sid);
+
+    static void RequireOrdinaryEntry(string path) {
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new Exception("Ссылка в файлах среды декодера не поддерживается");
+    }
+
+    static void GrantDecoderDirectory(string directory, SecurityIdentifier sid, FileSystemRights rights, InheritanceFlags inheritance) {
+        RequireOrdinaryEntry(directory);
+        var security = Directory.GetAccessControl(directory, AccessControlSections.Access);
+        security.AddAccessRule(new FileSystemAccessRule(sid, rights, inheritance, PropagationFlags.None, AccessControlType.Allow));
+        Directory.SetAccessControl(directory, security);
+    }
+
+    static void ValidateDecoderTree(string directory, HashSet<string> packagedPaths) {
+        RequireOrdinaryEntry(directory);
+        foreach (string path in Directory.EnumerateFileSystemEntries(directory)) {
+            FileAttributes attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new Exception("Ссылка в файлах среды декодера не поддерживается");
+            if ((attributes & FileAttributes.Directory) != 0)
+                ValidateDecoderTree(path, packagedPaths);
+            else if (!packagedPaths.Contains(path))
+                throw new Exception("Неожиданный файл в среде декодера");
+        }
+    }
+
+    static void GrantDecoderRuntime(string root, string staging, IEnumerable<string> packagedFiles) {
+        IntPtr sidPointer;
+        int status = DeriveAppContainerSidFromAppContainerName(DecoderProfile, out sidPointer);
+        if (status != 0 || sidPointer == IntPtr.Zero)
+            throw new Exception("Не удалось подготовить защищённую среду декодера (HRESULT " + status.ToString("X8") + ")");
+        try {
+            var sid = new SecurityIdentifier(sidPointer);
+            var packagedPaths = new HashSet<string>(packagedFiles.Select(name => Child(staging, name)), StringComparer.OrdinalIgnoreCase);
+            var runtimeTrees = new[] {"runtime/media", "runtime/python", "src/tab_refiner"};
+            foreach (string directory in runtimeTrees)
+                ValidateDecoderTree(Child(staging, directory), packagedPaths);
+            foreach (string directory in new[] {root, Child(root, "versions"), staging, Child(staging, "runtime")})
+                GrantDecoderDirectory(directory, sid, FileSystemRights.Traverse | FileSystemRights.ReadAttributes, InheritanceFlags.None);
+            // The isolated Python import finder needs to list its src search path.
+            GrantDecoderDirectory(Child(staging, "src"), sid, FileSystemRights.ReadAndExecute, InheritanceFlags.None);
+            foreach (string directory in runtimeTrees)
+                GrantDecoderDirectory(Child(staging, directory), sid, FileSystemRights.ReadAndExecute,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit);
+        } finally { FreeSid(sidPointer); }
+    }
+
     static void Install(string root,bool shortcuts) {
         root=Path.GetFullPath(root);
         if(root.Length<8||Path.GetPathRoot(root)==root)throw new Exception("Выберите отдельную папку приложения");
@@ -55,6 +113,7 @@ class Setup {
                 foreach(var entry in zip.Entries) {
                     string path=Child(staging,entry.FullName);Directory.CreateDirectory(Path.GetDirectoryName(path));
                     string expectedHash=entry.FullName=="release.json"?Expected:(string)((Dictionary<string,object>)files[entry.FullName])["sha256"];
+                    try { RequireOrdinaryEntry(path); } catch (FileNotFoundException) {}
                     if(File.Exists(path)&&new FileInfo(path).Length==entry.Length&&HashFile(path)==expectedHash)continue;
                     string actual;
                     using(var sha=SHA256.Create())using(var src=entry.Open())using(var dst=File.Open(path,FileMode.Create))using(var hashing=new CryptoStream(dst,sha,CryptoStreamMode.Write)){
@@ -69,7 +128,10 @@ class Setup {
                 }
                 string destination=Child(root,"versions/"+release);
                 if(Directory.Exists(destination))destination+="-repair-"+Guid.NewGuid().ToString("N").Substring(0,8);
-                File.Delete(Path.Combine(staging,".manifest-sha256"));Directory.CreateDirectory(Path.GetDirectoryName(destination));Directory.Move(staging,destination);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                GrantDecoderRuntime(root, staging, files.Keys);
+                File.Delete(Path.Combine(staging,".manifest-sha256"));
+                Directory.Move(staging,destination);
                 File.Copy(Path.Combine(destination,"Guitar Tab Refiner.exe"),Path.Combine(root,"Guitar Tab Refiner.exe"),true);
                 File.Copy(Path.Combine(destination,"Uninstall.exe"),Path.Combine(root,"Uninstall.exe"),true);
                 string pointer=Path.Combine(root,"current.tmp");File.WriteAllText(pointer,"versions/"+Path.GetFileName(destination));

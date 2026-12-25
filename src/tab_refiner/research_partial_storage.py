@@ -25,8 +25,11 @@ def _sha(data):
 
 def _metadata(wav, gp, ledger):
     return {
-        "schema": ORIGIN_SCHEMA, "provisional": True,
-        "audio_sha256": _sha(wav), "gp_sha256": _sha(gp), "ledger_sha256": _sha(ledger),
+        "schema": ORIGIN_SCHEMA,
+        "provisional": True,
+        "audio_sha256": _sha(wav),
+        "gp_sha256": _sha(gp),
+        "ledger_sha256": _sha(ledger),
     }
 
 
@@ -74,16 +77,22 @@ def validate_draft_history(db, folder, state):
         historical = json.loads(encoded)
         if ("draft_evidence" in historical) != declared or historical.get("draft_evidence") != origin:
             raise ValueError("initial draft origin differs in history")
-        if declared and (historical["draft_evidence"].get("provisional") is not True
-                         or historical["original"]["sha256"] != state["original"]["sha256"]):
+        if declared and (
+            historical["draft_evidence"].get("provisional") is not True
+            or historical["original"]["sha256"] != state["original"]["sha256"]
+        ):
             raise ValueError("initial draft origin differs in history")
     return validate_draft_bundle(folder, state)
 
 
 def _remove_staging(stage, root, identity):
     current = stage.lstat()
-    if (_linked(stage) or stage.resolve().parent != root or not stage.name.startswith(".draft-stage-")
-            or (current.st_dev, current.st_ino) != identity):
+    if (
+        _linked(stage)
+        or stage.resolve().parent != root
+        or not stage.name.startswith(".draft-stage-")
+        or (current.st_dev, current.st_ino) != identity
+    ):
         raise OSError("draft staging ownership changed; retained for recovery")
     shutil.rmtree(stage)
 
@@ -112,7 +121,9 @@ def create_draft_project(store, wav, gp, ledger, name, *, _publication_id=None):
                     state = json.loads(row[0])
                     state["draft_evidence"] = origin
                     if report["grid"]["origin_us"]:
-                        state["anchors"] = [{"beat": {"num": 0, "den": 1}, "time_us": report["grid"]["origin_us"]}]
+                        state["anchors"] = [
+                            {"beat": {"num": 0, "den": 1}, "time_us": report["grid"]["origin_us"]}
+                        ]
                     if _publication_id is not None:
                         state["draft_publication_id"] = project_id
                     db.execute(f"UPDATE {table} SET state=?", (json.dumps(state, ensure_ascii=False),))
@@ -125,8 +136,12 @@ def create_draft_project(store, wav, gp, ledger, name, *, _publication_id=None):
                 with (folder / relative).open("r+b") as stream:
                     os.fsync(stream.fileno())
             destination = store.root / project_id
-            if (_linked(stage) or _linked(folder) or folder.resolve().parent != stage
-                    or os.path.lexists(destination)):
+            if (
+                _linked(stage)
+                or _linked(folder)
+                or folder.resolve().parent != stage
+                or os.path.lexists(destination)
+            ):
                 raise Conflict("draft publication destination is unavailable")
             folder.rename(destination)
             published = True
@@ -134,11 +149,13 @@ def create_draft_project(store, wav, gp, ledger, name, *, _publication_id=None):
         finally:
             try:
                 _remove_staging(stage, store.root, identity)
-            except OSError:
+            except OSError as error:
                 if not published:
                     raise
                 # Do not report a completed publication as a failed create.
-                logging.getLogger(__name__).exception("Published draft; staging cleanup failed")
+                logging.getLogger(__name__).warning(
+                    "Published draft; staging cleanup failed (errno=%s)", error.errno
+                )
 
 
 def evidence_status(store, project_id):
@@ -154,7 +171,10 @@ def evidence_status(store, project_id):
             return {"status": "not_applicable", "write_authority": False}
         report = ledger["report"]
         return {
-            "status": "available", "observations": len(report["all_observations"]),
-            "retained": len(report["grid"]["notes"]), "excluded": len(report["excluded"]),
-            "provisional": True, "write_authority": False,
+            "status": "available",
+            "observations": len(report["all_observations"]),
+            "retained": len(report["grid"]["notes"]),
+            "excluded": len(report["excluded"]),
+            "provisional": True,
+            "write_authority": False,
         }
