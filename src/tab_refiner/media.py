@@ -18,6 +18,8 @@ from .gp import ROOT
 from .media_input import MAX_MEDIA_FRAMES, check_dimensions, input_options, open_local_media
 from .process_io import DEFAULT_OUTPUT_LIMIT, capture_process
 
+WINDOWS_DECODER_COMMIT_LIMIT = 1536 * 1024**2
+
 
 def binaries() -> tuple[str, str]:
     names = ("ffmpeg", "ffprobe")
@@ -53,6 +55,7 @@ def run_process(
             cancel=cancel,
             timeout=timeout,
             input_file=file,
+            windows_commit_limit=WINDOWS_DECODER_COMMIT_LIMIT if file is not None else None,
             output_limit=output_limit,
             output_file=output_file,
             file_limit=file_limit,

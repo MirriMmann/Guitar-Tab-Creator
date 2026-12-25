@@ -23,12 +23,17 @@ def capture_process(
     output_limit=DEFAULT_OUTPUT_LIMIT,
     output_file: Path | None = None,
     file_limit: int | None = None,
+    windows_commit_limit: int | None = None,
 ):
     """Keep pipe buffers bounded while allowing cancellation and partial-file checks."""
     if output_file is not None and file_limit is None:
         raise ValueError("Для файла результата нужен лимит размера")
     if input_data is not None and input_file is not None:
         raise ValueError("У процесса может быть только один вход")
+    if windows_commit_limit is not None and (windows_commit_limit <= 0 or input_file is None):
+        raise ValueError("Для ограничения памяти нужен открытый входной файл и положительный лимит")
+    if cancel is not None and cancel.is_set():
+        raise Cancelled("Подготовка отменена")
     stdin = subprocess.PIPE if input_data is not None else input_file or subprocess.DEVNULL
     exceeded = threading.Event()
     output, errors = bytearray(), bytearray()
@@ -52,14 +57,20 @@ def capture_process(
             raise ValueError("Размер обработанного файла превышает допустимый лимит")
 
     started = time.monotonic()
-    with subprocess.Popen(
-        args,
-        stdin=stdin,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        cwd=cwd,
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-    ) as process:
+    if os.name == "nt" and windows_commit_limit is not None:
+        from .windows_process import start_in_job
+
+        child = start_in_job(args, input_file=input_file, cwd=cwd, commit_limit=windows_commit_limit)
+    else:
+        child = subprocess.Popen(
+            args,
+            stdin=stdin,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=cwd,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+    with child as process:
         readers = [
             threading.Thread(target=drain, args=(pipe, buffer, cap), daemon=True)
             for pipe, buffer, cap in (
