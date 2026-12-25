@@ -1,0 +1,86 @@
+[
+  {"mode": "mp4", "move_penalty": 0.0, "captures_sha256": "15b48bbe89b5183e1ffc99aac1124c1933086f44cd5e2d4e24ed2bba48983b3b", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "seven": {"before": 9, "after": 5, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 23, "ranked": 30, "hits": {"1": 1, "3": 3, "5": 5, "8": 7}}, "moved": 27, "tied_moves": 27, "held": 0, "optimal": true},
+    "third": {"before": 19, "after": 0, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 16, "ranked": 35, "hits": {"1": 1, "3": 1, "5": 2, "8": 2}}, "moved": 35, "tied_moves": 35, "held": 0, "optimal": true},
+    "five": {"before": 38, "after": 38, "positions": 42, "pitches": 38, "voices": 38, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "six": {"before": 6, "after": 6, "positions": 8, "pitches": 6, "voices": 6, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-three": {"before": 8, "after": 0, "positions": 10, "pitches": 9, "voices": 9, "review": null, "moved": 9, "tied_moves": 9, "held": 0, "optimal": true},
+    "bass-two": {"before": 21, "after": 3, "positions": 33, "pitches": 29, "voices": 33, "review": null, "moved": 28, "tied_moves": 28, "held": 0, "optimal": true},
+    "first": {"before": 2, "after": 0, "positions": 2, "pitches": 2, "voices": 2, "review": {"position_errors": 0, "ranked": 2, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 2, "tied_moves": 2, "held": 0, "optimal": true},
+    "second": {"before": 11, "after": 0, "positions": 11, "pitches": 11, "voices": 11, "review": {"position_errors": 0, "ranked": 11, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 11, "tied_moves": 11, "held": 0, "optimal": true},
+    "four": {"before": 23, "after": 0, "positions": 24, "pitches": 25, "voices": 25, "review": {"position_errors": 1, "ranked": 25, "hits": {"1": 0, "3": 0, "5": 0, "8": 1}}, "moved": 25, "tied_moves": 25, "held": 0, "optimal": true},
+    "bass-pick": {"before": 0, "after": 0, "positions": 18, "pitches": 15, "voices": 20, "review": {"position_errors": 15, "ranked": 18, "hits": {"1": 1, "3": 2, "5": 3, "8": 6}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-finger": {"before": 0, "after": 0, "positions": 0, "pitches": 8, "voices": 13, "review": null, "moved": 13, "tied_moves": 13, "held": 0, "optimal": true}
+  }},
+  {"mode": "mp4", "move_penalty": 0.0001, "captures_sha256": "15b48bbe89b5183e1ffc99aac1124c1933086f44cd5e2d4e24ed2bba48983b3b", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "seven": {"before": 9, "after": 9, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 23, "ranked": 30, "hits": {"1": 1, "3": 3, "5": 5, "8": 7}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "third": {"before": 19, "after": 19, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 16, "ranked": 35, "hits": {"1": 1, "3": 1, "5": 2, "8": 2}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "five": {"before": 38, "after": 38, "positions": 42, "pitches": 38, "voices": 38, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "six": {"before": 6, "after": 6, "positions": 8, "pitches": 6, "voices": 6, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-three": {"before": 8, "after": 8, "positions": 10, "pitches": 9, "voices": 9, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-two": {"before": 21, "after": 21, "positions": 33, "pitches": 29, "voices": 33, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "first": {"before": 2, "after": 2, "positions": 2, "pitches": 2, "voices": 2, "review": {"position_errors": 0, "ranked": 2, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "second": {"before": 11, "after": 11, "positions": 11, "pitches": 11, "voices": 11, "review": {"position_errors": 0, "ranked": 11, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "four": {"before": 23, "after": 23, "positions": 24, "pitches": 25, "voices": 25, "review": {"position_errors": 1, "ranked": 25, "hits": {"1": 0, "3": 0, "5": 0, "8": 1}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-pick": {"before": 0, "after": 0, "positions": 18, "pitches": 15, "voices": 20, "review": {"position_errors": 15, "ranked": 18, "hits": {"1": 1, "3": 2, "5": 3, "8": 6}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-finger": {"before": 0, "after": 0, "positions": 0, "pitches": 8, "voices": 13, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true}
+  }},
+  {"mode": "mp4", "move_penalty": 0.5, "captures_sha256": "15b48bbe89b5183e1ffc99aac1124c1933086f44cd5e2d4e24ed2bba48983b3b", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "seven": {"before": 9, "after": 9, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 23, "ranked": 30, "hits": {"1": 1, "3": 3, "5": 5, "8": 7}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "third": {"before": 19, "after": 19, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 16, "ranked": 35, "hits": {"1": 1, "3": 1, "5": 2, "8": 2}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "five": {"before": 38, "after": 38, "positions": 42, "pitches": 38, "voices": 38, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "six": {"before": 6, "after": 6, "positions": 8, "pitches": 6, "voices": 6, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-three": {"before": 8, "after": 8, "positions": 10, "pitches": 9, "voices": 9, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-two": {"before": 21, "after": 21, "positions": 33, "pitches": 29, "voices": 33, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "first": {"before": 2, "after": 2, "positions": 2, "pitches": 2, "voices": 2, "review": {"position_errors": 0, "ranked": 2, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "second": {"before": 11, "after": 11, "positions": 11, "pitches": 11, "voices": 11, "review": {"position_errors": 0, "ranked": 11, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "four": {"before": 23, "after": 23, "positions": 24, "pitches": 25, "voices": 25, "review": {"position_errors": 1, "ranked": 25, "hits": {"1": 0, "3": 0, "5": 0, "8": 1}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-pick": {"before": 0, "after": 0, "positions": 18, "pitches": 15, "voices": 20, "review": {"position_errors": 15, "ranked": 18, "hits": {"1": 1, "3": 2, "5": 3, "8": 6}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-finger": {"before": 0, "after": 0, "positions": 0, "pitches": 8, "voices": 13, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true}
+  }},
+  {"mode": "video", "move_penalty": 0.0, "captures_sha256": "8285ed2fc054d80fc7d26f9ede44afea74bf485246f5694fc88a9a637761f744", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "seven": {"before": 26, "after": 17, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 6, "ranked": 30, "hits": {"1": 0, "3": 1, "5": 1, "8": 4}}, "moved": 14, "tied_moves": 14, "held": 0, "optimal": true},
+    "third": {"before": 28, "after": 27, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 7, "ranked": 35, "hits": {"1": 1, "3": 3, "5": 5, "8": 6}}, "moved": 3, "tied_moves": 3, "held": 0, "optimal": true}
+  }},
+  {"mode": "video", "move_penalty": 0.0001, "captures_sha256": "8285ed2fc054d80fc7d26f9ede44afea74bf485246f5694fc88a9a637761f744", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "seven": {"before": 26, "after": 26, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 6, "ranked": 30, "hits": {"1": 0, "3": 1, "5": 1, "8": 4}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "third": {"before": 28, "after": 28, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 7, "ranked": 35, "hits": {"1": 1, "3": 3, "5": 5, "8": 6}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true}
+  }},
+  {"mode": "video", "move_penalty": 0.5, "captures_sha256": "8285ed2fc054d80fc7d26f9ede44afea74bf485246f5694fc88a9a637761f744", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "seven": {"before": 26, "after": 26, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 6, "ranked": 30, "hits": {"1": 0, "3": 1, "5": 1, "8": 4}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "third": {"before": 28, "after": 28, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 7, "ranked": 35, "hits": {"1": 1, "3": 3, "5": 5, "8": 6}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true}
+  }},
+  {"mode": "replay_video", "move_penalty": 0.0, "captures_sha256": "a7a91d13b827e92e4a81002e498f73a82dacfb68bccc2eb00b7231de3a62775d", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "bass-two": {"before": 30, "after": 24, "positions": 33, "pitches": 30, "voices": 33, "review": null, "moved": 6, "tied_moves": 6, "held": 0, "optimal": true},
+    "seven": {"before": 23, "after": 16, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 9, "ranked": 30, "hits": {"1": 0, "3": 1, "5": 2, "8": 4}}, "moved": 16, "tied_moves": 16, "held": 0, "optimal": true},
+    "bass-three": {"before": 9, "after": 9, "positions": 10, "pitches": 9, "voices": 9, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "four": {"before": 24, "after": 20, "positions": 24, "pitches": 25, "voices": 25, "review": {"position_errors": 0, "ranked": 25, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 4, "tied_moves": 4, "held": 0, "optimal": true},
+    "bass-pick": {"before": 15, "after": 15, "positions": 18, "pitches": 15, "voices": 20, "review": {"position_errors": 0, "ranked": 18, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "first": {"before": 2, "after": 1, "positions": 2, "pitches": 2, "voices": 2, "review": {"position_errors": 0, "ranked": 2, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 1, "tied_moves": 1, "held": 0, "optimal": true},
+    "third": {"before": 28, "after": 27, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 7, "ranked": 35, "hits": {"1": 1, "3": 3, "5": 5, "8": 6}}, "moved": 3, "tied_moves": 3, "held": 0, "optimal": true},
+    "second": {"before": 11, "after": 10, "positions": 11, "pitches": 11, "voices": 11, "review": {"position_errors": 0, "ranked": 11, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 1, "tied_moves": 1, "held": 0, "optimal": true},
+    "seven-wide": {"before": 24, "after": 18, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 8, "ranked": 30, "hits": {"1": 0, "3": 2, "5": 2, "8": 2}}, "moved": 10, "tied_moves": 10, "held": 0, "optimal": true}
+  }},
+  {"mode": "replay_video", "move_penalty": 0.0001, "captures_sha256": "a7a91d13b827e92e4a81002e498f73a82dacfb68bccc2eb00b7231de3a62775d", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "bass-two": {"before": 30, "after": 30, "positions": 33, "pitches": 30, "voices": 33, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "seven": {"before": 23, "after": 23, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 9, "ranked": 30, "hits": {"1": 0, "3": 1, "5": 2, "8": 4}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-three": {"before": 9, "after": 9, "positions": 10, "pitches": 9, "voices": 9, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "four": {"before": 24, "after": 24, "positions": 24, "pitches": 25, "voices": 25, "review": {"position_errors": 0, "ranked": 25, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-pick": {"before": 15, "after": 15, "positions": 18, "pitches": 15, "voices": 20, "review": {"position_errors": 0, "ranked": 18, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "first": {"before": 2, "after": 2, "positions": 2, "pitches": 2, "voices": 2, "review": {"position_errors": 0, "ranked": 2, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "third": {"before": 28, "after": 28, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 7, "ranked": 35, "hits": {"1": 1, "3": 3, "5": 5, "8": 6}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "second": {"before": 11, "after": 11, "positions": 11, "pitches": 11, "voices": 11, "review": {"position_errors": 0, "ranked": 11, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "seven-wide": {"before": 24, "after": 24, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 8, "ranked": 30, "hits": {"1": 0, "3": 2, "5": 2, "8": 2}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true}
+  }},
+  {"mode": "replay_video", "move_penalty": 0.5, "captures_sha256": "a7a91d13b827e92e4a81002e498f73a82dacfb68bccc2eb00b7231de3a62775d", "labels_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5", "cases": {
+    "bass-two": {"before": 30, "after": 30, "positions": 33, "pitches": 30, "voices": 33, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "seven": {"before": 23, "after": 23, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 9, "ranked": 30, "hits": {"1": 0, "3": 1, "5": 2, "8": 4}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-three": {"before": 9, "after": 9, "positions": 10, "pitches": 9, "voices": 9, "review": null, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "four": {"before": 24, "after": 24, "positions": 24, "pitches": 25, "voices": 25, "review": {"position_errors": 0, "ranked": 25, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "bass-pick": {"before": 15, "after": 15, "positions": 18, "pitches": 15, "voices": 20, "review": {"position_errors": 0, "ranked": 18, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "first": {"before": 2, "after": 2, "positions": 2, "pitches": 2, "voices": 2, "review": {"position_errors": 0, "ranked": 2, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "third": {"before": 28, "after": 28, "positions": 35, "pitches": 35, "voices": 35, "review": {"position_errors": 7, "ranked": 35, "hits": {"1": 1, "3": 3, "5": 5, "8": 6}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "second": {"before": 11, "after": 11, "positions": 11, "pitches": 11, "voices": 11, "review": {"position_errors": 0, "ranked": 11, "hits": {"1": 0, "3": 0, "5": 0, "8": 0}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true},
+    "seven-wide": {"before": 24, "after": 24, "positions": 32, "pitches": 32, "voices": 32, "review": {"position_errors": 8, "ranked": 30, "hits": {"1": 0, "3": 2, "5": 2, "8": 2}}, "moved": 0, "tied_moves": 0, "held": 0, "optimal": true}
+  }}
+]

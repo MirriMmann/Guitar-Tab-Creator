@@ -65,18 +65,65 @@ def predict(plan, media, output, labels=None, repeat=False, installed=None, firs
     write(output / "predictions.json", manifest)
 
 
+def checked_labels(cases, references):
+    labels = read(references)
+    controls = {r["gp"]["sha256"] for r in labels.values() if "gp" in r}
+    if any((c.get("draft") or {}).get("sha256") in controls for c in cases.values()):
+        raise ValueError("Reference GP used as draft")
+    return labels
+
+
+def verified_sections(name, cases, labels, media):
+    from benchmarks.transcription_metrics import reference_sections
+
+    if not re.fullmatch("[A-Za-z0-9_-]+", name) or name not in cases:
+        raise ValueError("Unknown recording")
+    source = cases[name]["video"]["sha256"]
+    ref = labels[name]
+    if (
+        any(c["source"]["sha256"] != source for c in ref.get("clips", []))
+        or ref.get("source_sha256", source) != source
+        or ("gp" in ref and "source_sha256" not in ref)
+    ):
+        raise ValueError("Reference belongs to a different video")
+    sections = list(reference_sections(ref, media))
+    bounds = sorted((start, end) for _, _, start, end in sections)
+    if not bounds or any(a[1] > b[0] for a, b in pairwise(bounds)):
+        raise ValueError("Reference sections must be nonempty and disjoint")
+    return sections
+
+
+def verified_prediction(output, name, mode, fingerprint):
+    if not re.fullmatch("[A-Za-z0-9_-]+", name):
+        raise ValueError("Unknown recording")
+    if mode not in (
+        "mp4",
+        "windows",
+        "video",
+        "draft",
+        "video_repeat",
+        "draft_repeat",
+        "replay_no_video",
+        "replay_video",
+        "video_no_video",
+        "draft_no_video",
+    ):
+        raise ValueError("Unknown mode")
+    path = output / name / (mode + ".json")
+    if digest(path) != fingerprint:
+        raise ValueError("Prediction changed after capture")
+    return read(path)
+
+
 def evaluate(plan, media, output, references, actions=None):
-    from benchmarks.transcription_metrics import reference_sections, summarize_prediction
+    from benchmarks.transcription_metrics import summarize_prediction
 
     frozen = read(output / "predictions.json")
     if frozen["plan_sha256"] != digest(plan):
         raise ValueError("Plan changed after inference")
     cases = read(plan)
-    labels = read(references)
+    labels = checked_labels(cases, references)
     counts = read(actions) if actions else {}
-    controls = {r["gp"]["sha256"] for r in labels.values() if "gp" in r}
-    if any((c.get("draft") or {}).get("sha256") in controls for c in cases.values()):
-        raise ValueError("Reference GP used as draft")
     result = {
         "schema": "transcription-matrix.v1",
         "versions": frozen["versions"],
@@ -86,20 +133,7 @@ def evaluate(plan, media, output, references, actions=None):
         "cases": {},
     }
     for name, config in frozen["cases"].items():
-        if not re.fullmatch("[A-Za-z0-9_-]+", name) or name not in cases:
-            raise ValueError("Unknown recording")
-        source = cases[name]["video"]["sha256"]
-        ref = labels[name]
-        if (
-            any(c["source"]["sha256"] != source for c in ref.get("clips", []))
-            or ref.get("source_sha256", source) != source
-            or ("gp" in ref and "source_sha256" not in ref)
-        ):
-            raise ValueError("Reference belongs to a different video")
-        sections = list(reference_sections(ref, media))
-        bounds = sorted((start, end) for _, _, start, end in sections)
-        if not bounds or any(a[1] > b[0] for a, b in pairwise(bounds)):
-            raise ValueError("Reference sections must be nonempty and disjoint")
+        sections = verified_sections(name, cases, labels, media)
         tuning = config["tuning"]
         row = result["cases"][name] = {
             "instrument": "bass" if tuning == "bass-standard" else "guitar",
@@ -107,23 +141,8 @@ def evaluate(plan, media, output, references, actions=None):
             "modes": {},
         }
         for mode, fingerprint in config["predictions"].items():
-            if mode not in (
-                "mp4",
-                "windows",
-                "video",
-                "draft",
-                "video_repeat",
-                "draft_repeat",
-                "replay_no_video",
-                "replay_video",
-                "video_no_video",
-                "draft_no_video",
-            ):
-                raise ValueError("Unknown mode")
-            path = output / name / (mode + ".json")
-            if digest(path) != fingerprint:
-                raise ValueError("Prediction changed after capture")
-            scored = summarize_prediction(read(path), sections, counts.get(fingerprint))
+            data = verified_prediction(output, name, mode, fingerprint)
+            scored = summarize_prediction(data, sections, counts.get(fingerprint))
             row["modes"][mode] = scored
         pairs = {
             mode: sum(section["correct_pairs"] for section in stats["sections"])
