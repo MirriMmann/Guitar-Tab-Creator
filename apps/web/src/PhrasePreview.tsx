@@ -201,7 +201,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
   const [file,setFile]=useState<File|null>(null);
   const [tuning,setTuning]=useState('standard');
   const [bpm,setBpm]=useState('');
-  const [models,setModels]=useState({audio:false,hand:false}),[localModels,setLocalModels]=useState(()=>localStorage.getItem('localRecognitionModels')==='true');
+  const [models,setModels]=useState<{audio:boolean;hand:boolean;reasons?:{audio?:string;hand?:string}}>({audio:false,hand:false}),[localModels,setLocalModels]=useState(()=>localStorage.getItem('localRecognitionModels')==='true');
   const [recognition,setRecognition]=useState('auto');
   useEffect(()=>{let disposed=false;void api<{audio:boolean;hand:boolean}>('/local-models').then(v=>{if(!disposed)setModels(v);}).catch(()=>{});return()=>{disposed=true;};},[]);
   const [result,setResult]=useState<VideoResult|null>(null);
@@ -332,7 +332,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
         <label>Запись MP4<input type="file" accept=".mp4,video/mp4" disabled={locked} onChange={e=>{setFile(e.target.files?.[0]||null);setError('');}}/></label>
         <small>До 120 секунд и 128 МиБ. После открытия проекта разметьте гриф во вкладке «Гриф» для уточнения аппликатуры по кадрам.</small>
         <label className="check"><input type="checkbox" aria-label="Локальная модель для видео" checked={localModels&&models.audio} disabled={locked||!models.audio} onChange={e=>{setLocalModels(e.target.checked);localStorage.setItem('localRecognitionModels',String(e.target.checked));if(!e.target.checked)setRecognition('auto');}}/>Локальная модель Basic Pitch</label>
-        {!models.audio&&<small>Модель Basic Pitch недоступна. Доступно распознавание одиночных нот.</small>}
+        {!models.audio&&<small>Модель Basic Pitch недоступна. {models.reasons?.audio} · Доступно распознавание одиночных нот.</small>}
         {localModels&&models.audio&&<label>Тип исполнения<select aria-label="Тип исполнения видео" value={recognition} disabled={locked} onChange={e=>setRecognition(e.target.value)}><option value="auto">Автоматически</option><option value="mono">Одиночные ноты</option><option value="chords">Аккорды и двойные ноты</option></select></label>}
         <div className="audioDraftFields">
           <label>Строй<select value={tuning} disabled={locked} onChange={e=>setTuning(e.target.value)}>

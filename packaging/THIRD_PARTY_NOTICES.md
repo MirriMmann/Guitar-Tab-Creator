@@ -16,3 +16,9 @@
 `licenses/native-components.json` перечисляет нативные файлы поставки по рантайму или wheel. Для библиотеки FFmpeg из PyAV записываются фактические версия, параметры сборки и строка лицензии. В поставку включён текст LGPL-3.0 рядом с GPL-3.0. Отдельный видеоплагин FFmpeg из OpenCV исключён из Windows-пакета. Приложение декодирует медиа штатными FFmpeg, FFprobe и PyAV.
 
 Условия публичного выпуска и происхождение компонентов описаны в [отчёте](https://github.com/MirriMmann/Guitar-Tab-Creator/blob/main/docs/windows-release-audit.md). Соответствующие исходники статических зависимостей FFmpeg и компонентов из PyAV требуют проверки и комплектации перед публичным распространением. Microsoft .NET Framework используется из Windows. При работе сборщика без сертификата устройства Windows показывают неподписанный локальный пакет.
+
+## Optional recognition components
+
+The CPU window and event decoder in src/tab_refiner/basic_pitch_onnx.py is adapted from Basic Pitch 0.4.0 by Spotify AB (Apache-2.0). See licenses/basic-pitch-NOTICE.txt and licenses/Apache-2.0.txt. The base application contains no model weights.
+
+The separate audio component includes the pinned Basic Pitch ONNX graph (Apache-2.0) and the ONNX Runtime 1.23.2 CPU inference subset (MIT). See onnxruntime/LICENSE, onnxruntime/ThirdPartyNotices.txt and licenses in the component. The hand component includes MediaPipe Tasks 0.10.32 and Hand Landmarker float16 v1 (Apache-2.0). Its package initializers have been replaced to omit unrelated task imports. See the included license and licenses/changes.txt.

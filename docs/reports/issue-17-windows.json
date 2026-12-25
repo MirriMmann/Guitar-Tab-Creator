@@ -1,0 +1,93 @@
+{
+  "plan_sha256": "41b3e6025bbd4e0e77d97f9513edef428436832665edff8526a8e3a3062c1c9c",
+  "references_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5",
+  "cases": {
+    "five": {
+      "events": 38,
+      "correct_pitches": 38,
+      "correct_pairs": 38,
+      "labelled_positions": 42
+    },
+    "six": {
+      "events": 6,
+      "correct_pitches": 6,
+      "correct_pairs": 6,
+      "labelled_positions": 8
+    },
+    "seven": {
+      "events": 32,
+      "correct_pitches": 32,
+      "correct_pairs": 9,
+      "labelled_positions": 32
+    },
+    "third": {
+      "events": 35,
+      "correct_pitches": 35,
+      "correct_pairs": 19,
+      "labelled_positions": 35
+    },
+    "first": {
+      "events": 2,
+      "correct_pitches": 2,
+      "correct_pairs": 2,
+      "labelled_positions": 2
+    },
+    "second": {
+      "events": 11,
+      "correct_pitches": 11,
+      "correct_pairs": 11,
+      "labelled_positions": 11
+    },
+    "four": {
+      "events": 25,
+      "correct_pitches": 25,
+      "correct_pairs": 23,
+      "labelled_positions": 24
+    },
+    "bass-pick": {
+      "events": 20,
+      "correct_pitches": 15,
+      "correct_pairs": 0,
+      "labelled_positions": 18
+    },
+    "bass-finger": {
+      "events": 13,
+      "correct_pitches": 8,
+      "correct_pairs": 0,
+      "labelled_positions": 0
+    },
+    "bass-two": {
+      "events": 33,
+      "correct_pitches": 29,
+      "correct_pairs": 21,
+      "labelled_positions": 33
+    },
+    "bass-three": {
+      "events": 9,
+      "correct_pitches": 9,
+      "correct_pairs": 8,
+      "labelled_positions": 10
+    }
+  },
+  "hand": {
+    "frames": 166,
+    "visible_frames": 35,
+    "contact_possible_frames": 33,
+    "contact_confirmed_frames": 0,
+    "frames_sha256": "78031183d781164b5ef7bb04edd359c9f423acaff9c4ee08391a22b4b5da4ac2"
+  },
+  "release": {
+    "release_id": "0.6.0-preview.1-20261225185217",
+    "authenticode": "unsigned",
+    "installer_sha256": "f283cdaf0d27a1b41b3ef845229d9485a635b6780891c771aa4c010c2b7981af",
+    "manifest_sha256": "556c0f6a5e0a6a62658d0bfa8acb834657bd5128bec31cf985cd4b972ae69d01"
+  },
+  "packages_sha256": {
+    "audio": "3874d6d2517e3631b3acb67d801534bed1e91493412a653552959292b5d5f9c7",
+    "hand": "007d9694e0631bdf454eed3919bca2ba5857c7be6b2117d8c65570935c68d0c0"
+  },
+  "captures_sha256": {
+    "src-run": "b31466d37902853c41f30eba593ffafe1f7a0445a7726d2fdba4d79f4e2a21da",
+    "win-final": "6de6c9cc6912d50a10a194fa8ace5f0c50706e34e7a28ab35a0718f051c07f50"
+  }
+}

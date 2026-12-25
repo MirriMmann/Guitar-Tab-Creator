@@ -3,23 +3,25 @@
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import numpy as np
 from scipy.signal import resample_poly
 
+from . import model_pack
 from .audio import check_cancel, decode_pcm
 from .gp import ROOT
-from .media import Cancelled, run_process
+from .media import Cancelled
+from .model_transport import audio_inference, hand_inference
 from .vision import Calibration, fit_geometry
 
 AUDIO_MODEL_SHA = "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec"
 HAND_MODEL_SHA = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
 AUDIO_MODEL_VERSION = "basic-pitch-0.4.0"
 HAND_MODEL_VERSION = "mediapipe-hand-0.10.32"
-MODEL_EVIDENCE_VERSION = "local-model-evidence-9.2"
+MODEL_EVIDENCE_VERSION = "local-model-evidence-17.1"
 HAND_PROFILE = "roi"
 
 
@@ -34,27 +36,51 @@ def model_manifest():
         return {}
 
 
-def configured_model(name):
-    config = model_manifest().get(name, {})
-    if not isinstance(config, dict):
-        return None
+def resolve_model(name):
+    if (ROOT / "runtime/python/python.exe").is_file() or os.environ.get(
+        "TAB_REFINER_DECODER_APPCONTAINER"
+    ) == "1":
+        if Path(sys.executable).resolve() != ROOT / "runtime/python/python.exe":
+            raise ValueError("Нужен встроенный Python")
+        model_pack.ordinary(model_pack.HOME)
+        folder = model_pack.HOME / name
+        if not folder.exists():
+            raise ValueError("Пакет не установлен")
+        try:
+            return Path(sys.executable).resolve(), model_pack.verify(name, folder)
+        except OSError as exc:
+            raise ValueError("Пакет модели повреждён или неполон") from exc
+    config = model_manifest().get(name)
+    if not isinstance(config, dict) or not config:
+        raise ValueError("Локальная модель не настроена")
     try:
         python, weights = ((ROOT / Path(config[key])).resolve(strict=True) for key in ("python", "weights"))
         if not python.is_file() or not weights.is_file():
-            return None
-    except (KeyError, OSError, TypeError):
+            raise ValueError("Нет среды или весов модели")
+        if digest_file(weights, None) != model_pack.COMPONENTS[name][-1]:
+            raise ValueError("Контрольная сумма весов не совпадает")
+        return python, weights
+    except (KeyError, OSError, TypeError, RuntimeError) as exc:
+        raise ValueError("Проверьте настройку локальной модели") from exc
+
+
+def configured_model(name):
+    try:
+        return resolve_model(name)
+    except (OSError, ValueError):
         return None
-    if not (ROOT / "benchmarks" / "local_inference.py").is_file():
-        return None
-    return python, weights
 
 
 def model_availability():
-    return {name: configured_model(name) is not None for name in ("audio", "hand")}
-
-
-def missing(name):
-    return {"status": "unavailable", "reason": f"Локальная модель {name} не настроена"}
+    result = {"reasons": {}}
+    for name in model_pack.COMPONENTS:
+        try:
+            resolve_model(name)
+            result[name] = True
+        except (OSError, ValueError) as exc:
+            result[name] = False
+            result["reasons"][name] = str(exc)
+    return result
 
 
 def model_error(name, error):
@@ -65,7 +91,8 @@ def digest_file(path, cancel):
     result = hashlib.sha256()
     with path.open("rb") as stream:
         while chunk := stream.read(1024 * 1024):
-            check_cancel(cancel)
+            if cancel is not None:
+                check_cancel(cancel)
             result.update(chunk)
     return result.hexdigest()
 
@@ -104,13 +131,8 @@ def save_report(path, result, cancel):
 
 def audio_model(samples, features, cancel, progress, *, time_scale=1.0, pitch_scale=1.0):
     """Use the same chosen channel and normalization as the classical engine."""
-    runtime = configured_model("audio")
-    if runtime is None:
-        return missing("Basic Pitch")
-    python, weights = runtime
     try:
-        if digest_file(weights, cancel) != AUDIO_MODEL_SHA:
-            raise ValueError("Контрольная сумма весов Basic Pitch не совпадает")
+        runtime = resolve_model("audio")
         channel = features["channel"]["selected"]
         mono = (
             samples
@@ -122,38 +144,18 @@ def audio_model(samples, features, cancel, progress, *, time_scale=1.0, pitch_sc
         pre = features["preprocess"]
         pcm = resample_poly((mono - pre["dc"]) * pre["gain"], 1, 2).astype(np.float32)
         progress("model_audio", "Локальная модель анализирует звук", 0, None)
-        with TemporaryDirectory(prefix="gtr-audio-model-") as temporary:
-            folder = Path(temporary)
-            np.save(folder / "pcm.npy", pcm, allow_pickle=False)
-            run_process(
-                [
-                    str(python),
-                    str(ROOT / "benchmarks" / "local_inference.py"),
-                    "--pcm",
-                    str(folder / "pcm.npy"),
-                    "--model",
-                    str(weights),
-                    "--output",
-                    str(folder),
-                ],
-                cancel,
-                timeout=120,
-            )
-            receipt = json.loads((folder / "result.json").read_text(encoding="utf8"))
-            if receipt["model_sha256"] != AUDIO_MODEL_SHA:
-                raise ValueError("Повреждён результат модели Basic Pitch")
-            from .model_audio import summarize_model
+        from .model_audio import summarize_model
 
-            with np.load(folder / "activations.npz", allow_pickle=False) as arrays:
-                result = summarize_model(
-                    pcm,
-                    dict(arrays),
-                    receipt["profiles"],
-                    features,
-                    time_scale=time_scale,
-                    pitch_scale=pitch_scale,
-                    cancel=cancel,
-                )
+        activations, profiles = audio_inference(runtime, pcm, cancel)
+        result = summarize_model(
+            pcm,
+            activations,
+            profiles,
+            features,
+            time_scale=time_scale,
+            pitch_scale=pitch_scale,
+            cancel=cancel,
+        )
         return {
             **result,
             "status": "ready",
@@ -169,8 +171,10 @@ def audio_model(samples, features, cancel, progress, *, time_scale=1.0, pitch_sc
 
 
 def asset_audio_model(source, asset, features, config, start_us, end_us, cancel, progress):
-    if configured_model("audio") is None:
-        return missing("Basic Pitch")
+    try:
+        resolve_model("audio")
+    except (OSError, ValueError) as exc:
+        return model_error("Basic Pitch", exc)
     scale, offset = asset["scale"], asset["offset_us"]
     source_start = max(0.0, (start_us - offset) / scale / 1e6)
     source_end = min(asset["duration_us"] / 1e6, (end_us - offset) / scale / 1e6)
@@ -204,18 +208,12 @@ def asset_audio_model(source, asset, features, config, start_us, end_us, cancel,
 
 
 def hand_model(directory, state, tracking, cancel, progress):
-    runtime = configured_model("hand")
-    if runtime is None:
-        return missing("MediaPipe")
-    python, weights = runtime
     try:
-        from benchmarks.mediapipe_geometry import NeckProjection, project_recording
-        from benchmarks.mediapipe_runtime import PROTOCOL, PROTOCOL_PATH
-
+        runtime = resolve_model("hand")
+        from .hand_detector import PROTOCOL
+        from .mediapipe_geometry import NeckProjection, project_recording
         from .vision import video_asset
 
-        if digest_file(weights, cancel) != HAND_MODEL_SHA:
-            raise ValueError("Контрольная сумма весов MediaPipe не совпадает")
         asset = video_asset(state, tracking["asset_id"])
         source = directory / "assets" / asset["id"] / asset["source_file"]
         key = cache_key(
@@ -268,7 +266,6 @@ def hand_model(directory, state, tracking, cancel, progress):
             frames.append(frame)
         item = {
             "id": asset["id"],
-            "relative_path": source.name,
             "source_sha256": asset["source_sha256"],
             "width": width,
             "height": height,
@@ -276,53 +273,13 @@ def hand_model(directory, state, tracking, cancel, progress):
             "frames": frames,
             "calibrations": tracking["calibrations"],
         }
-        progress("model_hand", "Локальная модель определяет положение пальцев по исходным кадрам", 0, len(frames))
-        with TemporaryDirectory(prefix="gtr-hand-model-") as temporary:
-            folder = Path(temporary)
-            prepared = folder / "prepared.json"
-            prepared.write_text(
-                json.dumps(
-                    {
-                        "protocol_sha256": digest_file(PROTOCOL_PATH, cancel),
-                        "recordings": [item],
-                    },
-                    allow_nan=False,
-                ),
-                encoding="utf8",
-            )
-            destination = folder / "inference"
-            run_process(
-                [
-                    str(python),
-                    str(ROOT / "benchmarks" / "local_hand_inference.py"),
-                    "--prepared",
-                    str(folder),
-                    "--media-root",
-                    str(source.parent),
-                    "--model",
-                    str(weights),
-                    "--output",
-                    str(destination),
-                    "--profile",
-                    HAND_PROFILE,
-                ],
-                cancel,
-                timeout=360,
-            )
-            receipt = json.loads((destination / "inference.json").read_text(encoding="utf8"))
-            if receipt["model_sha256"] != HAND_MODEL_SHA or receipt["prepared_sha256"] != digest_file(
-                prepared, cancel
-            ):
-                raise ValueError("Повреждён результат модели MediaPipe")
-            recording = receipt["recordings"][0]
-            landmark_path = destination / recording["file"]
-            if (
-                landmark_path.parent != destination
-                or digest_file(landmark_path, cancel) != recording["sha256"]
-            ):
-                raise ValueError("Наблюдения MediaPipe повреждены")
-            landmarks = json.loads(landmark_path.read_text(encoding="utf8"))
-            projected = project_recording(item, landmarks, HAND_PROFILE)
+        progress(
+            "model_hand", "Локальная модель определяет положение пальцев по исходным кадрам", 0, len(frames)
+        )
+        if digest_file(source, cancel) != asset["source_sha256"]:
+            raise ValueError("Исходное видео изменилось")
+        landmarks = hand_inference(runtime, source, item, cancel, progress)
+        projected = project_recording(item, landmarks, HAND_PROFILE)
         result = {
             **projected,
             "status": "ready",

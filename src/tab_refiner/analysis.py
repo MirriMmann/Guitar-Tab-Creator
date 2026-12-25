@@ -228,7 +228,17 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
             )
     if video_status is not None:
         result["video_status"] = video_status
-    if audio_model is not None or hand_report is not None:
+    if local_models:
+        if audio_model is None:
+            audio_model = {
+                "status": "skipped",
+                "reason": "Для модели звука нужен профиль чистого инструмента",
+            }
+        if hand_report is None:
+            hand_report = {
+                "status": "skipped",
+                "reason": "Для модели руки нужна автоматическая область и отслеженный гриф",
+            }
         result["models"] = {
             "audio": audio_model,
             "hand": ({k: v for k, v in hand_report.items() if k != "frames"} if hand_report else None),

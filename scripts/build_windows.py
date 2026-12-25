@@ -334,6 +334,7 @@ def main():
         if source.exists():
             shutil.copyfile(source, licenses / (package.replace("/", "-").replace("@", "") + ".txt"))
     copy_tree(ROOT / "packaging/licenses", licenses)
+    shutil.copyfile(ROOT / "benchmarks/basic-pitch-NOTICE.txt", licenses / "basic-pitch-NOTICE.txt")
     shutil.copyfile(
         ROOT / "node_modules/@coderline/alphatab/dist/soundfont/LICENSE",
         licenses / "SoundFont-Apache-notice.txt",

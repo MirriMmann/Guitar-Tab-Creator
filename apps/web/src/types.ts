@@ -1,6 +1,6 @@
 export type RecognitionModels = {
   audio?:{status:string;reason?:string;cache_hit?:boolean}|null;
-  hand?:{status:string;reason?:string;cache_hit?:boolean}|null;
+  hand?:{status:string;reason?:string;cache_hit?:boolean;summary?:{visible_frames:number;frames:number}}|null;
 };
 export type Meter = "4/4" | "3/4" | "6/8";
 export type Rational = { num: number; den: number };

@@ -11,19 +11,17 @@ from time import perf_counter
 from urllib.request import urlopen
 
 from benchmarks.librosa_comparison import digest, read, write
-from benchmarks.process_memory import peak_memory
 
-PROTOCOL_PATH = Path(__file__).with_name("protocol-issue8.json")
-PROTOCOL = read(PROTOCOL_PATH)
-MODEL_BYTES = 7_819_105
-
-
-def model_bytes(path):
-    with Path(path).open("rb") as stream:
-        data = stream.read(MODEL_BYTES + 1)
-    if len(data) != MODEL_BYTES or hashlib.sha256(data).hexdigest() != PROTOCOL["model_sha256"]:
-        raise ValueError("Hand Landmarker differs from the pinned official model")
-    return data
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from tab_refiner.hand_detector import (  # noqa: F401
+    MODEL_BYTES,
+    PROTOCOL,
+    PROTOCOL_PATH,
+    HandDetector,
+    check_memory,
+    model_bytes,
+    normalise_landmarks,
+)
 
 
 def fetch(args):
@@ -33,97 +31,6 @@ def fetch(args):
         raise ValueError("Downloaded Hand Landmarker checksum mismatch")
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hand_landmarker.task").write_bytes(data)
-
-
-def check_memory():
-    peak = peak_memory()
-    if peak > PROTOCOL["memory_budget_bytes"]:
-        raise MemoryError("MediaPipe experiment exceeded its process working-set budget")
-    return peak
-
-
-def normalise_landmarks(landmarks, crop, width, height):
-    """Map crop-normalised MediaPipe output to the original image coordinate system."""
-    import numpy as np
-
-    left, top, right, bottom = crop
-    points = np.asarray(landmarks, dtype=np.float64)
-    if points.shape != (21, 2) or not np.isfinite(points).all():
-        raise ValueError("Invalid MediaPipe landmarks")
-    in_input = np.all((points >= 0) & (points <= 1), axis=1)
-    original = (points * [right - left, bottom - top] + [left, top]) / [width, height]
-    return original.tolist(), in_input.tolist()
-
-
-class HandDetector:
-    def __init__(self, model):
-        data = model_bytes(model)
-        try:
-            import cv2
-            import mediapipe as mp
-        except ImportError as error:
-            raise RuntimeError("Install the separate MediaPipe benchmark environment") from error
-        if version("mediapipe") != PROTOCOL["model_version"]:
-            raise ValueError("Unexpected MediaPipe version")
-        cv2.setNumThreads(1)
-        self.mp = mp
-        options = mp.tasks.vision.HandLandmarkerOptions(
-            base_options=mp.tasks.BaseOptions(
-                model_asset_buffer=data, delegate=mp.tasks.BaseOptions.Delegate.CPU
-            ),
-            running_mode=mp.tasks.vision.RunningMode.IMAGE,
-            num_hands=PROTOCOL["num_hands"],
-            min_hand_detection_confidence=PROTOCOL["min_detection_confidence"],
-            min_hand_presence_confidence=PROTOCOL["min_presence_confidence"],
-        )
-        self.detector = mp.tasks.vision.HandLandmarker.create_from_options(options)
-        try:
-            check_memory()
-        except Exception:
-            self.detector.close()
-            raise
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        self.detector.close()
-
-    def detect(self, rgb, crop):
-        import numpy as np
-
-        height, width = rgb.shape[:2]
-        left, top, right, bottom = crop
-        if (
-            rgb.dtype != np.uint8
-            or rgb.shape != (height, width, 3)
-            or not 0 <= left < right <= width
-            or not 0 <= top < bottom <= height
-        ):
-            raise ValueError("Invalid original RGB frame or ROI")
-        image = self.mp.Image(
-            image_format=self.mp.ImageFormat.SRGB,
-            data=np.ascontiguousarray(rgb[top:bottom, left:right]),
-        )
-        result = self.detector.detect(image)
-        hands = []
-        for points, handedness in zip(result.hand_landmarks, result.handedness, strict=True):
-            xy, in_input = normalise_landmarks([(p.x, p.y) for p in points], crop, width, height)
-            category = handedness[0] if handedness else None
-            score = float(category.score) if category else 0.0
-            if not np.isfinite(score) or not 0 <= score <= 1:
-                raise ValueError("Invalid MediaPipe handedness score")
-            hands.append(
-                {
-                    "points": xy,
-                    "in_input": in_input,
-                    "label": category.category_name if category else "unknown",
-                    "label_score": score,
-                }
-            )
-        if len(hands) > PROTOCOL["num_hands"]:
-            raise ValueError("Unexpected number of MediaPipe hands")
-        return hands
 
 
 def checked_source(root, item):

@@ -75,9 +75,8 @@ def fundamental_peaks(pcm, start, end):
 
 def summarize_model(pcm, activations, profiles, features, *, time_scale=1.0, pitch_scale=1.0, cancel=None):
     """Keep model activations distinct from YIN periodicity and measured attacks."""
-    from benchmarks.basic_pitch_onnx import frame_times
-
     from .audio import check_cancel
+    from .basic_pitch_onnx import frame_times
 
     note, onset = activations["note"], activations["onset"]
     if note.ndim != 2 or note.shape != onset.shape or note.shape[1] != 88:
