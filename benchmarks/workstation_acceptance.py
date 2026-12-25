@@ -286,6 +286,13 @@ def refine(client, label, source, case, clips, video, project, output):
 
 
 def main():
+    import sys
+
+    if sys.argv[1:2] == ["--matrix"]:
+        from benchmarks.transcription_matrix import main as matrix
+
+        return matrix(sys.argv[2:])
+
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("dataset", "inputs", "media-root", "output"):
         parser.add_argument(f"--{name}", required=True, type=Path)
