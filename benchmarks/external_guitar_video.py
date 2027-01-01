@@ -48,6 +48,26 @@ def windows(path, digest):
         video.release()
 
 
+def grid_observation(frames):
+    """Measure detection and internal consistency, without assuming correct fret labels."""
+    from benchmarks.camera_coverage import nut_offset
+    from tab_refiner.neck_detection import calibration_for, propose
+
+    images = {t: cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) for t, img in frames}
+    grid = propose(images.items(), 6)
+    result = {"grid": grid is not None, "numbered": bool(grid and grid["number"] is not None)}
+    if result["numbered"]:
+        _, quality = calibration_for(grid, grid["number"], "preview", 6)
+        offset = nut_offset(images[grid["pts_us"]], quality["matrix"])
+        result.update(
+            frame_us=grid["pts_us"],
+            wires=len(grid["numbers"]),
+            max_control_error_px=round(max(quality["check_errors_px"]), 3),
+            nut_offset_px=round(offset, 3) if offset is not None else None,
+        )
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clips", type=Path)
@@ -60,8 +80,6 @@ def main():
 
         context = HandDetector(args.hand_model)
     else:
-        from tab_refiner.neck_detection import propose
-
         context = nullcontext()
     counts = {}
     with context as detector:
@@ -77,10 +95,7 @@ def main():
                         {"any_hand": sum(n > 0 for n in hands), "two_hands": sum(n == 2 for n in hands)}
                     )
                 else:
-                    grid = propose(((t, cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)) for t, img in frames), 6)
-                    results.append(
-                        {"grid": grid is not None, "numbered": bool(grid and grid["number"] is not None)}
-                    )
+                    results.append(grid_observation(frames))
             counts[str(i)] = results
     args.output.write_text(
         json.dumps(

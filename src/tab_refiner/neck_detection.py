@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 from scipy.signal import find_peaks
 
-from .vision import Calibration, fit_geometry
+from .vision import Calibration, fit_geometry, fret_x
 
 
 def string_band(image, strings, *, axis="primary"):
@@ -233,6 +233,122 @@ def inlay_start(dots, span):
     return candidates[0] if len(candidates) == 1 else None
 
 
+def truncated_band(image, points):
+    """Detect a string band fitted to only part of the neck.
+
+    Most fret ridges must continue well beyond the fitted strings
+    on the same side. A single shadow or one protruding wire is insufficient.
+    """
+    wires = points * image.shape[::-1]
+    delta = wires[:, 1] - wires[:, 0]
+    normal = delta[:, ::-1] * [-1, 1] / np.maximum(1, np.linalg.norm(delta, axis=1)[:, None])
+    positions = np.concatenate([np.linspace(a, b, 15) for a, b in ((-0.5, -0.25), (0.1, 0.9), (1.25, 1.5))])
+    xy = (
+        wires[:, 0, None, None]
+        + delta[:, None, None] * positions[None, :, None, None]
+        + normal[:, None, None] * np.array([-5, 0, 5])[None, None, :, None]
+    )
+    strips = cv2.remap(
+        image,
+        xy.astype(np.float32).reshape(-1, 3, 2),
+        None,
+        cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_REPLICATE,
+    )
+    left, mid, right = strips.reshape(len(wires), 3, 15, 3).astype(np.float32).transpose(3, 0, 1, 2)
+    lo, inside, hi = np.median(np.median(np.abs(mid - (left + right) / 2), axis=0), axis=1)
+    return bool(inside >= 20 and max(lo, hi) > 0.5 * inside and min(lo, hi) < 0.25 * inside)
+
+
+def visible_nut(image, numbers, points):
+    """Confirm a broad terminal ridge against the ordinary wires in the same image."""
+    if len(numbers) < 14 or numbers[-1] < 16 or not np.array_equal(numbers[:4], [0, 1, 2, 3]):
+        return False
+    h, w = image.shape
+    wires = points * [w, h]
+    # Require visible space on the headstock side. The first wire at a crop
+    # boundary or one followed by another wire towards the head is not a nut.
+    step = wires[0] - wires[1]
+    gap = np.linalg.norm(step.mean(axis=0))
+    if gap < 24:
+        return False
+    prior = wires[0] + 1.06 * step
+    return nut_contrast(image, prior, wires, gap)
+
+
+def nut_contrast(image, prior, wires, gap):
+    """Measure a light ridge across the neck, using both flanks as the background."""
+    h, w = image.shape
+    rows = np.concatenate((prior[None], wires))
+    delta = rows[:, 1] - rows[:, 0]
+    across = delta[:, ::-1] * [-1, 1] / np.maximum(1, np.linalg.norm(delta, axis=1)[:, None])
+    along = np.linspace(0.06, 0.94, 35)
+    xy = (
+        rows[:, 0, None, None]
+        + delta[:, None, None] * along[None, :, None, None]
+        + across[:, None, None] * np.arange(-8, 9)[None, None, :, None]
+    )
+    if np.any(xy[:2] < 0) or np.any(xy[:2] >= [w - 1, h - 1]):
+        return False
+    strips = cv2.remap(image, xy.astype(np.float32).reshape(-1, 17, 2), None, cv2.INTER_LINEAR)
+    strips = strips.reshape(len(rows), len(along), 17).astype(np.float32)
+    background = np.maximum(strips[:, :, :3].mean(axis=2), strips[:, :, -3:].mean(axis=2))
+    peaks = np.maximum(strips[:, :, 3:-3] - background[:, :, None], 0)
+    strength = np.median(peaks.max(axis=2), axis=1)
+    area = np.median(peaks.sum(axis=2), axis=1)
+    width = area / np.maximum(strength, 1)
+    return bool(
+        np.percentile(peaks[1].max(axis=1), 20) >= 35
+        and strength[1] >= 60
+        and np.median(strength[2:]) >= 25
+        and area[1] >= 1.65 * np.median(area[2:])
+        and max(2.5, 1.2 * np.median(width[2:])) <= width[1] <= gap / 4
+        and strength[0] < 0.5 * np.median(strength[2:])
+    )
+
+
+def compact_octave(dots, span):
+    """Only use a unique, high-contrast double dot with markers on both sides."""
+    singles = {i for i, d, s in dots if s >= 30 and s >= 2 * d}
+    offsets = []
+    for n, double, single in dots:
+        if double < 30 or double < 2 * single or not span - 12 <= n <= 12:
+            continue
+        if sum(i < n for i in singles) >= 2 and any(n + k in singles for k in (3, 5, 7, 9)):
+            offsets.append(int(12 - n))
+    return offsets[0] if len(offsets) == 1 else None
+
+
+def compact_nut(image, numbers, points, start):
+    """Check the octave offset against the image at the predicted nut.
+
+    Only use the projection as a probe. Never add an extrapolated wire to
+    the calibration, even when the probe passes.
+    """
+    if len(numbers) < 12 or start + numbers[0] > 4 or start + numbers[-1] < 15:
+        return False
+    wires = points * image.shape[::-1]
+    z = fret_x(numbers + start)
+    targets = fret_x([0, -1])
+    ends = []
+    for side in (0, 1):
+        x, y = wires[:, side].T
+        if np.ptp(x) < 100:
+            return False
+        design = np.stack((z, np.ones_like(z), -x * z), axis=1)
+        a, b, c = np.linalg.lstsq(design, x, rcond=None)[0]
+        if np.min(1 + c * targets) < 0.5:
+            return False
+        u = (a * targets + b) / (1 + c * targets)
+        ends.append(np.stack((u, np.polyval(np.polyfit(x, y, 1), u)), axis=1))
+    nut, prior = np.stack(ends, axis=1)
+    gap = np.linalg.norm((prior - nut).mean(axis=0))
+    if not 16 <= gap <= 80:
+        return False
+    others = wires[numbers + start > 0]
+    return nut_contrast(image, prior, np.concatenate((nut[None], others)), gap)
+
+
 def frame_grid(image, strings, axes=("primary",)):
     if image.shape[0] > image.shape[1]:
         grid = frame_grid(cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE), strings, axes)
@@ -250,13 +366,29 @@ def frame_grid(image, strings, axes=("primary",)):
 
 def oriented_grid(image, strings, axis):
     singles_only = axis == "inlays"
-    if singles_only:
+    compact = axis == "compact"
+    if singles_only or compact:
         axis = "primary"
     band = string_band(image, strings, axis=axis)
     if band is None:
         return
     flat, transform, edges, margin = band
-    centers, tilts, _ = wire_peaks(flat, edges, bilateral=axis != "primary")
+    sample, band_edges = flat, edges
+    if compact:
+        # Small fret intervals fall below the usual peak separation. Sample
+        # only the strip containing the strings at twice the original scale.
+        h, w = flat.shape
+        if edges[1, 0] - edges[0, 0] > 56:
+            return
+        ends = edges[:, :1] + edges[:, 1:] * np.array([-w / 2, w / 2])
+        y0 = max(0, int(ends.min()) - 16)
+        y1 = min(h, int(ends.max()) + 17)
+        if y1 <= y0:
+            return
+        sample = cv2.resize(flat[y0:y1], None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        band_edges = edges.copy()
+        band_edges[:, 0] = 2 * (edges[:, 0] - y0) + 0.5
+    centers, tilts, _ = wire_peaks(sample, band_edges, bilateral=compact or axis != "primary")
     if len(centers) > 65:
         return
     candidates = []
@@ -271,7 +403,9 @@ def oriented_grid(image, strings, axis):
             continue
         x = centers[::direction][indices]
         slope = tilts[::direction][indices]
-        dots = marks(flat, edges, x, slope, numbers)
+        dots = marks(sample, band_edges, x, slope, numbers)
+        if compact:
+            x = (x - 0.5) / 2
         votes = []
         for n, d, s in dots:
             if not numbers[-1] - 12 <= n <= 12 or d < 7 or d < 1.6 * s + 2:
@@ -282,6 +416,10 @@ def oriented_grid(image, strings, axis):
         start = 0 if numbers[-1] == 24 and len(numbers) >= 22 else None
         if votes and votes[0][0] >= 2.4 and (len(votes) == 1 or votes[0][0] > votes[1][0] + 1):
             start = 12 - votes[0][1]
+        if compact:
+            start = compact_octave(dots, numbers[-1])
+            if start is None or len(numbers) < 12:
+                continue
         if singles_only:
             start = inlay_start(dots, numbers[-1])
         # Reconstruct measured endpoints, never extrapolate beyond visible wires.
@@ -294,6 +432,8 @@ def oriented_grid(image, strings, axis):
         points = cv2.transform(np.stack((u, y), axis=2), transform) / [w, h]
         valid = ((points >= 0) & (points <= 1)).all(axis=(1, 2))
         if valid.sum() < 8:
+            continue
+        if compact and not compact_nut(image, numbers[valid], points[valid], start):
             continue
         candidates.append((numbers[valid], points[valid], start, direction))
     if candidates:
@@ -418,12 +558,15 @@ def propose(frames, strings):
     # Retain just the best unnumbered pair for a second reading of the
     # inlays. Never preempt an independently numbered primary grid.
     pair = []
-    primary = stable_grid(samples(), strings, frame_grid, unresolved=pair)
+    terminal = []
+    primary = stable_grid(samples(), strings, frame_grid, unresolved=pair, terminal=terminal)
     if primary is not None:
         if primary["number"] is None and pair:
             numbered = stable_grid(pair, strings, lambda image, count: frame_grid(image, count, ("inlays",)))
             if numbered and numbered["number"] is not None and numbered["points"] == primary["points"]:
                 return numbered
+        if primary["number"] is None and terminal:
+            return terminal[0]
         return primary
     secondary = stable_grid(
         reserve, strings, lambda image, count: frame_grid(image, count, ("cross", "short"))
@@ -434,9 +577,12 @@ def propose(frames, strings):
     if oblique and oblique["number"] == oblique["anchor"]:
         oblique["oblique"] = True
         return oblique
+    compact = stable_grid(reserve, strings, lambda image, count: frame_grid(image, count, ("compact",)))
+    if compact and compact["number"] is not None:
+        return compact
 
 
-def stable_grid(frames, strings, detector, *, unresolved=None):
+def stable_grid(frames, strings, detector, *, unresolved=None, terminal=None):
     last_image = None
     previous = None
     last_pts = -200000
@@ -446,7 +592,7 @@ def stable_grid(frames, strings, detector, *, unresolved=None):
         if grid is None:
             continue
         numbers, points, start, direction = grid
-        if previous is not None and pts - last_pts <= 110000 and previous[3] == direction:
+        if previous is not None and 0 < pts - last_pts <= 110000 and previous[3] == direction:
             old_n, old_p, old_start, _ = previous
             # Match both ends of each detected wire independently across two nearby frames.
             distance = np.linalg.norm((points[:, None] - old_p) * image.shape[::-1], axis=3).max(axis=2)
@@ -478,6 +624,23 @@ def stable_grid(frames, strings, detector, *, unresolved=None):
                 else:
                     if automatic:
                         return proposal
+                    if truncated_band(image, points[use]) and truncated_band(last_image, old_p[j[use]]):
+                        # A fret number alone cannot repair a partial-width grid.
+                        # Clear the pair and require fresh evidence on both frames.
+                        previous = None
+                        last_image = None
+                        continue
+                    if (
+                        terminal is not None
+                        and not terminal
+                        and start is None
+                        and old_start is None
+                        and delta == 0
+                        and use[0] == 0
+                        and visible_nut(image, numbers, points)
+                        and visible_nut(last_image, old_n, old_p)
+                    ):
+                        terminal.append({**proposal, "number": anchor})
                     if not ambiguous or ns[-1] > ambiguous["numbers"][-1]:
                         ambiguous = proposal
                         if unresolved is not None:

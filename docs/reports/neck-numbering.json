@@ -1,0 +1,191 @@
+{
+  "source": "linoyts/wan_strumming_guitar",
+  "revision": "26e9f8ba6d43701c888f6d5badadb57860c704e9",
+  "opencv": "5.1.0",
+  "clips": {
+    "0": [
+      {
+        "grid": true,
+        "numbered": false
+      },
+      {
+        "grid": true,
+        "numbered": false
+      },
+      {
+        "grid": true,
+        "numbered": false
+      }
+    ],
+    "1": [
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      }
+    ],
+    "2": [
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      }
+    ],
+    "3": [
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      }
+    ],
+    "4": [
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 66667,
+        "wires": 16,
+        "max_control_error_px": 0.679,
+        "nut_offset_px": -0.486
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 2200000,
+        "wires": 19,
+        "max_control_error_px": 0.438,
+        "nut_offset_px": 1.423
+      },
+      {
+        "grid": false,
+        "numbered": false
+      }
+    ],
+    "5": [
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 400000,
+        "wires": 14,
+        "max_control_error_px": 2.346,
+        "nut_offset_px": null
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 2466667,
+        "wires": 14,
+        "max_control_error_px": 1.405,
+        "nut_offset_px": null
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 4400000,
+        "wires": 10,
+        "max_control_error_px": 0.838,
+        "nut_offset_px": null
+      }
+    ],
+    "6": [
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": true,
+        "numbered": false
+      },
+      {
+        "grid": true,
+        "numbered": false
+      }
+    ],
+    "7": [
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 66667,
+        "wires": 14,
+        "max_control_error_px": 1.022,
+        "nut_offset_px": null
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 2333333,
+        "wires": 15,
+        "max_control_error_px": 1.366,
+        "nut_offset_px": null
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 4333333,
+        "wires": 12,
+        "max_control_error_px": 0.811,
+        "nut_offset_px": null
+      }
+    ],
+    "8": [
+      {
+        "grid": true,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      },
+      {
+        "grid": false,
+        "numbered": false
+      }
+    ],
+    "9": [
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 66667,
+        "wires": 20,
+        "max_control_error_px": 1.285,
+        "nut_offset_px": 0.888
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 2333333,
+        "wires": 17,
+        "max_control_error_px": 1.605,
+        "nut_offset_px": 0.794
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "frame_us": 4333333,
+        "wires": 17,
+        "max_control_error_px": 0.953,
+        "nut_offset_px": 0.492
+      }
+    ]
+  }
+}
