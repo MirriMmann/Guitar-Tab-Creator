@@ -1,0 +1,207 @@
+{
+  "source": "linoyts/wan_strumming_guitar",
+  "revision": "26e9f8ba6d43701c888f6d5badadb57860c704e9",
+  "opencv": "5.1.0",
+  "clips": {
+    "0": [
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 8
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 5
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      }
+    ],
+    "1": [
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 4,
+        "two_hands": 0
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 2,
+        "two_hands": 0
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 3,
+        "two_hands": 0
+      }
+    ],
+    "2": [
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 0,
+        "two_hands": 0
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 0,
+        "two_hands": 0
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 5,
+        "two_hands": 0
+      }
+    ],
+    "3": [
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      }
+    ],
+    "4": [
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 3
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 1
+      }
+    ],
+    "5": [
+      {
+        "grid": true,
+        "numbered": true,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "any_hand": 8,
+        "two_hands": 0
+      }
+    ],
+    "6": [
+      {
+        "grid": false,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 2
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 8
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      }
+    ],
+    "7": [
+      {
+        "grid": true,
+        "numbered": true,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": true,
+        "any_hand": 8,
+        "two_hands": 0
+      }
+    ],
+    "8": [
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 0,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      }
+    ],
+    "9": [
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      },
+      {
+        "grid": true,
+        "numbered": false,
+        "any_hand": 8,
+        "two_hands": 0
+      }
+    ]
+  }
+}

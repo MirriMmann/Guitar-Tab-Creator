@@ -719,7 +719,7 @@ def combine(
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.6"
+TRANSCRIPTION_VERSION = "recording-phrase-9.7"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -1019,6 +1019,11 @@ def recording_phrase(
                 "alternatives": alternatives if obs["reviewable"] else [],
             }
         )
+    if automatic and not (polyphonic or mixed):
+        from .repeated_position import resolve_repetitions
+
+        notes = resolve_repetitions(notes, capo=track["capo"], provisional=provisional_positions)
+
     from .phrase_paths import fragment_plans
     from .recording_tempo import measured_accents
 

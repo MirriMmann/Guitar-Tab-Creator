@@ -522,3 +522,51 @@ def test_open_review_card_offers_other_playable_positions_without_video():
     assert {"midi": 72, "string": 2, "fret": 13} in review["alternatives"]
     segment["attack_evidence"]["status"] = "supported"
     assert phrase_note_review([segment], [chosen], 0) is None
+
+
+def test_repeated_position_in_recording_path():
+    state, _, _ = example()
+    state["score"]["events"] = []
+    state["anchors"] = []
+    tuning = state["score"]["tracks"][0]["tuning"]
+    tuning[:] = [43, 38, 33, 28]
+    # Two string-crossing exercises. The middle pitch is also playable open.
+    pitches = [tuning[1] + 13, tuning[0], tuning[2] + 13] * 2
+    observations = [
+        {
+            "id": f"obs-{i}",
+            "onset_us": i * 200000,
+            "offset_us": i * 200000 + 180000,
+            "midi": float(midi),
+            "periodicity": 0.99,
+            "spread_cents": 5,
+            "frames": 15,
+            "onset_strength": 1.0,
+            "alternatives": [],
+            "attack_evidence": {"status": "supported"},
+        }
+        for i, midi in enumerate(pitches)
+    ]
+    comparison = {"matches": [], "alignment": {"mode": "order"}}
+
+    def run(repeats):
+        return recording_phrase(
+            state,
+            {"observations": observations[: 3 * repeats], "frames": []},
+            comparison,
+            AnalysisConfig(),
+            Event(),
+            0,
+            1200000,
+            fusion={
+                "segments": [],
+                "automatic_hand": {"frames": [auto_sample(t, 10, 13) for t in range(0, 1200000, 50000)]},
+            },
+        )["notes"]
+
+    single = run(1)
+    both = run(2)
+    assert single[1]["fret"] == 0
+    assert [n["midi"] for n in both] == pitches
+    assert [i for i, n in enumerate(both) if n.get("position_context")] == [1, 4]
+    assert both[1]["fret"] == both[4]["fret"] == 10

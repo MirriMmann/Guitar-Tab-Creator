@@ -1,0 +1,324 @@
+{
+  "dense-bass-finger": {
+    "changes": 0,
+    "checks": 7,
+    "before": {
+      "correct_pairs": 0,
+      "labelled_positions": 0,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 0,
+      "labelled_positions": 0,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-bass-pick": {
+    "changes": 0,
+    "checks": 4,
+    "before": {
+      "correct_pairs": 15,
+      "labelled_positions": 18,
+      "wrong_predictions_outside_queue": 2
+    },
+    "after": {
+      "correct_pairs": 15,
+      "labelled_positions": 18,
+      "wrong_predictions_outside_queue": 2
+    }
+  },
+  "dense-bass-three": {
+    "changes": 0,
+    "checks": 3,
+    "before": {
+      "correct_pairs": 9,
+      "labelled_positions": 10,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 9,
+      "labelled_positions": 10,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-bass-two": {
+    "changes": 0,
+    "checks": 16,
+    "before": {
+      "correct_pairs": 30,
+      "labelled_positions": 33,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 30,
+      "labelled_positions": 33,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-first": {
+    "changes": 0,
+    "checks": 1,
+    "before": {
+      "correct_pairs": 2,
+      "labelled_positions": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 2,
+      "labelled_positions": 2,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-five": {
+    "changes": 0,
+    "checks": 3,
+    "before": {
+      "correct_pairs": 38,
+      "labelled_positions": 42,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 38,
+      "labelled_positions": 42,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-four": {
+    "changes": 0,
+    "checks": 0,
+    "before": {
+      "correct_pairs": 23,
+      "labelled_positions": 24,
+      "wrong_predictions_outside_queue": 1
+    },
+    "after": {
+      "correct_pairs": 23,
+      "labelled_positions": 24,
+      "wrong_predictions_outside_queue": 1
+    }
+  },
+  "dense-second": {
+    "changes": 0,
+    "checks": 0,
+    "before": {
+      "correct_pairs": 11,
+      "labelled_positions": 11,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 11,
+      "labelled_positions": 11,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-seven": {
+    "changes": 0,
+    "checks": 1,
+    "before": {
+      "correct_pairs": 32,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 32,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-six": {
+    "changes": 0,
+    "checks": 2,
+    "before": {
+      "correct_pairs": 6,
+      "labelled_positions": 8,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 6,
+      "labelled_positions": 8,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "dense-third": {
+    "changes": 2,
+    "checks": 5,
+    "before": {
+      "correct_pairs": 30,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 4
+    },
+    "after": {
+      "correct_pairs": 32,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 2
+    }
+  },
+  "video-seven": {
+    "changes": 0,
+    "checks": 2,
+    "before": {
+      "correct_pairs": 26,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 6
+    },
+    "after": {
+      "correct_pairs": 26,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 6
+    }
+  },
+  "video-third": {
+    "changes": 0,
+    "checks": 4,
+    "before": {
+      "correct_pairs": 28,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 5
+    },
+    "after": {
+      "correct_pairs": 28,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 5
+    }
+  },
+  "draft-third": {
+    "changes": 0,
+    "checks": 5,
+    "before": {
+      "correct_pairs": 31,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 2
+    },
+    "after": {
+      "correct_pairs": 31,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 2
+    }
+  },
+  "replay_video-bass-two": {
+    "changes": 0,
+    "checks": 16,
+    "before": {
+      "correct_pairs": 30,
+      "labelled_positions": 33,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 30,
+      "labelled_positions": 33,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "replay_video-seven": {
+    "changes": 0,
+    "checks": 2,
+    "before": {
+      "correct_pairs": 23,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 9
+    },
+    "after": {
+      "correct_pairs": 23,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 9
+    }
+  },
+  "replay_video-bass-three": {
+    "changes": 0,
+    "checks": 3,
+    "before": {
+      "correct_pairs": 9,
+      "labelled_positions": 10,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 9,
+      "labelled_positions": 10,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "replay_video-four": {
+    "changes": 0,
+    "checks": 0,
+    "before": {
+      "correct_pairs": 24,
+      "labelled_positions": 24,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 24,
+      "labelled_positions": 24,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "replay_video-bass-pick": {
+    "changes": 0,
+    "checks": 4,
+    "before": {
+      "correct_pairs": 15,
+      "labelled_positions": 18,
+      "wrong_predictions_outside_queue": 2
+    },
+    "after": {
+      "correct_pairs": 15,
+      "labelled_positions": 18,
+      "wrong_predictions_outside_queue": 2
+    }
+  },
+  "replay_video-first": {
+    "changes": 0,
+    "checks": 0,
+    "before": {
+      "correct_pairs": 2,
+      "labelled_positions": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 2,
+      "labelled_positions": 2,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "replay_video-third": {
+    "changes": 0,
+    "checks": 4,
+    "before": {
+      "correct_pairs": 28,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 5
+    },
+    "after": {
+      "correct_pairs": 28,
+      "labelled_positions": 35,
+      "wrong_predictions_outside_queue": 5
+    }
+  },
+  "replay_video-second": {
+    "changes": 0,
+    "checks": 0,
+    "before": {
+      "correct_pairs": 11,
+      "labelled_positions": 11,
+      "wrong_predictions_outside_queue": 0
+    },
+    "after": {
+      "correct_pairs": 11,
+      "labelled_positions": 11,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "replay_video-seven-wide": {
+    "changes": 0,
+    "checks": 1,
+    "before": {
+      "correct_pairs": 24,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 8
+    },
+    "after": {
+      "correct_pairs": 24,
+      "labelled_positions": 32,
+      "wrong_predictions_outside_queue": 8
+    }
+  }
+}
