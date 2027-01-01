@@ -12,6 +12,7 @@ from .fusion import recognize_recording
 from .media import binaries, run_process
 from .media_input import input_options, media_type
 from .phrase_review import fragment_points, review_points, reviewed_notes
+from .phrase_rhythm import phrase_grid
 from .recording_tempo import recording_meter, tempo_options
 
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
@@ -29,6 +30,8 @@ def phrase_preview(
     adaptive_grid=True,
     meter="auto",
     pickup_eighths=None,
+    score_guide=None,
+    contextual=True,
 ):
     points = review_points(phrase)
     notes = reviewed_notes(phrase["notes"], [*points, *fragment_points(phrase)], choices, omitted)
@@ -49,7 +52,26 @@ def phrase_preview(
     ]
 
     # The notation starts at the first measured sound, even for a late excerpt.
+    guide = {
+        n["observation_id"]: score_guide[n["source_event_id"]]
+        for n in notes
+        if score_guide and n.get("source_event_id") in score_guide
+    }
+
     def for_tempo(value):
+        if adaptive_grid and contextual:
+            return phrase_grid(
+                items,
+                track,
+                fret_count,
+                value,
+                onsets,
+                phrase.get("rhythm_accents", []),
+                meter,
+                pickup_eighths,
+                flexible=bpm is None,
+                guide=guide,
+            )
         signature = recording_meter(
             onsets,
             value,
@@ -79,10 +101,12 @@ def phrase_preview(
         except ValueError:
             return None
 
-    tempo = tempo_options(onsets, bpm, grid_quality=quality)
+    tempo = tempo_options(onsets, bpm, grid_quality=quality, compare_octaves=adaptive_grid and contextual)
     grid, signature = evaluated.get(tempo["bpm"]) or for_tempo(tempo["bpm"])
     rendered = render_phrase(phrase, notes, grid, origin, tempo["tempo_source"], points)
     rendered.update(
+        local_clock=grid.get("local_clock", False),
+        triplet_count=len(grid.get("triplet_ticks", ())),
         tempo_candidates=tempo["tempo_candidates"],
         tempo_ambiguous=tempo["tempo_ambiguous"],
         meter_source=signature["meter_source"],

@@ -40,7 +40,7 @@ function compactParts(start, end, barStart, subdivision, meter, rest) {
 export function renderAudioDraft(p){
   const integer=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
   const subdivision=p.subdivision===undefined?16:p.subdivision;
-  if(![16,32,64].includes(subdivision))throw Error('Invalid draft subdivision');
+  if(![16,32,48,64].includes(subdivision))throw Error('Invalid draft subdivision');
   const meter=p.meter??'4/4', signature=meters[meter], pickup=p.pickup_eighths??0;
   if(!signature||!integer(pickup,0,signature[0]*8/signature[1]-1))throw Error('Invalid draft meter or pickup');
   if(!Array.isArray(p.tuning)||!integer(p.tuning.length,4,6)||p.tuning.some(x=>!integer(x,0,127))
@@ -58,6 +58,18 @@ export function renderAudioDraft(p){
     for(let i=n.start_tick;i<n.end_tick;i++){
       if(ticks[i].has(f.string))throw Error('Overlapping provisional notes on one string');
       ticks[i].set(f.string,{...f,tie:i!==n.start_tick});
+    }
+  }
+  const triplets=new Set();
+  if(subdivision===48){
+    if(!p.compact||pickup||!Array.isArray(p.triplet_ticks)||!p.triplet_ticks.length)
+      throw Error('Expected complete triplet beats');
+    for(const start of p.triplet_ticks){
+      if(!integer(start,0,ticks.length-12)||start%12)throw Error('Invalid triplet position');
+      for(let j=start;j<start+12;j+=4){
+        if(![...ticks[j].values()].some(n=>!n.tie))throw Error('Missing triplet attack');
+        triplets.add(j);
+      }
     }
   }
   const score=new model.Score();score.title='Provisional audio draft - review required';
@@ -79,16 +91,27 @@ export function renderAudioDraft(p){
     for(let i=barStart;i<barEnd;){
       let end=i+1;
       if(p.compact===true){
-        while(end<barEnd && ticks[i].size===ticks[end].size
+        while(end<barEnd && !triplets.has(end) && ticks[i].size===ticks[end].size
           && [...ticks[i]].every(([string,n])=>{
             const continuation=ticks[end].get(string);
             return continuation?.tie===true && continuation.fret===n.fret;
           }))end++;
       }
-      const parts=p.compact===true?compactParts(i,end,barStart,subdivision,meter,!ticks[i].size):
-        [{tick:i,duration:subdivision,dots:0}];
+      let parts;
+      if(triplets.has(i)){
+        if(end!==i+4)throw Error('Incomplete triplet slot');
+        parts=[{tick:i,duration:8,dots:0,triplet:true}];
+      }else if(subdivision===48){
+        if(i%3||end%3)throw Error('Off-grid binary duration');
+        parts=compactParts(i/3,end/3,barStart/3,16,meter,!ticks[i].size)
+          .map(part=>({...part,tick:part.tick*3}));
+      }else{
+        parts=p.compact===true?compactParts(i,end,barStart,subdivision,meter,!ticks[i].size):
+          [{tick:i,duration:subdivision,dots:0}];
+      }
       for(const part of parts){
         const beat=new model.Beat();beat.duration=part.duration;beat.dots=part.dots;beat.isEmpty=false;voice.addBeat(beat);
+        if(part.triplet){beat.tupletNumerator=3;beat.tupletDenominator=2;}
         for(const f of ticks[part.tick].values()){
           const n=new model.Note();n.string=toAlphaString(f.string,p.tuning.length);
           n.fret=f.fret;n.isTieDestination=f.tie;beat.addNote(n);

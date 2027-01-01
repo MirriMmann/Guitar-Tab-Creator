@@ -26,10 +26,11 @@ from .phrase_review import (
     review_points,
     review_state,
 )
+from .phrase_rhythm import score_guide
 from .project import Conflict
 from .recording_tempo import RhythmSelection
 
-PLAN_VERSION = "saved-phrase-v3"
+PLAN_VERSION = "saved-phrase-v4"
 TECHNIQUE_FIELDS = (
     "bend_points",
     "slide_out",
@@ -270,6 +271,7 @@ def make_plan(state, result, saved, version, selection):
                 state["fret_count"],
                 choices=choices,
                 omitted=saved.get("omitted", ()),
+                score_guide=score_guide(state),
                 **selection,
             )
         )
@@ -308,6 +310,7 @@ def make_plan(state, result, saved, version, selection):
                 state["fret_count"],
                 choices=choices,
                 omitted=saved.get("omitted", ()),
+                score_guide=score_guide(state),
                 **selection,
             )
     preview.update(

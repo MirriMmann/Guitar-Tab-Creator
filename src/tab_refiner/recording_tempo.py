@@ -88,7 +88,7 @@ def estimate_grid(onsets):
     return chosen["bpm"], int(times[0])
 
 
-def tempo_options(onsets, bpm=None, *, grid_quality=None):
+def tempo_options(onsets, bpm=None, *, grid_quality=None, compare_octaves=False):
     times = sorted(set(onsets))
     if not times:
         raise ValueError("Нет распознанных атак")
@@ -111,6 +111,10 @@ def tempo_options(onsets, bpm=None, *, grid_quality=None):
             ),
             key=lambda f: f["cost"],
         )[:12]
+        if compare_octaves:
+            for value in (round(selected / 2), selected * 2):
+                if value in fits:
+                    nearby.append(fits[value])
         ranked = []
         for fit in nearby:
             quality = grid_quality(fit["bpm"])

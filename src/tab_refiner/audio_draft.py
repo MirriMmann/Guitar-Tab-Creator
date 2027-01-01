@@ -76,6 +76,7 @@ def make_grid(
     meter=None,
     pickup_eighths=0,
     attack_ticks=None,
+    triplet_ticks=(),
 ):
     """Build a provisional monophonic grid with every exclusion explicit."""
     candidates([], tuning, fret_count, capo)
@@ -83,7 +84,9 @@ def make_grid(
         raise ValueError("tempo must be an integer in 40..240 BPM")
     if type(origin_us) is not int or not 0 <= origin_us <= 120_000_000:
         raise ValueError("invalid grid origin")
-    if type(subdivision) is not int or subdivision not in SUBDIVISIONS:
+    if type(subdivision) is not int or (
+        subdivision not in SUBDIVISIONS and not (subdivision == 48 and triplet_ticks)
+    ):
         raise ValueError("unsupported draft subdivision")
     time_signature = meter or "4/4"
     validate_pickup(time_signature, pickup_eighths)
@@ -142,6 +145,7 @@ def make_grid(
         "notes": notes,
         "issues": issues,
         "subdivision": subdivision,
+        **({"triplet_ticks": triplet_ticks} if triplet_ticks else {}),
         "observations": items,
         "exportable": bool(notes) and not issues,
         "rhythm": f"user-specified {time_signature}, 1/{subdivision} grid",
@@ -249,6 +253,8 @@ def render_gp(report, *, include_score=False):
     payload = {key: report[key] for key in ("tuning", "fret_count", "capo", "bpm", "bars", "subdivision")}
     if "meter" in report:
         payload.update(meter=report["meter"], pickup_eighths=report.get("pickup_eighths", 0))
+    if "triplet_ticks" in report:
+        payload["triplet_ticks"] = report["triplet_ticks"]
     payload["notes"] = [
         {key: n[key] for key in ("midi", "start_tick", "end_tick", "fingering")} for n in report["notes"]
     ]

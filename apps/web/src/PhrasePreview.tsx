@@ -16,6 +16,7 @@ export type PhrasePreviewData={
   score_json:string;gp_base64:string;preview_id?:string;note_count:number;excluded_count:number;bar_count:number;
   subdivision:number;bpm:number;tempo_source:'estimated'|'manual'|'fallback'|'project';
   meter?:Meter;pickup_eighths?:number;meter_source?:'default'|'estimated'|'manual'|'project';
+  local_clock?:boolean;triplet_count?:number;
   leading_silence_us?:number;timing_metrics?:TimingMetrics;tempo_ambiguous?:boolean;
   tempo_candidates?:{bpm:number;onset_fit_ms:number;cost:number;subdivision:number}[];
   meter_candidates?:{meter:Meter;pickup_eighths:number;accent_db:number;supporting_bars:number}[];
@@ -58,7 +59,7 @@ export function PhraseScore({preview,time,onSeek,onApi}:{preview:PhrasePreviewDa
     preview.tempo_source==='project'?'сетка проекта':'временный темп';
   return <>
     <div className="phraseSummary" role="status">
-      <span>{preview.note_count} нот · {preview.bar_count} такт(а) · {preview.meter??'4/4'} · {preview.bpm} BPM ({tempo}) · 1/{preview.subdivision}{!!preview.pickup_eighths&&` · затакт ${preview.pickup_eighths}/8`}</span>
+      <span>{preview.note_count} нот · {preview.bar_count} такт(а) · {preview.meter??'4/4'} · {preview.bpm} BPM ({tempo}) · {preview.triplet_count ? `триольных групп — ${preview.triplet_count}` : `1/${preview.subdivision}`}{preview.local_clock&&' · учтены отклонения темпа'}{!!preview.pickup_eighths&&` · затакт ${preview.pickup_eighths}/8`}</span>
       <span>Начало в записи {seconds(phraseStart(preview))} с{preview.excluded_count>0&&` · пропущено наблюдений: ${preview.excluded_count}`}</span>
       {!!preview.leading_silence_us&&preview.leading_silence_us!==phraseStart(preview)&&<span>До первой включённой атаки {seconds(preview.leading_silence_us)} с</span>}
       {preview.timing_metrics&&<span>Среднее округление атак {preview.timing_metrics.onset_mae_ms.toFixed(0)} мс · окончаний {preview.timing_metrics.offset_mae_ms.toFixed(0)} мс</span>}
