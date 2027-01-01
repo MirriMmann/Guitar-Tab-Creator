@@ -710,7 +710,7 @@ def combine(
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.4"
+TRANSCRIPTION_VERSION = "recording-phrase-9.5"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -796,6 +796,24 @@ def recording_phrase(
         supports, recovered, pending = mono_associations(features, model_audio, track, state["fret_count"])
         observations = sorted([*observations, *recovered], key=lambda o: o["onset_us"])
 
+    mixed = False
+    if use_model and not state["score"]["events"]:
+        from .model_audio import recover_spectral_attacks
+
+        additions = recover_spectral_attacks(
+            observations,
+            model_audio,
+            supports,
+            pending,
+            track,
+            state["fret_count"],
+            mode,
+            features,
+        )
+        mixed = any("attack_group" in o for o in additions)
+        if additions:
+            observations = sorted([*observations, *additions], key=lambda o: o["onset_us"])
+
     visual_by_event = {s["event_id"]: s["visual"] for s in fusion["segments"]} if fusion else {}
     automatic = fusion.get("automatic_hand") if fusion else None
     fallback = fusion.get("classical_hand") if fusion else None
@@ -849,7 +867,7 @@ def recording_phrase(
             visual = combined_event_evidence(automatic, video_times, onset, offset, fallback)
         costs = (
             {round(obs["midi"]): 0.0}
-            if simultaneous
+            if simultaneous or (obs.get("attack_evidence") or {}).get("kind") == "spectral_attack"
             else measured_pitch_costs(state, group, obs, matched or {"pitch_status": "alternatives"}, window)
         )
         if model_pitch and model_pitch["association"] == "measured_alternative":
@@ -901,7 +919,7 @@ def recording_phrase(
                 "candidates": options,
             }
         )
-    paths = search_paths(segments, cancel, width=96 if polyphonic else 24)
+    paths = search_paths(segments, cancel, width=96 if polyphonic or mixed else 24)
     notes = []
     selected_path = [
         segment["candidates"][step["candidate_index"]]
@@ -999,7 +1017,7 @@ def recording_phrase(
         "analysis_start_us": start_us,
         "analysis_end_us": end_us,
         "excluded": sorted(excluded, key=lambda e: e["onset_us"]),
-        "recognition": "polyphonic" if polyphonic else "monophonic",
+        "recognition": "polyphonic" if polyphonic or mixed else "monophonic",
     }
 
 
@@ -1112,7 +1130,14 @@ def phrase_note_review(segments, path, index):
     supporting = segment.get("model_pitch") or {}
     attack = segment.get("attack_evidence") or {}
     corroborated = (
-        supporting.get("association") == "agrees"
+        (
+            supporting.get("association") == "agrees"
+            or (
+                supporting.get("association") == "spectral_attack"
+                and attack.get("renewed", 0) >= 3
+                and attack.get("pitch_consensus", 0) >= 0.8
+            )
+        )
         and supporting.get("onset_activation", 0) >= 0.5
         and supporting.get("activation", 0) >= 0.3
         and attack.get("periodicity", 0) >= 0.8

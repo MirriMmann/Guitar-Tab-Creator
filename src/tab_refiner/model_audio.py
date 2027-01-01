@@ -1,11 +1,13 @@
 """Associate model pitch evidence with measured attacks, including simultaneous notes."""
 
+from bisect import bisect_left, bisect_right
 from itertools import pairwise
 
 import numpy as np
 from scipy.signal import find_peaks
 
 from .note_gaps import independent_attack
+from .spectral_attacks import mark_spectral_attacks
 
 MATCH_US = 50_000
 STRUM_US = 75_000
@@ -110,6 +112,7 @@ def summarize_model(pcm, activations, profiles, features, *, time_scale=1.0, pit
             )
     events.sort(key=lambda e: (e["onset_us"], e["midi"]))
 
+    mark_spectral_attacks(pcm, features, events, time_scale, pitch_scale, cancel)
     groups = attack_times(features)
     attacks = []
     for i, group in enumerate(groups):
@@ -404,3 +407,124 @@ def chord_observations(features, report, track, fret_count):
                 }
             )
     return observations
+
+
+def independent_pitches(cluster):
+    """Keep independent voices, suppressing another decode of the same string or its partials."""
+    chosen = []
+    for event in sorted(cluster, key=lambda e: (e["midi"], -e["activation"])):
+        if any(event["midi"] - lower["midi"] in (0, 1, 12, 19, 24, 28, 31) for lower in chosen):
+            continue
+        chosen.append(event)
+    return chosen
+
+
+def pitch_support(frames, times, event):
+    """Recheck the independent pitch track before clearing any review flag."""
+    t = event["onset_us"]
+    stop = min(event["offset_us"], t + 200_000)
+    window = frames[bisect_left(times, t + 20_000) : bisect_left(times, stop)]
+    valid = [f for f in window if f["midi"] is not None]
+    matching = [f for f in valid if abs(f["midi"] - event["midi"]) <= 0.5]
+    if len(matching) < 5:
+        return {}
+    return {
+        "pitch_window_coverage": len(matching) / len(window),
+        "pitch_consensus": len(matching) / len(valid),
+        "periodicity": float(np.median([f["periodicity"] for f in matching])),
+    }
+
+
+def downweight_weak_voices(observations, clusters):
+    # In a dense chord, weak activations with no decoded onset often
+    # belong to an overtone of a string that did attack.
+    confirmed = {e["model_id"] for cluster in clusters for e in cluster}
+    strong_groups = {
+        o["attack_group"]
+        for o in observations
+        if "attack_group" in o
+        and o["model_evidence"]["confidence"] == "strong"
+        and confirmed.intersection(o["model_evidence"]["model_ids"])
+    }
+    for obs in observations:
+        if obs.get("attack_group") not in strong_groups:
+            continue
+        candidate = obs["model_evidence"]
+        if (
+            candidate["confidence"] in ("weak", "weak_harmonic")
+            and not candidate["model_ids"]
+            and not candidate.get("repeated_support")
+        ):
+            obs["model_evidence"] = {**candidate, "confidence": "spectral"}
+
+
+def recover_spectral_attacks(observations, report, supports, pending, track, fret_count, mode, features):
+    """Fill isolated gaps in the first draft and update its local supports and queue."""
+
+    for identity, match in list(supports.items()):
+        if match["association"] == "measured_alternative" and identity in match.get("lower_series", ()):
+            supports[identity] = {**match, "association": "harmonic_conflict"}
+
+    times = sorted(o["onset_us"] for o in observations)
+    clusters = []
+    for event in report["events"]:
+        if "spectral_attack" not in event or not is_playable(event["midi"], track, fret_count):
+            continue
+        t = event["onset_us"]
+        if not clusters or t - clusters[-1][0]["onset_us"] > STRUM_US:
+            clusters.append([])
+        clusters[-1].append(event)
+
+    if not clusters:
+        return []
+
+    downweight_weak_voices(observations, clusters)
+    index = next_observation_id(observations + pending + features["observations"])
+    frames = features["frames"]
+    frame_times = [f["time_us"] for f in frames]
+    additions = []
+    for cluster in clusters:
+        t = cluster[0]["onset_us"]
+        last = cluster[-1]["onset_us"]
+        if bisect_left(times, t - 100_000) != bisect_right(times, last + 100_000):
+            continue
+        chosen = independent_pitches(cluster)
+        if len(chosen) > len(track["tuning"]) or (mode == "mono" and len(chosen) > 1):
+            continue
+        group_id = f"spectral-{index}"
+        for event in chosen:
+            identity = f"obs-{index}"
+            index += 1
+            attack = {
+                "status": "ambiguous",
+                "kind": "spectral_attack",
+                "onset_us": t,
+                **event["spectral_attack"],
+            }
+            obs = {
+                "id": identity,
+                "onset_us": t,
+                "offset_us": event["offset_us"],
+                "midi": event["midi"],
+                "periodicity": 0.0,
+                "frames": 0,
+                "alternatives": [],
+                "attack_evidence": attack,
+            }
+            if len(chosen) == 1:
+                attack.update(pitch_support(frames, frame_times, event))
+                supports[identity] = {**event, "association": "spectral_attack"}
+            else:
+                obs["attack_group"] = group_id
+                obs["model_evidence"] = {
+                    "confidence": "weak",
+                    "harmonic_overlap": False,
+                    "model_ids": [event["model_id"]],
+                    "note_activation": event["activation"],
+                    "onset_activation": event["onset_activation"],
+                    "midi": event["midi"],
+                    "fundamental_peak": attack["fundamental_peak"],
+                }
+            additions.append(obs)
+        pending[:] = [o for o in pending if abs(o["onset_us"] - t) > STRUM_US]
+    return additions
