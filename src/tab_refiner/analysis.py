@@ -143,8 +143,6 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
     requires_polyphonic = (
         recognition == "chords" or (recognition == "auto" and chord_draft)
     ) and not polyphonic
-    if polyphonic and recognition != "chords" and chord_draft:
-        config = config.model_copy(update={"recognition": "chords"})
     progress("alignment", "Сопоставление последовательностей с черновиком", 0, None)
     if polyphonic or chord_draft:
         comparison = chord_comparison(

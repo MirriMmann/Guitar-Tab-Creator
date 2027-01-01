@@ -376,12 +376,26 @@ def chord_comparison(state, features, model_audio, config, start_us, end_us, can
             operation = int(np.argmin(choices))
             costs[i, j], back[i, j] = choices[operation], operation
     priors = {}
+    measured_priors = {}
+    locked_attacks = []
+    classical = {g["id"]: g["classical_id"] for g in model_audio["attacks"]} if model_audio else {}
+    measured = {o["id"]: round(o["midi"]) for o in features["observations"]}
     i, j = n, m
     matched = 0
     while i or j:
         operation = back[i, j]
         if operation == 0:
             expected = written[i - 1]
+            # A mixed draft can use the measured solo path at this attack.
+            # Carry the GP prior only for an identical measured pitch.
+            attack_id = heard[j - 1][0]["attack_group"]
+            if any(m.get("locked_fields") for g in expected for m in g["members"]):
+                locked_attacks.append(attack_id)
+            identity = classical.get(attack_id)
+            for g in expected:
+                if measured.get(identity) == g["base_midi"]:
+                    measured_priors[identity] = g["id"]
+                    break
             available = {g["id"]: g for g in expected}
             for observed in heard[j - 1]:
                 match = next((g for g in available.values() if g["base_midi"] == observed["midi"]), None)
@@ -399,6 +413,9 @@ def chord_comparison(state, features, model_audio, config, start_us, end_us, can
         "proposals": [],
         "matches": [],
         "polyphonic_priors": priors,
+        "measured_priors": measured_priors,
+        "locked_attacks": locked_attacks,
+        "all_chords": bool(written) and all(len(chord) > 1 for chord in written),
         "alignment": {
             "algorithm": "chord-order-9.1",
             "mode": config.alignment,

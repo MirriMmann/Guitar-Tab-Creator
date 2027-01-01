@@ -6,12 +6,14 @@ from itertools import pairwise
 import numpy as np
 from scipy.signal import find_peaks
 
+from .joint_voices import measure
 from .note_gaps import independent_attack
 from .spectral_attacks import mark_spectral_attacks
 
 MATCH_US = 50_000
 STRUM_US = 75_000
 MIN_NOTE_US = 60_000
+CHORD_POOL = 12
 STRONG_NOTE = 0.25
 WEAK_NOTE = 0.13
 
@@ -185,6 +187,9 @@ def summarize_model(pcm, activations, profiles, features, *, time_scale=1.0, pit
         attacks.append(
             {
                 "id": f"attack-{i}",
+                "voices": measure(
+                    pcm, times, note, onset, source_time, next_time, candidates, events, shift, master
+                ),
                 "onset_us": start,
                 "transient": group["transient"],
                 "classical_id": group["observation"]["id"] if group["observation"] is not None else None,
@@ -378,6 +383,27 @@ def mono_associations(features, report, track, fret_count):
     return associations, recovered, pending
 
 
+def single_attacks(features, report, track, fret_count):
+    """Keep measured solo attacks on their original path in an otherwise chordal passage."""
+    confirmed = {o["id"] for o in features["observations"] if independent_attack(o)}
+    singles = set()
+    for group in report["attacks"]:
+        if group["classical_id"] not in confirmed:
+            continue
+        strong = [
+            p
+            for p in group["pitches"]
+            if p["confidence"] in ("strong", "weak") and is_playable(p["midi"], track, fret_count)
+        ]
+        if not any(
+            abs(p["midi"] - q["midi"]) >= 3 and abs(p["midi"] - q["midi"]) not in (12, 19, 24, 28, 31, 34, 36)
+            for i, p in enumerate(strong)
+            for q in strong[i + 1 :]
+        ):
+            singles.add(group["id"])
+    return singles
+
+
 def chord_observations(features, report, track, fret_count):
     """Measured attack groups with model-supported simultaneous pitch hypotheses."""
     index = next_observation_id(features["observations"])
@@ -389,7 +415,7 @@ def chord_observations(features, report, track, fret_count):
             continue
         # Retain weaker measured/model-supported pitches for review and bounded
         # chord selection. They never become YIN observations or confirmations.
-        for p in pitches[:12]:
+        for p in pitches[:CHORD_POOL]:
             identity = f"obs-{index}"
             index += 1
             observations.append(

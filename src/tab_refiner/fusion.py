@@ -719,7 +719,7 @@ def combine(
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.7"
+TRANSCRIPTION_VERSION = "recording-phrase-9.8"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -788,11 +788,27 @@ def recording_phrase(
     mode = getattr(config, "recognition", "auto")
     use_model = model_audio is not None and model_audio.get("status") == "ready"
     polyphonic = use_model and (
-        mode == "chords" or (mode == "auto" and model_polyphonic(model_audio, track, state["fret_count"]))
+        mode == "chords"
+        or (
+            mode == "auto"
+            and (
+                comparison.get("all_chords", False)
+                or model_polyphonic(model_audio, track, state["fret_count"])
+            )
+        )
     )
     supports, pending = {}, []
     if polyphonic:
         observations = chord_observations(features, model_audio, track, state["fret_count"])
+        if mode == "auto":
+            from .model_audio import single_attacks
+
+            singles = single_attacks(features, model_audio, track, state["fret_count"])
+            # Keep the original observation identity when GP alignment has already
+            # assigned a prior (including any locked fields).
+            priors = comparison.get("polyphonic_priors", {})
+            singles.difference_update(o["attack_group"] for o in observations if o["id"] in priors)
+            observations = [o for o in observations if o["attack_group"] not in singles]
         # Preserve independently supported single attacks in mixed passages,
         # including attacks too short for the polyphonic model.
         represented_groups = {o["attack_group"] for o in observations}
@@ -859,7 +875,7 @@ def recording_phrase(
             if simultaneous
             else groups[matched["event_id"]]
             if matched
-            else None
+            else groups.get(comparison.get("measured_priors", {}).get(identity))
         )
         provisional_source = source is None or all(
             member["id"] in provisional for member in source["members"]
@@ -1028,6 +1044,20 @@ def recording_phrase(
     from .recording_tempo import measured_accents
 
     locked = {g["id"] for g in groups.values() if any(m.get("locked_fields") for m in g["members"])}
+    if use_model and mode != "mono":
+        from .joint_voices import refine_groups
+
+        if refine_groups(
+            notes,
+            excluded,
+            model_audio,
+            state,
+            track,
+            locked,
+            cancel,
+            locked_attacks=set(comparison.get("locked_attacks", ())),
+        ):
+            mixed = True
 
     return {
         "algorithm": TRANSCRIPTION_VERSION,

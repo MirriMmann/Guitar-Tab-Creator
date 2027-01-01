@@ -179,7 +179,9 @@ def asset_audio_model(source, asset, features, config, start_us, end_us, cancel,
     source_start = max(0.0, (start_us - offset) / scale / 1e6)
     source_end = min(asset["duration_us"] / 1e6, (end_us - offset) / scale / 1e6)
     pitch_scale = 1 / scale if config.speed_pitch == "changed" else 1.0
-    key = cache_key(MODEL_EVIDENCE_VERSION, "spectral-attacks-v1", AUDIO_MODEL_SHA, features["cache_key"])
+    key = cache_key(
+        MODEL_EVIDENCE_VERSION, "spectral-attacks-joint-v2", AUDIO_MODEL_SHA, features["cache_key"]
+    )
     path = source.parent / "model-evidence-cache" / f"audio-{key}.json"
     result = cached_report(path, key, AUDIO_MODEL_SHA, ("events", "attacks"))
     if result is not None:
