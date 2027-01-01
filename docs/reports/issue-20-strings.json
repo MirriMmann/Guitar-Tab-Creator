@@ -1,0 +1,972 @@
+{
+  "engine": "a5f0956",
+  "comparison": "fixed_audio_pitches",
+  "no_profile_identical_to_base": [
+    "relative",
+    "profile",
+    "permuted"
+  ],
+  "labelled": {
+    "first": {
+      "windows": {
+        "usable": 2
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 0.0,
+      "rerank_cpu_ms": 0.781,
+      "source_sha256": "14fb48633805bc2aa1e5390bd5a5d007c6136cfb5bbb06e0f4e1f318e2cc71da",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 2,
+          "labelled_positions": 2,
+          "correct_pitches": 2,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 2,
+          "labelled_positions": 2,
+          "correct_pitches": 2,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 2,
+          "position_errors": 0,
+          "usable_matches": 2,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 1
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 2,
+          "labelled_positions": 2,
+          "correct_pitches": 2,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 2,
+          "labelled_positions": 2,
+          "correct_pitches": 2,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 2,
+          "position_errors": 0,
+          "usable_matches": 2,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 1
+        }
+      }
+    },
+    "second": {
+      "windows": {
+        "usable": 11
+      },
+      "evidence": {
+        "links": 5,
+        "repeats": 5,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 62.5,
+      "rerank_cpu_ms": 5.469,
+      "source_sha256": "76f972d04c6ccbf8ecacd80d06d00a81a1caf0a91af94b6c0fa26012854b0b32",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 11,
+          "labelled_positions": 11,
+          "correct_pitches": 11,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 11,
+          "labelled_positions": 11,
+          "correct_pitches": 11,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 11,
+          "position_errors": 0,
+          "usable_matches": 11,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 1,
+          "same_string": 13,
+          "same_string_similar": 12
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 11,
+          "labelled_positions": 11,
+          "correct_pitches": 11,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 11,
+          "labelled_positions": 11,
+          "correct_pitches": 11,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 11,
+          "position_errors": 0,
+          "usable_matches": 11,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 1,
+          "same_string": 13,
+          "same_string_similar": 12
+        }
+      }
+    },
+    "third": {
+      "windows": {
+        "mixed": 10,
+        "unstable": 5,
+        "pitch_motion": 8,
+        "usable": 6,
+        "short": 6
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 2,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 109.38,
+      "rerank_cpu_ms": 3.906,
+      "source_sha256": "cdc50ab46c709b650ad56c4c9841c39149c0ea6cb9f0eabba34f457e7a5f0976",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 19,
+          "labelled_positions": 35,
+          "correct_pitches": 35,
+          "wrong_predictions_outside_queue": 12,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 18,
+          "labelled_positions": 35,
+          "correct_pitches": 35,
+          "wrong_predictions_outside_queue": 13,
+          "fixed": 0,
+          "spoiled": 1,
+          "changed": 1
+        },
+        "opportunities": {
+          "isolated_matches": 35,
+          "position_errors": 16,
+          "usable_matches": 6,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 0,
+          "same_string": 10,
+          "same_string_similar": 3
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 30,
+          "labelled_positions": 35,
+          "correct_pitches": 35,
+          "wrong_predictions_outside_queue": 4,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 30,
+          "labelled_positions": 35,
+          "correct_pitches": 35,
+          "wrong_predictions_outside_queue": 4,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 35,
+          "position_errors": 5,
+          "usable_matches": 6,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 0,
+          "same_string": 10,
+          "same_string_similar": 3
+        }
+      }
+    },
+    "four": {
+      "windows": {
+        "unstable": 4,
+        "usable": 15,
+        "pitch_motion": 4,
+        "mixed": 2
+      },
+      "evidence": {
+        "links": 1,
+        "repeats": 5,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 109.38,
+      "rerank_cpu_ms": 5.469,
+      "source_sha256": "ba7e9232dd3c097c6abe1a377a9e1c1ab91350fe41edbe656f426a49d3bc0294",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 23,
+          "labelled_positions": 24,
+          "correct_pitches": 25,
+          "wrong_predictions_outside_queue": 1,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 22,
+          "labelled_positions": 24,
+          "correct_pitches": 25,
+          "wrong_predictions_outside_queue": 2,
+          "fixed": 0,
+          "spoiled": 1,
+          "changed": 1
+        },
+        "opportunities": {
+          "isolated_matches": 24,
+          "position_errors": 1,
+          "usable_matches": 15,
+          "usable_errors": 1,
+          "usable_adjacent_errors": 1,
+          "usable_open": 1,
+          "same_string": 9,
+          "same_string_similar": 7
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 23,
+          "labelled_positions": 24,
+          "correct_pitches": 25,
+          "wrong_predictions_outside_queue": 1,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 23,
+          "labelled_positions": 24,
+          "correct_pitches": 25,
+          "wrong_predictions_outside_queue": 1,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 24,
+          "position_errors": 1,
+          "usable_matches": 15,
+          "usable_errors": 1,
+          "usable_adjacent_errors": 1,
+          "usable_open": 1,
+          "same_string": 9,
+          "same_string_similar": 7
+        }
+      }
+    },
+    "bass-pick": {
+      "windows": {
+        "short": 10,
+        "unstable": 4,
+        "pitch_motion": 4,
+        "usable": 1,
+        "few_partials": 1
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 31.25,
+      "rerank_cpu_ms": 1.562,
+      "source_sha256": "7c539ea8cd3ccee2aab1ca0d3c712b117c593f6ba1281c69ae108eefe4555a05",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 0,
+          "labelled_positions": 18,
+          "correct_pitches": 15,
+          "wrong_predictions_outside_queue": 16,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 0,
+          "labelled_positions": 18,
+          "correct_pitches": 15,
+          "wrong_predictions_outside_queue": 16,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 15,
+          "position_errors": 15,
+          "usable_matches": 1,
+          "usable_errors": 1,
+          "usable_adjacent_errors": 0,
+          "usable_open": 0
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 15,
+          "labelled_positions": 18,
+          "correct_pitches": 15,
+          "wrong_predictions_outside_queue": 2,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 15,
+          "labelled_positions": 18,
+          "correct_pitches": 15,
+          "wrong_predictions_outside_queue": 2,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 15,
+          "position_errors": 0,
+          "usable_matches": 1,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 0
+        }
+      }
+    },
+    "bass-finger": {
+      "windows": {
+        "pitch_motion": 2,
+        "short": 5,
+        "unstable": 4,
+        "usable": 1,
+        "mixed": 1
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 15.62,
+      "rerank_cpu_ms": 1.562,
+      "source_sha256": "6502a0baba67abc43d720579c96e09bab9371d211acf6d2e46c7ec851ec8c944",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 0,
+          "labelled_positions": 0,
+          "correct_pitches": 8,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 0,
+          "labelled_positions": 0,
+          "correct_pitches": 8,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {}
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 0,
+          "labelled_positions": 0,
+          "correct_pitches": 8,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 0,
+          "labelled_positions": 0,
+          "correct_pitches": 8,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {}
+      }
+    },
+    "seven": {
+      "windows": {
+        "usable": 7,
+        "unstable": 10,
+        "mixed": 9,
+        "short": 1,
+        "few_partials": 4,
+        "pitch_motion": 1
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 93.75,
+      "rerank_cpu_ms": 3.906,
+      "source_sha256": "19ed68ddd545f996072b2b289998a9874179985ff6080d0cdf7a959fcf47d52e",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 9,
+          "labelled_positions": 32,
+          "correct_pitches": 32,
+          "wrong_predictions_outside_queue": 21,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 9,
+          "labelled_positions": 32,
+          "correct_pitches": 32,
+          "wrong_predictions_outside_queue": 21,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 32,
+          "position_errors": 23,
+          "usable_matches": 7,
+          "usable_errors": 4,
+          "usable_adjacent_errors": 3,
+          "usable_open": 0,
+          "different_string": 4,
+          "different_string_similar": 0,
+          "same_string": 2,
+          "same_string_similar": 2
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 32,
+          "labelled_positions": 32,
+          "correct_pitches": 32,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 32,
+          "labelled_positions": 32,
+          "correct_pitches": 32,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 32,
+          "position_errors": 0,
+          "usable_matches": 7,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 0,
+          "different_string": 4,
+          "different_string_similar": 0,
+          "same_string": 2,
+          "same_string_similar": 2
+        }
+      }
+    },
+    "bass-three": {
+      "windows": {
+        "pitch_motion": 2,
+        "unstable": 2,
+        "mixed": 1,
+        "usable": 2,
+        "short": 2
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 15.62,
+      "rerank_cpu_ms": 0.781,
+      "source_sha256": "648d1474fe393cb76003e0bd5f97921e987ce2b8aa189121e052259b2eaa897b",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 8,
+          "labelled_positions": 10,
+          "correct_pitches": 9,
+          "wrong_predictions_outside_queue": 1,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 8,
+          "labelled_positions": 10,
+          "correct_pitches": 9,
+          "wrong_predictions_outside_queue": 1,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 8,
+          "position_errors": 1,
+          "usable_matches": 1,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 0
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 9,
+          "labelled_positions": 10,
+          "correct_pitches": 9,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 9,
+          "labelled_positions": 10,
+          "correct_pitches": 9,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 8,
+          "position_errors": 0,
+          "usable_matches": 1,
+          "usable_errors": 0,
+          "usable_adjacent_errors": 0,
+          "usable_open": 0
+        }
+      }
+    },
+    "bass-two": {
+      "windows": {
+        "short": 28,
+        "mixed": 2,
+        "unstable": 1,
+        "few_partials": 1,
+        "pitch_motion": 1
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 1,
+      "features_cpu_ms": 15.62,
+      "rerank_cpu_ms": 3.125,
+      "source_sha256": "399b0be1dd458330b1372f01b730c98fbd92b045d5557fdc509dfce8671ec00f",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 21,
+          "labelled_positions": 33,
+          "correct_pitches": 29,
+          "wrong_predictions_outside_queue": 6,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 21,
+          "labelled_positions": 33,
+          "correct_pitches": 29,
+          "wrong_predictions_outside_queue": 6,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 29,
+          "position_errors": 8
+        }
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 29,
+          "labelled_positions": 33,
+          "correct_pitches": 29,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 29,
+          "labelled_positions": 33,
+          "correct_pitches": 29,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {
+          "isolated_matches": 29,
+          "position_errors": 0
+        }
+      }
+    },
+    "five": {
+      "windows": {
+        "group": 38
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 0.0,
+      "rerank_cpu_ms": 2.344,
+      "source_sha256": "e272fdc2a2fd08cb3b3a0fa1a5b7d463f53d05c2caa57425e0ad82676ce4061e",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 38,
+          "labelled_positions": 42,
+          "correct_pitches": 38,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 38,
+          "labelled_positions": 42,
+          "correct_pitches": 38,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {}
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 38,
+          "labelled_positions": 42,
+          "correct_pitches": 38,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 38,
+          "labelled_positions": 42,
+          "correct_pitches": 38,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {}
+      }
+    },
+    "six": {
+      "windows": {
+        "group": 6
+      },
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      },
+      "frozen_pitch_conflicts": 0,
+      "features_cpu_ms": 0.0,
+      "rerank_cpu_ms": 0.0,
+      "source_sha256": "f8bcd80fb0ebcd6930d5bb1c598c3aed1d602eae3f8448d587a4278ce64b7f1d",
+      "calibrated": false,
+      "sound": {
+        "base": {
+          "correct_pairs": 6,
+          "labelled_positions": 8,
+          "correct_pitches": 6,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 6,
+          "labelled_positions": 8,
+          "correct_pitches": 6,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {}
+      },
+      "video": {
+        "base": {
+          "correct_pairs": 6,
+          "labelled_positions": 8,
+          "correct_pitches": 6,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "repeats": {
+          "correct_pairs": 6,
+          "labelled_positions": 8,
+          "correct_pitches": 6,
+          "wrong_predictions_outside_queue": 0,
+          "fixed": 0,
+          "spoiled": 0,
+          "changed": 0
+        },
+        "opportunities": {}
+      }
+    }
+  },
+  "unlabelled": {
+    "eight": {
+      "windows": {
+        "short": 27,
+        "mixed": 17,
+        "pitch_motion": 6,
+        "unstable": 3,
+        "few_partials": 1
+      },
+      "source_sha256": "33fd375935c2418e9237635232d3b2076aa6049319c430a53c884e8ea6d934ee",
+      "sound": {
+        "relative": 0,
+        "repeats": 0
+      },
+      "video": {
+        "relative": 0,
+        "repeats": 0
+      },
+      "cpu_ms": 125.0,
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      }
+    },
+    "nine": {
+      "windows": {
+        "usable": 10,
+        "mixed": 6,
+        "short": 26,
+        "unstable": 5,
+        "pitch_motion": 1
+      },
+      "source_sha256": "701aa395b784ff98369900b027c9d750e462a331f289b2cd40644a39fa5c0b55",
+      "sound": {
+        "relative": 0,
+        "repeats": 1
+      },
+      "video": {
+        "relative": 0,
+        "repeats": 0
+      },
+      "cpu_ms": 109.38,
+      "evidence": {
+        "links": 1,
+        "repeats": 1,
+        "profile": 0,
+        "permuted": 0
+      }
+    },
+    "ten": {
+      "windows": {
+        "short": 14,
+        "mixed": 11,
+        "usable": 2,
+        "unstable": 3
+      },
+      "source_sha256": "604ef112f83924d5cc1f1b6ea89e6f757815b49cd450c8713c090eebdf310c93",
+      "sound": {
+        "relative": 0,
+        "repeats": 0
+      },
+      "video": {
+        "relative": 0,
+        "repeats": 0
+      },
+      "cpu_ms": 46.88,
+      "evidence": {
+        "links": 0,
+        "repeats": 0,
+        "profile": 0,
+        "permuted": 0
+      }
+    }
+  },
+  "synthetic": {
+    "guitar": {
+      "probes": 44,
+      "decisive": 44,
+      "base": 8,
+      "base_spoiled": 0,
+      "relative": 8,
+      "relative_spoiled": 0,
+      "repeats": 8,
+      "repeats_spoiled": 0,
+      "profile": 44,
+      "profile_spoiled": 0,
+      "open_total": 4,
+      "open_correct": 4,
+      "permuted": 0,
+      "permuted_spoiled": 8,
+      "shift_probes": 44,
+      "shift_decisive": 9,
+      "shift_base": 8,
+      "shift_base_spoiled": 0,
+      "shift_relative": 8,
+      "shift_relative_spoiled": 0,
+      "shift_repeats": 8,
+      "shift_repeats_spoiled": 0,
+      "shift_profile": 8,
+      "shift_profile_spoiled": 0,
+      "shift_open_total": 4,
+      "shift_open_correct": 1,
+      "shift_permuted": 17,
+      "shift_permuted_spoiled": 0,
+      "cpu_ms": 1906.25
+    },
+    "bass-pick": {
+      "probes": 32,
+      "decisive": 32,
+      "base": 8,
+      "base_spoiled": 0,
+      "relative": 8,
+      "relative_spoiled": 0,
+      "repeats": 8,
+      "repeats_spoiled": 0,
+      "profile": 32,
+      "profile_spoiled": 0,
+      "open_total": 4,
+      "open_correct": 4,
+      "permuted": 0,
+      "permuted_spoiled": 8,
+      "shift_probes": 32,
+      "shift_decisive": 0,
+      "shift_base": 8,
+      "shift_base_spoiled": 0,
+      "shift_relative": 8,
+      "shift_relative_spoiled": 0,
+      "shift_repeats": 8,
+      "shift_repeats_spoiled": 0,
+      "shift_profile": 8,
+      "shift_profile_spoiled": 0,
+      "shift_open_total": 4,
+      "shift_open_correct": 1,
+      "shift_permuted": 8,
+      "shift_permuted_spoiled": 0,
+      "cpu_ms": 1250.0
+    },
+    "bass-finger": {
+      "probes": 32,
+      "decisive": 32,
+      "base": 8,
+      "base_spoiled": 0,
+      "relative": 8,
+      "relative_spoiled": 0,
+      "repeats": 8,
+      "repeats_spoiled": 0,
+      "profile": 32,
+      "profile_spoiled": 0,
+      "open_total": 4,
+      "open_correct": 4,
+      "permuted": 0,
+      "permuted_spoiled": 8,
+      "shift_probes": 32,
+      "shift_decisive": 0,
+      "shift_base": 8,
+      "shift_base_spoiled": 0,
+      "shift_relative": 8,
+      "shift_relative_spoiled": 0,
+      "shift_repeats": 8,
+      "shift_repeats_spoiled": 0,
+      "shift_profile": 8,
+      "shift_profile_spoiled": 0,
+      "shift_open_total": 4,
+      "shift_open_correct": 1,
+      "shift_permuted": 8,
+      "shift_permuted_spoiled": 0,
+      "cpu_ms": 1296.88
+    }
+  }
+}
