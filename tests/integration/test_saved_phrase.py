@@ -621,3 +621,108 @@ def test_camera_single_anchor_survives_reload_and_opens_as_editable_key(tmp_path
         saved = Calibration.model_validate(state["vision"]["calibrations"][0])
         assert saved.asset_id == state["assets"][0]["id"]
         assert saved.frets == calibration_for(proposal, 8, saved.asset_id, 6)[0].frets
+
+
+def fragment_fixture():
+    from tab_refiner.phrase_paths import fragment_plans
+
+    notes = [note(f"obs-{i}", 64 + i, 1, i, 250000 + i * 500000, 600000 + i * 500000) for i in range(3)]
+    for i, n in enumerate(notes):
+        n.update(
+            cost_components={"audio": 0.0},
+            alternatives=[{"midi": 64 + i, "string": 2, "fret": 5 + i, "cost": 0.0}],
+        )
+    return {
+        "status": "provisional",
+        "notes": notes,
+        "excluded": [],
+        "fragments": fragment_plans(notes, Event()),
+    }
+
+
+def test_fragment_recording_decision_retry_export_and_undo(tmp_path, video_data, monkeypatch):
+    root = tmp_path / "projects"
+    monkeypatch.setattr(
+        api_module,
+        "extract_video_phrase",
+        lambda *_: (fragment_fixture(), {"index": 0, "tuning": [64, 59, 55, 50, 45, 40], "capo": 0}),
+    )
+    with connect(root) as client:
+        preview = ok(
+            client.post(
+                "/api/v1/recording-preview?tuning=standard&bpm=120&name=group.mp4",
+                content=video_data,
+                headers={"Content-Type": "video/mp4"},
+            )
+        )
+        path = f"/api/v1/recording-preview/{preview['preview_id']}"
+        assert preview["fragments"][0]["observation_id"] == "obs-0"
+        body = {
+            "expected_version": preview["version"],
+            "idempotency_key": str(uuid4()),
+            "fragment": 1,
+            "observation_id": "obs-0",
+            "fragment_indices": [0, 2],
+        }
+        revised = ok(client.post(path, json=body))
+        assert ok(client.post(path, json=body))["version"] == revised["version"]
+        assert client.post(path, json={**body, "fragment_indices": [1]}).status_code == 409
+        assert revised["anchors"] == preview["anchors"]
+        assert attacks(import_gp(base64.b64decode(revised["gp_base64"])), 0) == [
+            (64, 2, 5),
+            (65, 1, 1),
+            (66, 2, 7),
+        ]
+    with connect(root) as client:
+        saved = ok(client.get(path))
+        assert saved["fragment_decisions"] == {"obs-0": 1}
+        restored = ok(
+            client.post(
+                path,
+                json={
+                    "expected_version": saved["version"],
+                    "idempotency_key": str(uuid4()),
+                    "fragment": -1,
+                    "observation_id": "obs-0",
+                },
+            )
+        )
+        assert restored["choices"] == [] and not restored.get("fragment_decisions")
+        assert attacks(import_gp(base64.b64decode(restored["gp_base64"])), 0) == [
+            (64, 1, 0),
+            (65, 1, 1),
+            (66, 1, 2),
+        ]
+
+
+def test_fragment_project_one_revision_and_undo(tmp_path, project_gp):
+    with connect(tmp_path / "projects") as client:
+        project = create(client, project_gp)
+        fixture = fragment_fixture()
+        route, analysis_id = save_analysis(client, project, fixture["notes"])
+        store = client.app.state.projects
+        path = analysis_path(store.directory(project["id"]), analysis_id)
+        data = json.loads(path.read_text(encoding="utf8"))
+        data["transcription"]["fragments"] = fixture["fragments"]
+        path.write_text(json.dumps(data), encoding="utf8")
+        before = ok(client.get(route))
+        revised = ok(
+            client.post(
+                route,
+                json={
+                    "observation_id": "obs-0",
+                    "fragment": 1,
+                    "expected_revision": project["revision"],
+                    "idempotency_key": str(uuid4()),
+                },
+            )
+        )
+        assert revised["project_revision"] == project["revision"] + 1 and len(revised["choices"]) == 3
+        assert revised["can_apply"], revised["apply_error"]
+        assert attacks(import_gp(base64.b64decode(revised["gp_base64"])), 0) == [
+            (64, 2, 5),
+            (65, 2, 6),
+            (66, 2, 7),
+        ]
+        ok(command(client, revised["project"], "undo"))
+        assert ok(client.get(route))["version"] == before["version"]

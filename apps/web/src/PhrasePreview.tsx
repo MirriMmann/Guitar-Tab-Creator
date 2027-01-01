@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
+import {FragmentReview,type Fragment} from './FragmentReview';
 import {Score,type TabApi} from './Score';
 import {API,api,jsonPost,pitch,seconds,timeBeat,type Project,type RecognitionModels,type Meter} from './types';
 
 type Position={midi:number;string:number;fret:number};
 export type PhraseChoice=Position&{observation_id:string};
-export type PhraseDecision={observation_id:string;choice:Position|null;omit?:boolean};
+export type PhraseDecision={observation_id:string;choice:Position|null;omit?:boolean;fragment?:number;fragment_indices?:number[]};
 export type PhrasePoint={
   observation_id:string; onset_us:number; offset_us:number; selected:Position|null;
   reasons:('pitch'|'hand_position'|'missing'|'model_weak')[]; alternatives:Position[];
@@ -21,6 +22,7 @@ export type PhrasePreviewData={
   requested_rhythm?:RhythmSelection;rhythm_editable?:boolean;
   excluded_summary?:Record<string,number>;duration_shortened_count?:number;
   anchors:Project['anchors'];addresses:Record<string,number>;event_timing?:Record<string,{onset_us:number;offset_us:number}>;review_points:PhrasePoint[];
+  fragments?:Fragment[];fragment_decisions?:Record<string,number>;
   version:string;reviewed:string[];choices:PhraseChoice[];omitted?:string[];project_revision?:number;project?:Project;
   start_us:number;end_us:number;track_index:number;tempo:Project['score']['tempo'];
   can_apply?:boolean;apply_error?:string|null;replaced_count?:number;target_track?:string;
@@ -133,7 +135,7 @@ const reasonLabels={pitch:'Высота неоднозначна',hand_position:
 
 export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
   preview:PhrasePreviewData;onSeek:(time:number)=>void;
-  onListen:(point:PhrasePoint)=>void;onChange:(decision:PhraseDecision)=>Promise<void>;disabled?:boolean;
+  onListen:(point:PhrasePoint|Fragment)=>void;onChange:(decision:PhraseDecision)=>Promise<void>;disabled?:boolean;
 }){
   const reviewed=preview.reviewed||[],choices=preview.choices||[];
   const savingRef=useRef(false);
@@ -153,15 +155,16 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
   const choose=(next:PhrasePoint)=>{
     setCurrent(next.observation_id);setSelected('');setError('');onSeek(next.onset_us/1e6);
   };
-  const decide=async(alternative?:Position,omit=false)=>{
-    if(!point||locked||savingRef.current)return;
+  const submit=async(decision:PhraseDecision)=>{
+    if(locked||savingRef.current)return;
     savingRef.current=true;setSaving(true);setError('');
     try{
-      await onChange({observation_id:point.observation_id,choice:alternative||null,...(omit?{omit:true}:{})});
+      await onChange(decision);
       setSelected('');
     }catch(e){setError((e as Error).message);}
     finally{savingRef.current=false;setSaving(false);}
   };
+  const decide=(alternative?:Position,omit=false)=>submit({observation_id:point.observation_id,choice:alternative||null,...(omit?{omit:true}:{})});
   return <section className="phraseReview" aria-label="Спорные места партии">
     <div className="phraseReviewHeading">
       <strong>Спорные места</strong>
@@ -192,6 +195,8 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
           onClick={()=>void decide()}>{isOmitted?'Вернуть ноту':adjustment?'Вернуть исходный вариант':point.selected?'Оставить вариант':'Отметить просмотренным'}</button>
       </div>
     </>}
+    <FragmentReview preview={preview} locked={locked} listen={onListen}
+      save={(observation_id,fragment,fragment_indices)=>void submit({observation_id,choice:null,fragment,fragment_indices})}/>
     {!!preview.excluded_count&&<small>Вне табулатуры осталось наблюдений: {preview.excluded_count}. Их можно сверить по исходной записи.</small>}
     {!!preview.excluded_summary&&Object.keys(preview.excluded_summary).length>0&&<small>Причины исключений · {Object.entries(preview.excluded_summary).map(([reason,count])=>`${exclusionLabels[reason]??reason} (${count})`).join(' · ')}</small>}
     {saving&&<small role="status">Обновляем табулатуру…</small>}
@@ -331,6 +336,12 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     }catch(e){
       try{
         const saved=await api<VideoResult>(path);setResult(saved);
+        if(saved.status==='prepared'&&decision.fragment!==undefined&&Number(saved.version)===Number(preview.version)+1){
+          const actual=saved.fragment_decisions?.[decision.observation_id]??-1;
+          const group=saved.fragments?.find(g=>g.observation_id===decision.observation_id);
+          if(group&&actual===decision.fragment&&group.original.every((n,i)=>
+            saved.choices.some(c=>c.observation_id===n.observation_id)===(actual>0&&(decision.fragment_indices?.includes(i)??true))))return;
+        }
         if(saved.status==='prepared'&&saved.reviewed.includes(decision.observation_id)){
           const choice=saved.choices.find(c=>c.observation_id===decision.observation_id);
           const omitted=!!saved.omitted?.includes(decision.observation_id);
@@ -344,7 +355,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     excerptEnd.current=null;
     if(player.current){player.current.currentTime=t;setTime(t);}
   };
-  const listen=(point:PhrasePoint)=>{
+  const listen=(point:PhrasePoint|Fragment)=>{
     if(!player.current)return;
     seek(Math.max(0,point.onset_us/1e6-.18));excerptEnd.current=point.offset_us/1e6+.12;
     void player.current.play().catch(e=>setError((e as Error).message));

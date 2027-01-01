@@ -466,7 +466,7 @@ def transition(previous, current, elapsed_us):
     )
 
 
-def search_paths(segments, cancel, width=24, keep=3):
+def search_paths(segments, cancel, width=24, keep=3, *, fragment_cost=None):
     """Bounded beam, persistent back-pointers (no quadratic prefix copying)."""
     beam = [(0.0, None)]
     for index, segment in enumerate(segments):
@@ -500,6 +500,15 @@ def search_paths(segments, cancel, width=24, keep=3):
                     travel = 0.16 * (after - before)
                 else:
                     travel = transition(node["candidate"] if node else None, candidate, elapsed)
+                if fragment_cost is not None and index:
+                    previous = node["candidate"]
+                    if (
+                        prior["inside"]
+                        and segment["inside"]
+                        and previous["direction"] != candidate["direction"]
+                    ):
+                        continue
+                    travel += fragment_cost(prior, segment, previous, candidate)
                 expanded.append(
                     (
                         total + candidate["cost"] + travel,
@@ -710,7 +719,7 @@ def combine(
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.5"
+TRANSCRIPTION_VERSION = "recording-phrase-9.6"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -940,7 +949,10 @@ def recording_phrase(
         options = segment["candidates"]
         evidence = {k: v for k, v in segment.items() if k != "candidates"}
         alternatives = [
-            {k: c[k] for k in ("midi", "string", "fret", "cost")}
+            {
+                **{k: c[k] for k in ("midi", "string", "fret", "cost")},
+                "weak": sum(c["components"].get(k, 0) for k in ("visual", "fret_proximity")),
+            }
             for c in sorted(options, key=lambda c: c["cost"])
             if c["kind"] == "note" and c["pitch_source"] == "audio" and c is not selected
         ]
@@ -1007,13 +1019,17 @@ def recording_phrase(
                 "alternatives": alternatives if obs["reviewable"] else [],
             }
         )
+    from .phrase_paths import fragment_plans
     from .recording_tempo import measured_accents
+
+    locked = {g["id"] for g in groups.values() if any(m.get("locked_fields") for m in g["members"])}
 
     return {
         "algorithm": TRANSCRIPTION_VERSION,
         "status": "provisional",
         "notes": notes,
         "rhythm_accents": measured_accents(notes, frames),
+        "fragments": fragment_plans(notes, cancel, locked=locked),
         "analysis_start_us": start_us,
         "analysis_end_us": end_us,
         "excluded": sorted(excluded, key=lambda e: e["onset_us"]),

@@ -346,7 +346,9 @@ class RecordingPreviews:
             raise Conflict("Партия уже открыта в проекте")
         folder, data = self.read(identifier)
         command = request.model_dump(
-            exclude={"idempotency_key"} if request.omit else {"idempotency_key", "omit"}
+            exclude=({"idempotency_key"} if request.omit else {"idempotency_key", "omit"})
+            | ({"fragment"} if request.fragment is None else set())
+            | ({"fragment_indices"} if request.fragment_indices is None else set())
         )
         key = request.idempotency_key
         signature = json_digest(command)
@@ -358,7 +360,11 @@ class RecordingPreviews:
         if str(data["revision"]) != request.expected_version:
             raise Conflict("Предпросмотр изменился. Откройте сохранённую версию")
         decision = PhraseDecision(
-            observation_id=request.observation_id, choice=request.choice, omit=request.omit
+            observation_id=request.observation_id,
+            choice=request.choice,
+            omit=request.omit,
+            fragment=request.fragment,
+            fragment_indices=request.fragment_indices,
         )
         review = apply_decision(data["phrase"], data["review"], decision)
         rendered = data["rendered"]

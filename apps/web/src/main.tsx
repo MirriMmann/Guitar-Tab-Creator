@@ -466,7 +466,7 @@ function App(){
           onSeek={seekFromControl} onListen={point=>{
             if(!sound)return;
             const excerpt=reviewExcerpt(sound,point.onset_us,point.offset_us,
-              {startUs:0,endUs:Math.floor(sound.offset_us+sound.duration_us*sound.scale)});
+              {startUs:0,endUs:Math.floor(sound.offset_us+sound.duration_us*sound.scale)},'routes' in point?4_200_000:undefined);
             if(excerpt)void beginPlayback({...excerpt,key:`phrase:${phraseAnalysis}:${point.observation_id}`,
               projectId:project.id,assetId:sound.id,repeat:false});
           }} onChange={changePhrase}/>

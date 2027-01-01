@@ -21,6 +21,10 @@ class PhraseDecision(StrictModel):
     observation_id: str = Field(pattern=r"^obs-[0-9]+$", max_length=16)
     choice: PhrasePosition | None = None
     omit: bool = False
+    fragment: int | None = Field(default=None, ge=-1, le=2)
+    fragment_indices: list[Annotated[int, Field(ge=0, le=5)]] | None = Field(
+        default=None, min_length=1, max_length=6
+    )
 
 
 PhraseChoices = Annotated[list[PhraseChoice], Field(max_length=1920)]
@@ -103,7 +107,23 @@ def reviewed_notes(notes, points, choices, omitted=()):
         identity = point["observation_id"]
         if identity not in existing and identity in edits:
             result.append({**point["recovery"], **edits[identity]})
-    return sorted(result, key=lambda note: note["onset_us"])
+    result.sort(key=lambda note: note["onset_us"])
+    moved = {p["observation_id"] for p in points if p.get("fragment")} & edits.keys()
+    if moved:
+        # Two disjoint groups (or a recovered note and a group) can choose
+        # the same previously free string. Validate their combined preview.
+        held, moved_until = {}, {}
+        for note in result:
+            string = note["string"]
+            changed = note["observation_id"] in moved
+            busy = held if changed else moved_until
+            if busy.get(string, -1) > note["onset_us"]:
+                raise ValueError("Струна уже занята другой нотой. Измените выбор во фрагменте.")
+            end = max(note["offset_us"], note["onset_us"] + 1)
+            held[string] = max(end, held.get(string, -1))
+            if changed:
+                moved_until[string] = end
+    return result
 
 
 def review_state(saved=None):
@@ -113,10 +133,69 @@ def review_state(saved=None):
         "choices": [PhraseChoice.model_validate(choice).model_dump() for choice in saved["choices"]],
         "reviewed": list(saved["reviewed"]),
         **({"omitted": list(saved["omitted"])} if saved.get("omitted") else {}),
+        **(
+            {"fragment_decisions": dict(saved["fragment_decisions"])}
+            if saved.get("fragment_decisions")
+            else {}
+        ),
     }
 
 
+def fragment_points(phrase):
+    """Extra allowed positions, kept separate from the mandatory single-note queue."""
+    for fragment in phrase.get("fragments", []):
+        for i, original in enumerate(fragment["original"]):
+            yield {
+                "observation_id": original["observation_id"],
+                "selected": position(original),
+                "fragment": True,
+                "alternatives": [route["positions"][i] for route in fragment["routes"]],
+            }
+
+
+def change_fragment(phrase, saved, decision):
+    key = decision.observation_id
+    group = next((g for g in phrase.get("fragments", []) if g["observation_id"] == key), None)
+    action = decision.fragment
+    if not group or decision.choice or decision.omit or action > len(group["routes"]):
+        raise ValueError("Вариант фрагмента недоступен")
+    subset = decision.fragment_indices
+    if subset is not None and (
+        action <= 0 or max(subset) >= len(group["original"]) or len(set(subset)) != len(subset)
+    ):
+        raise ValueError("Проверьте выбранные ноты фрагмента")
+    updated = review_state(saved)
+    decisions = updated.setdefault("fragment_decisions", {})
+    ids = {n["observation_id"] for n in group["original"]}
+    if ids.intersection(updated["reviewed"] + updated.get("omitted", [])):
+        raise ValueError("В этом месте есть ручная правка")
+    if action == -1:
+        if key not in decisions:
+            raise ValueError("Нет решения для отмены")
+        del decisions[key]
+        updated["choices"] = [c for c in updated["choices"] if c["observation_id"] not in ids]
+        if not decisions:
+            del updated["fragment_decisions"]
+        return updated
+    if key in decisions or any(c["observation_id"] in ids for c in updated["choices"]):
+        raise ValueError("Сначала отмените решение по фрагменту")
+    decisions[key] = action
+    if action:
+        route = group["routes"][action - 1]
+        for i, (n, p) in enumerate(zip(group["original"], route["positions"], strict=True)):
+            if subset is not None and i not in subset:
+                continue
+            if n["midi"] != p["midi"]:
+                raise ValueError("Изменение высоты во фрагменте недопустимо")
+            updated["choices"].append({"observation_id": n["observation_id"], **p})
+    return updated
+
+
 def apply_decision(phrase, saved, decision):
+    if decision.fragment is not None:
+        return change_fragment(phrase, saved, decision)
+    if decision.fragment_indices is not None:
+        raise ValueError("Сначала выберите фрагмент")
     points = review_points(phrase)
     key = decision.observation_id
     point = next((point for point in points if point["observation_id"] == key), None)
@@ -137,9 +216,12 @@ def apply_decision(phrase, saved, decision):
     reviewed = set(updated["reviewed"])
     reviewed.add(key)
     order = {p["observation_id"]: i for i, p in enumerate(points)}
-    choices.sort(key=lambda c: order[c["observation_id"]])
+    choices.sort(key=lambda c: order.get(c["observation_id"], len(order)))
     return {
         "choices": choices,
+        **(
+            {"fragment_decisions": updated["fragment_decisions"]} if updated.get("fragment_decisions") else {}
+        ),
         "reviewed": [p["observation_id"] for p in points if p["observation_id"] in reviewed],
         **(
             {"omitted": [p["observation_id"] for p in points if p["observation_id"] in omitted]}
@@ -152,4 +234,6 @@ def apply_decision(phrase, saved, decision):
 def chosen_notes(phrase, saved):
     saved = review_state(saved)
     choices = [PhraseChoice.model_validate(choice) for choice in saved["choices"]]
-    return reviewed_notes(phrase["notes"], review_points(phrase), choices, saved.get("omitted", ()))
+    return reviewed_notes(
+        phrase["notes"], [*review_points(phrase), *fragment_points(phrase)], choices, saved.get("omitted", ())
+    )

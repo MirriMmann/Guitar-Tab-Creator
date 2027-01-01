@@ -29,7 +29,7 @@ from .phrase_review import (
 from .project import Conflict
 from .recording_tempo import RhythmSelection
 
-PLAN_VERSION = "saved-phrase-v2"
+PLAN_VERSION = "saved-phrase-v3"
 TECHNIQUE_FIELDS = (
     "bend_points",
     "slide_out",
@@ -340,6 +340,7 @@ def project_phrase_plan(state, directory, analysis_id):
             state.get("manual_sync_override", False),
             automatic_sync_clock(state),
             saved["choices"],
+            saved.get("fragment_decisions", {}),
             selection,
             *([saved["omitted"]] if saved.get("omitted") else []),
         ]

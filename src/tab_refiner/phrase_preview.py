@@ -11,7 +11,7 @@ from .domain import validate_anchors
 from .fusion import recognize_recording
 from .media import binaries, run_process
 from .media_input import input_options, media_type
-from .phrase_review import review_points, reviewed_notes
+from .phrase_review import fragment_points, review_points, reviewed_notes
 from .recording_tempo import recording_meter, tempo_options
 
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
@@ -31,7 +31,7 @@ def phrase_preview(
     pickup_eighths=None,
 ):
     points = review_points(phrase)
-    notes = reviewed_notes(phrase["notes"], points, choices, omitted)
+    notes = reviewed_notes(phrase["notes"], [*points, *fragment_points(phrase)], choices, omitted)
     if phrase["status"] != "provisional" or not notes:
         raise ValueError("Для предпросмотра нужны распознанные ноты")
     onsets = sorted({n["onset_us"] for n in notes})
@@ -166,6 +166,7 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
         "recognition": phrase.get("recognition", "monophonic"),
         **({"models": phrase["models"]} if "models" in phrase else {}),
         "review_points": points,
+        "fragments": phrase.get("fragments", []),
     }
 
 

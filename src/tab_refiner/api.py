@@ -757,7 +757,13 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
 
     @app.post("/api/v1/projects/{project_id}/analyses/{analysis_id}/phrase-preview")
     def change_phrase_preview(project_id: str, analysis_id: str, body: ProjectPhraseDecision):
-        decision = PhraseDecision(observation_id=body.observation_id, choice=body.choice, omit=body.omit)
+        decision = PhraseDecision(
+            observation_id=body.observation_id,
+            choice=body.choice,
+            omit=body.omit,
+            fragment=body.fragment,
+            fragment_indices=body.fragment_indices,
+        )
         with projects.lock:
             directory = projects.directory(project_id)
             state = projects.change(
@@ -767,7 +773,11 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 {
                     "kind": "phrase_review",
                     "analysis_id": analysis_id,
-                    "decision": decision.model_dump(exclude=set() if decision.omit else {"omit"}),
+                    "decision": decision.model_dump(
+                        exclude=(set() if decision.omit else {"omit"})
+                        | ({"fragment"} if decision.fragment is None else set())
+                        | ({"fragment_indices"} if decision.fragment_indices is None else set())
+                    ),
                 },
                 lambda state: save_phrase_decision(state, directory, analysis_id, decision),
                 "Проверка распознанной партии",

@@ -103,3 +103,17 @@
 .phraseRhythmNotice{padding:10px 16px;border-top:1px solid var(--line)}
 .rhythmChoiceFields{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin-top:12px}
 .rhythmChoiceFields input,.rhythmChoiceFields select{min-width:0}
+
+.fragmentReview{min-width:0;border-top:1px solid var(--line);padding-top:10px}
+.fragmentReview summary{font-weight:600;color:var(--accent);padding:5px 0}
+.fragmentReview[open]>*+*{margin-top:10px}
+.fragmentReview>small{display:block;color:#b4c3d0;line-height:1.5}
+.fragmentReview table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.fragmentReview th,.fragmentReview td{padding:7px 3px;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.fragmentReview th{color:#b4c3d0;font-weight:500}
+.fragmentReview td:last-child{color:var(--accent)}
+.fragmentReview td label{display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--text)}
+.fragmentReview td small{display:block;color:#b4c3d0}
+.fragmentReview input[type=checkbox]{min-height:16px;width:16px;height:16px;flex:none;accent-color:var(--accent);margin:0}
+.fragmentReview select{max-width:100%}
+.fragmentReview .phraseReviewActions button{width:auto;min-height:36px;padding:7px 10px;white-space:normal}

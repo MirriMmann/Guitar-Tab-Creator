@@ -154,3 +154,56 @@ test('saved MP4 preview survives reload and retries publication without duplicat
   expect(source.headers()['x-content-type-options']).toBe('nosniff');
   expect(await source.body()).toEqual(readFileSync(movie));
 });
+
+test('fragment preview plays the range, changes only checked notes and undoes after reload',async({page})=>{
+  const id='d537d284-22ef-4030-80f5-880f29813b13';
+  const original=[0,1,2].map(i=>({observation_id:'obs-'+i,midi:64+i,string:1,fret:i,onset_us:300000+i*500000}));
+  const positions=original.map(n=>({midi:n.midi,string:2,fret:n.fret+5}));
+  let version=0,applied=false;
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/api/v1/recording-preview**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/source'))return route.fulfill({path:movie,contentType:'video/mp4'});
+    if(path.endsWith(id)&&route.request().method()==='POST'){
+      const cmd=route.request().postDataJSON();
+      expect(cmd.expected_version).toBe(String(version));
+      expect(cmd.observation_id).toBe('obs-0');
+      expect(cmd.fragment).toBe(applied?-1:1);
+      if(!applied)expect(cmd.fragment_indices).toEqual([0,2]);
+      applied=!applied;
+      version++;
+    }
+    await route.fulfill({json:{
+      status:'prepared',preview_id:id,version:String(version),name:'recording.mp4',tuning:'standard',requested_bpm:120,
+      score_json:scoreJson,gp_base64:gpBase64,note_count:3,excluded_count:0,bar_count:1,subdivision:16,bpm:120,
+      tempo_source:'manual',track_index:0,tempo:[{beat:0,bpm:120}],start_us:300000,end_us:1800000,
+      anchors:[{beat:{num:0,den:1},time_us:300000},{beat:{num:4,den:1},time_us:2300000}],
+      addresses:{},review_points:[],choices:applied?[0,2].map(i=>({...positions[i],observation_id:'obs-'+i})):[],reviewed:[],
+      fragments:[{observation_id:'obs-0',onset_us:300000,offset_us:1800000,original,routes:[{positions,unstable:true}]}],
+      fragment_decisions:applied?{'obs-0':1}:{},
+    }});
+  });
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('/');
+  const open=page.getByRole('button',{name:'Создать из видео',exact:true});
+  await open.click();
+  await page.getByLabel('Запись MP4',{exact:true}).setInputFiles(movie);
+  await page.getByRole('button',{name:'Собрать табулатуру',exact:true}).click();
+  const panel=page.locator('details.fragmentReview');
+  await panel.locator('summary').click();
+  await panel.getByRole('button',{name:'Прослушать фрагмент'}).click();
+  await expect.poll(()=>page.locator('.phraseVideo').evaluate((v:HTMLVideoElement)=>v.currentTime)).toBeGreaterThan(1.7);
+  await panel.getByRole('checkbox',{name:'Изменить ноту 2'}).uncheck();
+  await expect(panel.getByText('Без изменений')).toHaveCount(1);
+  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  await panel.screenshot({path:resolve(folder,'fragment-review.png')});
+  await panel.getByRole('button',{name:'Заменить в предпросмотре (2)'}).click();
+  await expect(panel.getByRole('status')).toContainText('Изменено нот — 2');
+  await page.reload();
+  await panel.locator('summary').click();
+  await panel.getByRole('button',{name:'Отменить решение по фрагменту'}).click();
+  await expect(panel.getByRole('checkbox')).toHaveCount(3);
+  expect(version).toBe(2);
+  expect(errors).toEqual([]);
+});
