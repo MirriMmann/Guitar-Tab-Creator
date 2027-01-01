@@ -87,6 +87,7 @@ class Calibration(StrictModel):
 
 class TrackingConfig(StrictModel):
     sample_fps: int = Field(default=15, ge=5, le=30)
+    keyframe_relative: bool = False
     max_width: int = Field(default=960, ge=320, le=1280)
     min_inliers: int = Field(default=12, ge=8, le=40)
     ransac_px: float = Field(default=2.5, ge=1, le=5, allow_inf_nan=False)
@@ -442,6 +443,10 @@ class BoardTracker:
             return self.lost(self.loss_reason)
         if image.shape != self.previous.shape or pts - self.last_pts > 250000:
             return self.lost("Разрыв кадров или смена разрешения")
+        if self.config.keyframe_relative:
+            # The reference image stays fixed. Each observation must stand on
+            # its own, including the first valid one after a rejected pose.
+            self.last_pts = pts
         params = {
             "winSize": (21, 21),
             "maxLevel": 3,
@@ -456,15 +461,34 @@ class BoardTracker:
         keep = (
             (status.ravel() > 0)
             & (reverse.ravel() > 0)
-            & (error.ravel() < 30)
+            & (error.ravel() < (25 if self.config.keyframe_relative else 30))
             & (np.linalg.norm(back - self.points, axis=2).ravel() < 1.5)
         )
         old, new = self.points[keep], new[keep]
         if len(new) < self.config.min_inliers:
             return self.lost("Мало опорных точек после проверки движения")
-        movement, inliers = cv2.findHomography(
-            old, new, cv2.RANSAC, self.config.ransac_px, maxIters=1000, confidence=0.995
-        )
+        if self.config.keyframe_relative:
+            # Keep the keyframe's perspective. Fitting eight parameters to
+            # motion at the narrow end alone makes the other end drift.
+            transform, inliers = cv2.estimateAffinePartial2D(
+                old,
+                new,
+                method=cv2.RANSAC,
+                ransacReprojThreshold=self.config.ransac_px,
+                maxIters=1000,
+                confidence=0.995,
+            )
+            if (
+                transform is None
+                or abs(transform[0, 1]) > 0.16
+                or not 0.9 < np.linalg.norm(transform[0, :2]) < 1.1
+            ):
+                return self.lost("Не удалось сопоставить гриф с ключевым кадром")
+            movement = np.vstack((transform, [0.0, 0.0, 1.0]))
+        else:
+            movement, inliers = cv2.findHomography(
+                old, new, cv2.RANSAC, self.config.ransac_px, maxIters=1000, confidence=0.995
+            )
         if movement is None or inliers is None:
             return self.lost("Не удалось оценить плоскость грифа")
         good = inliers.ravel().astype(bool)
@@ -482,6 +506,12 @@ class BoardTracker:
         # Compare the same calibrated physical rectangle before/after motion.
         plane = plane_corners(self.calibration, self.taper)
         before = project_points(self.matrix, plane) * [width, height]
+        if self.config.keyframe_relative:
+            left = (before[0] + before[3]) / 2
+            axis = (before[1] + before[2]) / 2 - left
+            along = (old.reshape(-1, 2)[good] - left) @ axis / max(float(axis @ axis), 1.0)
+            if np.count_nonzero(along < 0.28) < 3 or np.count_nonzero(along > 0.72) < 3:
+                return self.lost("Недостаточно совпадений по обоим краям грифа")
         try:
             after = project_points(candidate, plane) * [width, height]
         except ValueError:
@@ -511,12 +541,13 @@ class BoardTracker:
                 reprojection_px=reprojection,
                 blur=blur,
             )
-        self.previous, self.points, self.matrix, self.last_pts = image, new[good], candidate, pts
+        if not self.config.keyframe_relative:
+            self.previous, self.points, self.matrix, self.last_pts = image, new[good], candidate, pts
         return {
             "valid": True,
             "status": "tracked",
             "matrix": candidate.tolist(),
-            "reason": "LK + RANSAC",
+            "reason": "LK + RANSAC от ключевого кадра" if self.config.keyframe_relative else "LK + RANSAC",
             "inliers": int(good.sum()),
             "reprojection_px": reprojection,
             "blur": blur,
@@ -525,7 +556,8 @@ class BoardTracker:
         }
 
     def lost(self, reason, **metrics):
-        self.points = None
+        if not self.config.keyframe_relative:
+            self.points = None
         self.loss_reason = reason
         return {"valid": False, "status": "lost", "matrix": None, "reason": reason, **metrics}
 

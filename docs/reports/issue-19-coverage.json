@@ -1,0 +1,60 @@
+{
+  "eight": {
+    "attacks": 31,
+    "manual": false,
+    "notes": 31,
+    "nut": {
+      "measured": 325,
+      "median_px": 0.424,
+      "p95_px": 1.372
+    },
+    "position_changes": 14,
+    "prediction_sha256": "c09ea2a6af43ded289c5bb4e67ff1635d994cdec13b7770c44f27121333a2a81",
+    "review_points": 26,
+    "review_reasons": {
+      "missing": 2,
+      "pitch": 24
+    },
+    "same_pitch_and_times": 31,
+    "sampled": 832,
+    "source_sha256": "33fd375935c2418e9237635232d3b2076aa6049319c430a53c884e8ea6d934ee",
+    "status": "applied",
+    "supported": 26,
+    "tracked": 621
+  },
+  "nine": {
+    "attacks": 48,
+    "manual": false,
+    "notes": 48,
+    "position_changes": 39,
+    "prediction_sha256": "4aeb09964e1894fb579d2ef9b5282403aac99dc6fb2e2672f62ff60104934d3f",
+    "review_points": 14,
+    "review_reasons": {
+      "missing": 1,
+      "pitch": 13
+    },
+    "same_pitch_and_times": 48,
+    "sampled": 241,
+    "source_sha256": "701aa395b784ff98369900b027c9d750e462a331f289b2cd40644a39fa5c0b55",
+    "status": "applied",
+    "supported": 40,
+    "tracked": 230
+  },
+  "ten": {
+    "attacks": 30,
+    "manual": false,
+    "notes": 30,
+    "position_changes": 30,
+    "prediction_sha256": "9807af362ec4b1f2a6178ebf8edf901a22867d3bc17351b1e5c893ff31a41a05",
+    "review_points": 3,
+    "review_reasons": {
+      "pitch": 3
+    },
+    "same_pitch_and_times": 30,
+    "sampled": 145,
+    "source_sha256": "604ef112f83924d5cc1f1b6ea89e6f757815b49cd450c8713c090eebdf310c93",
+    "status": "applied",
+    "supported": 29,
+    "tracked": 143
+  }
+}

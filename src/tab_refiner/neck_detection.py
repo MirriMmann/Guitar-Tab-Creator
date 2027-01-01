@@ -22,7 +22,8 @@ def string_band(image, strings, *, axis="primary"):
     if len(indices) < 3:
         return
     angles = np.arctan2(deltas[indices, 1], deltas[indices, 0])
-    votes = (np.abs(np.sin(angles[:, None] - angles)) < 0.045) @ lengths[indices]
+    oblique = axis == "oblique"
+    votes = (np.abs(np.sin(angles[:, None] - angles)) < (0.075 if oblique else 0.045)) @ lengths[indices]
     angle = angles[votes.argmax()]
     if axis != "primary":
         if axis == "cross":
@@ -37,7 +38,9 @@ def string_band(image, strings, *, axis="primary"):
     lines = cv2.transform(lines[indices].reshape(-1, 2, 2), transform)
     pairs = []
     for (x, y), (u, v) in lines:
-        if abs(v - y) > 0.075 * abs(u - x) or abs(u - x) < (32 if axis != "primary" else 55):
+        if abs(v - y) > (0.12 if oblique else 0.075) * abs(u - x) or abs(u - x) < (
+            32 if axis != "primary" else 55
+        ):
             continue
         slope = (v - y) / (u - x)
         middle = y + slope * (w / 2 - x)
@@ -46,7 +49,9 @@ def string_band(image, strings, *, axis="primary"):
         pairs.append((middle, slope))
     candidates = []
     for (a, b), (c, d) in combinations(sorted(pairs[:28]), 2):
-        if 32 < c - a < 145 and abs(b - d) < min(0.055, (c - a) / w):
+        if (24 if oblique else 32) < c - a < 145 and abs(b - d) < (
+            0.115 if oblique else min(0.055, (c - a) / w)
+        ):
             candidates.append([a, b, c, d])
     if not candidates:
         return
@@ -78,13 +83,17 @@ def string_band(image, strings, *, axis="primary"):
     return answer
 
 
-def wire_peaks(flat, band, *, bilateral=False):
+def wire_peaks(flat, band, *, bilateral=False, oblique=False):
     w = flat.shape[1]
     x = np.arange(w, dtype=np.float32)
     top, bottom = band[:, :1] + band[:, 1:] * (x - w / 2)
     ratio = np.linspace(0.08, 0.92, 26, dtype=np.float32)[:, None]
     y = (top + (bottom - top) * ratio).astype(np.float32)
-    slopes = np.linspace(-0.5, 0.5, 31, dtype=np.float32)
+    slopes = (
+        np.linspace(-1.05, 1.05, 71, dtype=np.float32)
+        if oblique
+        else np.linspace(-0.5, 0.5, 31, dtype=np.float32)
+    )
     u = (x + slopes[:, None, None] * (y - (top + bottom) / 2)).astype(np.float32)
     v = (y[None, :, :] + (u - x) * np.mean(band[:, 1])).astype(np.float32)
     sample = (
@@ -102,7 +111,11 @@ def wire_peaks(flat, band, *, bilateral=False):
     # Repeated metal wires can be light or dark depending on the fretboard.
     strength = np.abs(np.mean(np.clip(response, -60, 60), axis=1))
     values = strength.max(axis=0)
-    indices = find_peaks(values, distance=11, height=max(9, np.percentile(values, 98) * 0.38))[0]
+    indices = find_peaks(
+        values,
+        distance=7 if oblique else 11,
+        height=max(6 if oblique else 9, np.percentile(values, 98) * 0.38),
+    )[0]
     indices = indices[(indices >= 6) & (indices < w - 6)]
     return indices, slopes[strength[:, indices].argmax(axis=0)], values[indices]
 
@@ -201,6 +214,25 @@ def marks(flat, band, x, slopes, numbers):
     ]
 
 
+def inlay_start(dots, span):
+    """Resolve a hidden octave from the distinctive gap between frets 9 and 15."""
+    strong = {i for i, double, single in dots if single >= 35 and single >= 2 * double}
+    standard = {3, 5, 7, 9, 15, 17, 19, 21}
+    if len(strong) < 5:
+        return None
+    candidates = []
+    for start in range(25 - int(span)):
+        observed = {i + start for i in strong}
+        if (
+            observed <= standard
+            and {9, 15} <= observed
+            and len(observed & {3, 5, 7}) >= 1
+            and len(observed & {17, 19, 21}) >= 1
+        ):
+            candidates.append(start)
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def frame_grid(image, strings, axes=("primary",)):
     if image.shape[0] > image.shape[1]:
         grid = frame_grid(cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE), strings, axes)
@@ -217,6 +249,9 @@ def frame_grid(image, strings, axes=("primary",)):
 
 
 def oriented_grid(image, strings, axis):
+    singles_only = axis == "inlays"
+    if singles_only:
+        axis = "primary"
     band = string_band(image, strings, axis=axis)
     if band is None:
         return
@@ -247,6 +282,8 @@ def oriented_grid(image, strings, axis):
         start = 0 if numbers[-1] == 24 and len(numbers) >= 22 else None
         if votes and votes[0][0] >= 2.4 and (len(votes) == 1 or votes[0][0] > votes[1][0] + 1):
             start = 12 - votes[0][1]
+        if singles_only:
+            start = inlay_start(dots, numbers[-1])
         # Reconstruct measured endpoints, never extrapolate beyond visible wires.
         h, w = flat.shape
         top, bottom = edges[:, :1] + edges[:, 1:] * (x - w / 2)
@@ -261,6 +298,83 @@ def oriented_grid(image, strings, axis):
         candidates.append((numbers[valid], points[valid], start, direction))
     if candidates:
         return max(candidates, key=lambda c: len(c[0]))
+
+
+def perspective_run(x, slope, strength):
+    """Look for a prominent nut and two following wires, then verify distant wires."""
+    if not 9 <= len(x) <= 65:
+        return
+    # For a plane in perspective, x(z)=nut + scale*z/(1+k*z),
+    # where z is the fraction of the scale length up to the fret.
+    z = 1 - 2.0 ** (-np.arange(21) / 12)
+    k = np.linspace(0.85, 3.4, 103)[:, None]
+    relative = z[None, :] / (1 + k * z)
+    relative /= relative[:, 1:2]
+    runs = []
+    for i in range(min(5, len(x) - 8)):
+        if strength[i] < max(32, 0.82 * max(strength)):
+            continue
+        for j in range(i + 1, min(i + 5, len(x) - 6)):
+            gap = x[j] - x[i]
+            if not 44 <= gap <= 140:
+                continue
+            predicted = x[i] + gap * relative
+            spacing = np.diff(predicted, axis=1, prepend=predicted[:, :1] - gap)
+            distance = np.abs(predicted[:, :, None] - x)
+            idx = distance.argmin(axis=2)
+            errors = distance.min(axis=2)
+            hits = (errors < np.minimum(3.5, 0.32 * spacing)) & (spacing > 6.5)
+            for q in np.flatnonzero(hits[:, 2] & (hits.sum(axis=1) >= 9)):
+                steps = np.flatnonzero(hits[q])
+                chosen = idx[q, steps]
+                tilt = np.polyval(np.polyfit(x[chosen], slope[chosen], 1), x[chosen])
+                steps = steps[np.abs(tilt - slope[chosen]) < 0.115]
+                if len(steps) < 9 or not np.array_equal(steps[:3], [0, 1, 2]) or sum(steps >= 7) < 5:
+                    continue
+                chosen = idx[q, steps]
+                if np.ptp(x[chosen]) < 235 or np.ptp(slope[chosen]) < 0.2:
+                    continue
+                score = len(chosen) - np.sum(errors[q, steps]) / 6
+                runs.append((score, chosen, steps))
+    if not runs:
+        return
+    _, indices, numbers = max(runs, key=lambda r: r[0])
+    return indices, numbers
+
+
+def perspective_grid(image, strings):
+    result = string_band(image, strings, axis="oblique")
+    if result is None:
+        return
+    flat, transform, edges, margin = result
+    centers, tilts, strength = wire_peaks(flat, edges, bilateral=True, oblique=True)
+    for direction in (1, -1):
+        run = perspective_run(
+            direction * centers[::direction], direction * tilts[::direction], strength[::direction]
+        )
+        if run is None:
+            continue
+        indices, numbers = run
+        x = centers[::direction][indices]
+        slope = tilts[::direction][indices]
+        h, w = flat.shape
+        top, bottom = edges[:, :1] + edges[:, 1:] * (x - w / 2)
+        middle = (top + bottom) / 2
+        margin = np.clip(margin, 0.045, 0.11)
+        y = np.stack((bottom - margin * (bottom - top), top + margin * (bottom - top)), axis=1)
+        u = x[:, None] + slope[:, None] * (y - middle[:, None]) / (1 - slope[:, None] * edges[::-1, 1])
+        y += (u - x[:, None]) * edges[::-1, 1]
+        points = cv2.transform(np.stack((u, y), axis=2), transform) / [w, h]
+        valid = ((points >= 0) & (points <= 1)).all(axis=(1, 2))
+        # A nut must be fully visible and bright across the whole neck.
+        # Otherwise a strong interior wire could shift every position.
+        if not valid[0] or valid.sum() < 8:
+            continue
+        probes = np.linspace(points[0, 0], points[0, 1], 25) * [w, h]
+        ridge = cv2.remap(image, probes.astype(np.float32).reshape(-1, 1, 2), None, cv2.INTER_LINEAR)
+        if np.percentile(ridge, 20) < 135:
+            continue
+        return numbers[valid], points[valid], 0, direction
 
 
 def calibration_for(proposal, number, asset_id, strings, reverse=False):
@@ -292,7 +406,7 @@ def calibration_for(proposal, number, asset_id, strings, reverse=False):
 
 def propose(frames, strings):
     # Keep the standard string fit authoritative across the whole sample.
-    # At most eight grey frames are retained for the short-segment fallback.
+    # Retain eight grey frames for the short-segment and perspective fallbacks.
     reserve = []
 
     def samples():
@@ -301,13 +415,29 @@ def propose(frames, strings):
                 reserve.append((pts, image))
             yield pts, image
 
-    primary = stable_grid(samples(), strings, frame_grid)
+    # Retain just the best unnumbered pair for a second reading of the
+    # inlays. Never preempt an independently numbered primary grid.
+    pair = []
+    primary = stable_grid(samples(), strings, frame_grid, unresolved=pair)
     if primary is not None:
+        if primary["number"] is None and pair:
+            numbered = stable_grid(pair, strings, lambda image, count: frame_grid(image, count, ("inlays",)))
+            if numbered and numbered["number"] is not None and numbered["points"] == primary["points"]:
+                return numbered
         return primary
-    return stable_grid(reserve, strings, lambda image, count: frame_grid(image, count, ("cross", "short")))
+    secondary = stable_grid(
+        reserve, strings, lambda image, count: frame_grid(image, count, ("cross", "short"))
+    )
+    if secondary is not None:
+        return secondary
+    oblique = stable_grid(reserve, strings, perspective_grid)
+    if oblique and oblique["number"] == oblique["anchor"]:
+        oblique["oblique"] = True
+        return oblique
 
 
-def stable_grid(frames, strings, detector):
+def stable_grid(frames, strings, detector, *, unresolved=None):
+    last_image = None
     previous = None
     last_pts = -200000
     ambiguous = None
@@ -350,6 +480,9 @@ def stable_grid(frames, strings, detector):
                         return proposal
                     if not ambiguous or ns[-1] > ambiguous["numbers"][-1]:
                         ambiguous = proposal
+                        if unresolved is not None:
+                            unresolved[:] = [(last_pts, last_image), (pts, image)]
+        last_image = image
         previous = grid
         last_pts = pts
     return ambiguous

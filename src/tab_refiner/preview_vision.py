@@ -149,7 +149,7 @@ def visual_pass(folder, data, number=None):
                 SimpleNamespace(directory=lambda _: root),
                 state,
                 aid,
-                TrackingConfig(),
+                TrackingConfig(keyframe_relative=proposal.get("oblique", False)),
                 0,
                 asset["duration_us"],
                 data["id"],
