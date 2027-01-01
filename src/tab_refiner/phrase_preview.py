@@ -169,7 +169,7 @@ def render_phrase(phrase, notes, grid, origin, tempo_source, points):
     }
 
 
-def extract_video_phrase(path, tuning, *, local_models=False, recognition="auto"):
+def extract_video_phrase(path, tuning, *, local_models=False, recognition="auto", capture=None, capo=0):
     if tuning not in TUNINGS:
         raise ValueError("Выберите строй инструмента")
     if media_type(path)[0] != "mov":
@@ -209,8 +209,15 @@ def extract_video_phrase(path, tuning, *, local_models=False, recognition="auto"
     samples = decode_pcm(path, channels, cancel, duration_seconds=seconds, input_format="mov", timeout=60)
     if len(samples) < 4410:
         raise ValueError("В MP4 нет звуковой дорожки для анализа")
-    track = {"index": 0, "tuning": TUNINGS[tuning], "capo": 0}
+    track = {"index": 0, "tuning": TUNINGS[tuning], "capo": capo}
     phrase, _ = recognize_recording(
-        samples, track, 24, round(seconds * 1e6), cancel, local_models=local_models, recognition=recognition
+        samples,
+        track,
+        24,
+        round(seconds * 1e6),
+        cancel,
+        local_models=local_models,
+        recognition=recognition,
+        capture=capture,
     )
     return phrase, track

@@ -26,7 +26,13 @@ export type PhrasePreviewData={
   can_apply?:boolean;apply_error?:string|null;replaced_count?:number;target_track?:string;
   models?:RecognitionModels;recognition?:string;
 };
-type PreparedVideo=PhrasePreviewData&{status:'prepared';preview_id:string;name:string;tuning:string;requested_bpm:number|null};
+type CameraEvidence={
+  status:'pending'|'applied'|'anchor'|'audio';reason?:string;detector?:string;
+  supported?:number;attacks?:number;outside_us?:number[];coverage?:number;
+  proposal?:{anchor:number;numbers:number[];points:number[][][];width:number;height:number;pts_us:number};
+  calibration?:{frets:{fret:number}[]};
+};
+type PreparedVideo=PhrasePreviewData&{vision?:CameraEvidence;status:'prepared';preview_id:string;name:string;tuning:string;requested_bpm:number|null};
 type PublishedVideo={status:'committed';preview_id:string;project_id:string;version:string};
 type VideoResult=PreparedVideo|PublishedVideo;
 
@@ -195,6 +201,42 @@ export function PhraseReview({preview,onSeek,onListen,onChange,disabled=false}:{
 
 const videoRecoveryKey='recordingPreviewPending';
 
+function CameraResult({value,src,locked,onNumber,onSeek}:{
+  value:CameraEvidence;src:string;locked:boolean;onNumber:(n:number)=>void;onSeek:(t:number)=>void
+}){
+  const [number,setNumber]=useState('');
+  const proposal=value.proposal;
+  const frets=value.calibration?.frets;
+  if(value.status==='pending')return <small role="status">Готов звуковой вариант. Проверяем гриф и положение руки…</small>;
+  if(value.status==='anchor'&&proposal){
+    const [a,b]=proposal.points[proposal.numbers.indexOf(proposal.anchor)];
+    const min=proposal.anchor,max=24-proposal.numbers[proposal.numbers.length-1]+min;
+    return <div>
+      <strong>Уточните один лад</strong>
+      <p>Какой номер у оранжевой перегородки? Считайте от порожка, даже если стоит каподастр. Можно продолжить по звуку.</p>
+      <svg width="100%" viewBox={`0 0 ${proposal.width} ${proposal.height}`} role="img" aria-label="Кадр с выделенной ладовой перегородкой">
+        <image href={src} width={proposal.width} height={proposal.height}/>
+        <line x1={a[0]*proposal.width} y1={a[1]*proposal.height} x2={b[0]*proposal.width} y2={b[1]*proposal.height} stroke="#ff9b20" strokeWidth={6}/>
+      </svg>
+      <div className="inline">
+        <label>Номер лада<select disabled={locked} value={number} onChange={e=>setNumber(e.target.value)}>
+          <option value="">Выберите</option>
+          {Array.from({length:max-min+1},(_,i)=><option key={i} value={min+i}>{min+i}</option>)}
+        </select></label>
+        <button disabled={locked||!number} onClick={()=>onNumber(Number(number))}>Привязать лад</button>
+      </div>
+    </div>;
+  }
+  return <div>
+    <strong>{value.status==='applied'?'Звук и видео':'По звуку'}</strong>
+    {frets&&<p>Лады {frets[0].fret}–{frets[frets.length-1].fret} · сетка на {Math.round(100*(value.coverage||0))}% выбранных кадров · рука у {value.supported} из {value.attacks} атак ({value.detector==='mediapipe'?'MediaPipe':'классический анализ'})</p>}
+    {value.reason&&<p>{value.reason}</p>}
+    {!!value.outside_us?.length&&<details><summary>Рука за пределами сетки</summary>
+      {value.outside_us.map(t=><button className="secondary" key={t} onClick={()=>onSeek(t/1e6)}>{(t/1e6).toFixed(2)} с</button>)}
+    </details>}
+  </div>;
+}
+
 export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(id:string)=>Promise<void>}){
   const [identifier,setIdentifier]=useState(()=>localStorage.getItem(videoRecoveryKey)||'');
   const [expanded,setExpanded]=useState(!!identifier);
@@ -202,6 +244,9 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
   const [tuning,setTuning]=useState('standard');
   const [bpm,setBpm]=useState('');
   const [models,setModels]=useState<{audio:boolean;hand:boolean;reasons?:{audio?:string;hand?:string}}>({audio:false,hand:false}),[localModels,setLocalModels]=useState(()=>localStorage.getItem('localRecognitionModels')==='true');
+  const [camera,setCamera]=useState(true);
+  const [reverse,setReverse]=useState(false);
+  const [capo,setCapo]=useState(0);
   const [recognition,setRecognition]=useState('auto');
   useEffect(()=>{let disposed=false;void api<{audio:boolean;hand:boolean}>('/local-models').then(v=>{if(!disposed)setModels(v);}).catch(()=>{});return()=>{disposed=true;};},[]);
   const [result,setResult]=useState<VideoResult|null>(null);
@@ -227,12 +272,26 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     return()=>controller.abort();
   },[identifier]);
   const locked=disabled||pending;
+  const refine=async(value:PreparedVideo,number?:number)=>{
+    if(active.current)return;
+    active.current=true;setPending(true);setError('');
+    const path=route(value.preview_id);
+    try{
+      setResult(await api<PreparedVideo>(path+'/camera',jsonPost({expected_version:value.version,number})));
+    }catch(e){
+      try{setResult(await api<VideoResult>(path));}catch{/* Keep the saved audio version. */}
+      setError((e as Error).message);
+    }finally{active.current=false;setPending(false);}
+  };
+  useEffect(()=>{
+    if(preview?.vision?.status==='pending')void refine(preview);
+  },[preview?.preview_id,preview?.vision?.status]);
   const prepare=async()=>{
     if(!file||locked||active.current)return;
     active.current=true;setPending(true);setError('');setTime(0);
     try{
       if(file.size>128*1024*1024)throw Error('MP4 больше 128 МиБ');
-      const query=new URLSearchParams({tuning,name:file.name,local_models:String(localModels&&models.audio),recognition:localModels&&models.audio?recognition:'auto'});
+      const query=new URLSearchParams({tuning,name:file.name,camera:String(camera),capo:String(capo),reverse_strings:String(reverse),local_models:String(localModels&&(models.audio||camera&&models.hand)),recognition:localModels&&models.audio?recognition:'auto'});
       if(bpm)query.set('bpm',bpm);
       const uploaded=await api<PreparedVideo>(`/recording-preview?${query}`,{
         method:'POST',headers:{'Content-Type':'video/mp4'},body:file,
@@ -330,21 +389,28 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     {expanded&&<div className="audioDraftBody">
       {!identifier&&<>
         <label>Запись MP4<input type="file" accept=".mp4,video/mp4" disabled={locked} onChange={e=>{setFile(e.target.files?.[0]||null);setError('');}}/></label>
-        <small>До 120 секунд и 128 МиБ. После открытия проекта разметьте гриф во вкладке «Гриф» для уточнения аппликатуры по кадрам.</small>
-        <label className="check"><input type="checkbox" aria-label="Локальная модель для видео" checked={localModels&&models.audio} disabled={locked||!models.audio} onChange={e=>{setLocalModels(e.target.checked);localStorage.setItem('localRecognitionModels',String(e.target.checked));if(!e.target.checked)setRecognition('auto');}}/>Локальная модель Basic Pitch</label>
+        <small>До 120 секунд и 128 МиБ. Сначала появится таб по звуку.</small>
+        <label className="check"><input type="checkbox" checked={camera} disabled={locked} onChange={e=>setCamera(e.target.checked)}/>Уточнить аппликатуру по видео</label>
+        {camera&&<label className="check"><input type="checkbox" checked={reverse} disabled={locked} onChange={e=>setReverse(e.target.checked)}/>Тонкая струна сверху</label>}
+        <label className="check"><input type="checkbox" aria-label="Локальная модель для видео" checked={localModels&&(models.audio||camera&&models.hand)} disabled={locked||!(models.audio||camera&&models.hand)} onChange={e=>{setLocalModels(e.target.checked);localStorage.setItem('localRecognitionModels',String(e.target.checked));if(!e.target.checked)setRecognition('auto');}}/>{[models.audio&&"Basic Pitch",camera&&models.hand&&"MediaPipe"].filter(Boolean).join(" + ")||"Локальные модели"}</label>
+        {camera&&!models.hand&&<small>MediaPipe недоступна. Область руки оценит классический алгоритм.</small>}
         {!models.audio&&<small>Модель Basic Pitch недоступна. {models.reasons?.audio} · Доступно распознавание одиночных нот.</small>}
         {localModels&&models.audio&&<label>Тип исполнения<select aria-label="Тип исполнения видео" value={recognition} disabled={locked} onChange={e=>setRecognition(e.target.value)}><option value="auto">Автоматически</option><option value="mono">Одиночные ноты</option><option value="chords">Аккорды и двойные ноты</option></select></label>}
         <div className="audioDraftFields">
           <label>Строй<select value={tuning} disabled={locked} onChange={e=>setTuning(e.target.value)}>
             <option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option><option value="bass-standard">Бас · стандартный EADG</option>
           </select></label>
+          <label>Каподастр<select disabled={locked} value={capo} onChange={e=>setCapo(Number(e.target.value))}>
+            {Array.from({length:13},(_,i)=><option key={i} value={i}>{i||'Нет'}</option>)}
+          </select></label>
           <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={locked} onChange={e=>setBpm(e.target.value)}/></label>
         </div>
         <button disabled={locked||!file||!!bpm&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Собрать табулатуру</button>
       </>}
-      {pending&&<small role="status">{identifier?'Сохраняем или восстанавливаем партию…':'Анализируем запись…'}</small>}
+       {pending&&preview?.vision?.status!=='pending'&&<small role="status">{identifier?'Сохраняем или восстанавливаем партию…':'Анализируем запись…'}</small>}
       {error&&<p role="alert">{error}</p>}
       {preview&&<>
+        {preview.vision&&<CameraResult value={preview.vision} src={API+route(preview.preview_id)+'/neck.jpg'} locked={locked} onSeek={seek} onNumber={n=>void refine(preview,n)}/>}
         <small role="status">{preview.name} · решения проверки сохранены</small>
         <video className="phraseVideo" aria-label="Видео для сверки партии" ref={player} controls src={API+route(preview.preview_id)+'/source'}
           onTimeUpdate={e=>{

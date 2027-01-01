@@ -249,7 +249,7 @@ class NeckProjection:
         diagnostics["tip_candidates"] = list(tips.values())
         diagnostics["fret_candidates"] = list(frets.values())
         if np.any(near_band & ~in_neck):
-            return unknown("Часть пальцев выходит за размеченные лады", **diagnostics)
+            return unknown("Часть пальцев выходит за размеченные лады", outside_neck=True, **diagnostics)
         cells = np.searchsorted(self.edges, coords[DISTAL][in_neck, 0], side="right") + self.lo
         lo, hi = max(self.lo, int(cells.min()) - 1), min(self.hi, int(cells.max()) + 1)
         if hi - lo > PROTOCOL["max_range_width_frets"]:

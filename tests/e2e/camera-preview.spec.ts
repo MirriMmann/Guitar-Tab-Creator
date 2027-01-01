@@ -1,0 +1,38 @@
+import {expect, test} from '@playwright/test';
+import {resolve} from 'node:path';
+
+test('optional local MP4 goes from audio to a tracked project without a second analysis',async({page})=>{
+  test.skip(!process.env.TAB_REFINER_SEVEN,'Requires the private development recording and both local model packs');
+  test.setTimeout(480000);
+  page.setDefaultTimeout(30000);
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button',{name:'Создать из видео',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Табулатура из видео'});
+  await panel.getByLabel('Запись MP4',{exact:true}).setInputFiles(resolve(process.env.TAB_REFINER_SEVEN!));
+  await panel.getByRole('combobox',{name:'Строй'}).selectOption('half-step');
+  await panel.getByLabel('Локальная модель для видео').check();
+  await expect(panel.getByLabel('Уточнить аппликатуру по видео')).toBeChecked();
+  const result=page.waitForResponse(r=>r.url().endsWith('/camera')&&r.request().method()==='POST',{timeout:360000});
+  await panel.getByRole('button',{name:'Собрать табулатуру',exact:true}).click();
+  await expect(panel.getByText(/Готов звуковой вариант/)).toBeVisible({timeout:120000});
+  const response=await result;
+  expect(response.ok()).toBeTruthy();
+  const preview=await response.json();
+  expect(preview.vision.status).toBe('applied');
+  expect(preview.vision.detector).toBe('mediapipe');
+  expect(preview.vision.manual).toBe(false);
+  expect(preview.vision.attacks).toBe(32);
+  expect(preview.vision.supported).toBeGreaterThan(20);
+  await expect(panel.getByText('Звук и видео',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(panel.getByText('Звук и видео',{exact:true})).toBeVisible();
+  const commit=page.waitForResponse(r=>r.url().endsWith('/commit'),{timeout:120000});
+  await panel.getByRole('button',{name:'Открыть партию в проекте'}).click();
+  const receipt=await (await commit).json();
+  expect(receipt.status).toBe('committed');
+  const project=await (await page.request.get('/api/v1/projects/'+receipt.project_id)).json();
+  expect(project.vision.calibrations[0]).toEqual(preview.vision.calibration);
+  expect(errors).toEqual([]);
+});

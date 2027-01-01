@@ -991,7 +991,7 @@ def recording_phrase(
 
 
 def recognize_recording(
-    samples, track, fret_count, duration_us, cancel, *, local_models=False, recognition="auto"
+    samples, track, fret_count, duration_us, cancel, *, local_models=False, recognition="auto", capture=None
 ):
     """Transcribe an original PCM recording without a draft prior."""
     config = AnalysisConfig(
@@ -1003,6 +1003,18 @@ def recognize_recording(
         from .model_runtime import audio_model
 
         evidence = audio_model(samples, features, cancel, lambda *_: None)
+    audio = {"features": features, "evidence": evidence, "recognition": recognition}
+    if capture is not None:
+        capture.update(audio)
+    return assemble_recording(track, fret_count, duration_us, cancel, **audio), features
+
+
+def assemble_recording(
+    track, fret_count, duration_us, cancel, *, features, evidence, recognition, fusion=None
+):
+    config = AnalysisConfig(
+        fmin=instrument_fmin(track["tuning"]), local_models=evidence is not None, recognition=recognition
+    )
     state = {
         "score": {"tracks": [track], "events": []},
         "selected_track": track["index"],
@@ -1018,12 +1030,13 @@ def recognize_recording(
         0,
         duration_us,
         model_audio=evidence,
+        fusion=fusion,
     )
     if evidence is not None:
         phrase["models"] = {"audio": {k: v for k, v in evidence.items() if k not in ("events", "attacks")}}
     if recognition == "chords" and (evidence is None or evidence["status"] != "ready"):
         phrase["status"] = "needs_polyphonic_model"
-    return phrase, features
+    return phrase
 
 
 def phrase_note_review(segments, path, index):

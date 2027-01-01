@@ -103,6 +103,8 @@ test('saved MP4 preview survives reload and retries publication without duplicat
   const path='/api/v1/recording-preview/'+id;
   let preview=await (await page.request.get(path)).json();
   expect(preview.status).toBe('prepared');
+  expect(preview.vision.status).toBe('audio');
+  await expect(page.getByText('По звуку',{exact:true})).toBeVisible();
   await page.reload();
   await expect(open).toBeEnabled({timeout:120000});
   expect(await (await page.request.get(path)).json()).toEqual(preview);

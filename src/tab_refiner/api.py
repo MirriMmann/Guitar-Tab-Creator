@@ -44,6 +44,7 @@ from .recording_preview import (
     RecordingDecision,
     RecordingPreviews,
     RecordingRhythm,
+    RecordingVision,
     canonical_id,
     file_digest,
     json_digest,
@@ -472,6 +473,9 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
         tuning: str,
         bpm: Annotated[int | None, Query(ge=40, le=240)] = None,
         name: Annotated[str, Query(max_length=255)] = "recording.mp4",
+        camera: bool = False,
+        reverse_strings: bool = False,
+        capo: Annotated[int, Query(ge=0, le=12)] = 0,
         local_models: bool = False,
         recognition: Literal["auto", "mono", "chords"] = "auto",
     ):
@@ -489,9 +493,16 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                     if size > MAX_VIDEO_BYTES:
                         return JSONResponse({"detail": "MP4 больше 128 МиБ"}, 413)
                     fp.write(chunk)
-            if local_models or recognition != "auto":
+            capture = {} if camera else None
+            if camera or capo or local_models or recognition != "auto":
                 phrase, track = await run_in_threadpool(
-                    extract_video_phrase, path, tuning, local_models=local_models, recognition=recognition
+                    extract_video_phrase,
+                    path,
+                    tuning,
+                    local_models=local_models,
+                    recognition=recognition,
+                    capture=capture,
+                    capo=capo,
                 )
             else:
                 phrase, track = await run_in_threadpool(extract_video_phrase, path, tuning)
@@ -501,7 +512,17 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
                 raise ValueError(f"{message} {reason}" if reason else message)
             rendered = await run_in_threadpool(phrase_preview, phrase, track, 24, bpm)
             return await run_in_threadpool(
-                recording_previews.prepare, path, name, tuning, bpm, phrase, track, rendered
+                recording_previews.prepare,
+                path,
+                name,
+                tuning,
+                bpm,
+                phrase,
+                track,
+                rendered,
+                capture,
+                local_models,
+                reverse_strings,
             )
         finally:
             try:
@@ -529,6 +550,17 @@ def create_app(data_root: Path | None = None, origin: str | None = None) -> Fast
     @app.post("/api/v1/recording-preview/{preview_id}")
     def change_video_preview(preview_id: str, body: RecordingDecision):
         return recording_operation(recording_previews.change, preview_id, body)
+
+    @app.post("/api/v1/recording-preview/{preview_id}/camera")
+    def refine_video(preview_id: str, body: RecordingVision):
+        return recording_operation(recording_previews.camera, preview_id, body)
+
+    @app.get("/api/v1/recording-preview/{preview_id}/neck.jpg")
+    def neck_frame(preview_id: str):
+        path = recording_previews.folder(preview_id) / "neck.jpg"
+        if not path.is_file():
+            raise FileNotFoundError("Нет кадра привязки")
+        return FileResponse(path, media_type="image/jpeg")
 
     @app.post("/api/v1/recording-preview/{preview_id}/rhythm")
     def change_video_rhythm(preview_id: str, body: RecordingRhythm):

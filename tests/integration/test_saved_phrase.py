@@ -547,3 +547,77 @@ def test_recognized_track_can_extend_shared_grid_without_changing_other_notes(
         assert [event for event in applied["events"] if event["track"] == 1] == other
         assert applied["score"]["bar_count"] == bars
         assert not applied["score"]["diagnostics"]
+
+
+def test_camera_falls_back_on_black_frames_and_rejects_stale_revision(tmp_path, video_data):
+    with connect(tmp_path / "projects") as client:
+        initial = ok(
+            client.post(
+                "/api/v1/recording-preview?tuning=standard&camera=true&capo=2&bpm=120",
+                content=video_data,
+                headers={"Content-Type": "video/mp4"},
+            )
+        )
+        assert initial["vision"]["status"] == "pending"
+        path = f"/api/v1/recording-preview/{initial['preview_id']}"
+        body = {"expected_version": initial["version"]}
+        assert client.post(path + "/camera", json={**body, "number": 3}).status_code == 409
+        result = ok(client.post(path + "/camera", json=body))
+        assert result["vision"]["status"] == "audio"
+        assert result["vision"]["reason"]
+        assert result["gp_base64"] == initial["gp_base64"]
+        assert ok(client.get(path))["vision"] == result["vision"]
+        assert client.post(path + "/camera", json=body).status_code == 409
+        score = import_gp(base64.b64decode(result["gp_base64"]))
+        assert score["tracks"][0]["capo"] == 2
+
+
+def test_camera_single_anchor_survives_reload_and_opens_as_editable_key(tmp_path, video_data, monkeypatch):
+    from tab_refiner import preview_vision
+    from tab_refiner.neck_detection import calibration_for
+    from tab_refiner.vision import Calibration
+
+    numbers = list(range(10))
+    points = [[[x, 0.7], [x, 0.3]] for x in (0.1 + 1.6 * (1 - 2 ** (-n / 12)) for n in numbers)]
+    proposal = {
+        "numbers": numbers,
+        "points": points,
+        "number": None,
+        "anchor": 5,
+        "mirrored": False,
+        "pts_us": 0,
+        "width": 160,
+        "height": 90,
+    }
+    monkeypatch.setattr(preview_vision, "detect", lambda *_: proposal)
+    root = tmp_path / "projects"
+    with connect(root) as client:
+        initial = ok(
+            client.post(
+                "/api/v1/recording-preview?tuning=standard&camera=true&bpm=120",
+                content=video_data,
+                headers={"Content-Type": "video/mp4"},
+            )
+        )
+        path = f"/api/v1/recording-preview/{initial['preview_id']}"
+        anchor = ok(client.post(path + "/camera", json={"expected_version": initial["version"]}))
+        assert anchor["vision"]["status"] == "anchor"
+        assert client.get(path + "/neck.jpg").content.startswith(b"\xff\xd8")
+    with connect(root) as client:
+        assert ok(client.get(path))["vision"]["proposal"] == proposal
+        body = {"expected_version": anchor["version"], "number": 2}
+        assert client.post(path + "/camera", json=body).status_code == 422
+        result = ok(client.post(path + "/camera", json={**body, "number": 8}))
+        assert result["vision"]["manual"]
+        assert result["vision"]["status"] == "audio"
+        assert result["vision"]["supported"] == 0
+        published = ok(client.post(path + "/commit", json={"version": result["version"]}))
+        state = ok(client.get("/api/v1/projects/" + published["project_id"]))
+        from tab_refiner.vision import load_tracking
+
+        tracking = load_tracking(root / state["id"], state["id"])
+        assert tracking["asset_id"] == state["assets"][0]["id"]
+        assert any((root / state["id"] / "assets" / tracking["asset_id"] / "auto-hand-cache").glob("*.json"))
+        saved = Calibration.model_validate(state["vision"]["calibrations"][0])
+        assert saved.asset_id == state["assets"][0]["id"]
+        assert saved.frets == calibration_for(proposal, 8, saved.asset_id, 6)[0].frets

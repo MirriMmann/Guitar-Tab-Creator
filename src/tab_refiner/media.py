@@ -87,10 +87,10 @@ def write_media(args, source, destination, cancel, limit, *, muxer):
             temporary.unlink(missing_ok=True)
 
 
-def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
+def probe_media(source, cancel, progress=lambda *_: None):
     options = input_options(source)
     source = source.resolve(strict=True)
-    ffmpeg, ffprobe = binaries()
+    _, ffprobe = binaries()
     progress("metadata", "Чтение параметров файла")
     metadata = json.loads(
         run_process(
@@ -124,8 +124,6 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
     duration = float(metadata.get("format", {}).get("duration", 0))
     if not 0 < duration <= 600:
         raise ValueError("Ручной прототип поддерживает фрагменты от 0 до 600 секунд; выберите короткий клип")
-    if shutil.disk_usage(directory).free < max(source.stat().st_size * 3, 256 * 1024 * 1024):
-        raise ValueError("Недостаточно свободного места для подготовки медиа")
     start_time = float(metadata.get("format", {}).get("start_time", 0))
     result = {
         "duration_us": round(duration * 1_000_000),
@@ -143,6 +141,60 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
     }
     with source.open("rb") as original:
         result["source_sha256"] = hashlib.file_digest(original, "sha256").hexdigest()
+    if audio:
+        result["audio_start_us"] = round(
+            (float(audio.get("start_time", start_time)) - start_time) * 1_000_000
+        )
+    return result
+
+
+def video_timestamps(source, start_time, cancel):
+    _, ffprobe = binaries()
+    options = input_options(source)
+    frames = json.loads(
+        run_process(
+            [
+                ffprobe,
+                "-v",
+                "error",
+                "-max_alloc",
+                "268435456",
+                *options,
+                "-select_streams",
+                "v:0",
+                "-show_frames",
+                "-show_entries",
+                "frame=best_effort_timestamp_time",
+                "-of",
+                "json",
+                "fd:",
+            ],
+            cancel,
+            source=source,
+            output_limit=16 * 1024**2,
+        )
+    )
+    if len(frames["frames"]) > MAX_MEDIA_FRAMES:
+        raise ValueError("Слишком много исходных кадров")
+    return sorted(
+        {
+            round((float(f["best_effort_timestamp_time"]) - start_time) * 1_000_000)
+            for f in frames["frames"]
+            if "best_effort_timestamp_time" in f
+        }
+    )
+
+
+def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
+    result = probe_media(source, cancel, progress)
+    options = input_options(source)
+    source = source.resolve(strict=True)
+    ffmpeg, _ = binaries()
+    video, audio = result["has_video"], result["has_audio"]
+    duration = result["duration_us"] / 1e6
+    start_time = result["source_start_us"] / 1e6
+    if shutil.disk_usage(directory).free < max(source.stat().st_size * 3, 256 * 1024 * 1024):
+        raise ValueError("Недостаточно свободного места для подготовки медиа")
     if audio:
         progress("waveform", "Подготовка звука и огибающей")
         write_media(
@@ -192,42 +244,10 @@ def prepare_media(source: Path, directory: Path, cancel, progress) -> dict:
             result.update(
                 peaks=peaks,
                 peak_step_us=round(step / rate * 1_000_000),
-                audio_start_us=round((float(audio.get("start_time", start_time)) - start_time) * 1_000_000),
             )
     if video:
         progress("frames", "Чтение времён исходных кадров")
-        frames = json.loads(
-            run_process(
-                [
-                    ffprobe,
-                    "-v",
-                    "error",
-                    "-max_alloc",
-                    "268435456",
-                    *options,
-                    "-select_streams",
-                    "v:0",
-                    "-show_frames",
-                    "-show_entries",
-                    "frame=best_effort_timestamp_time",
-                    "-of",
-                    "json",
-                    "fd:",
-                ],
-                cancel,
-                source=source,
-                output_limit=16 * 1024**2,
-            )
-        )
-        if len(frames["frames"]) > MAX_MEDIA_FRAMES:
-            raise ValueError("Слишком много исходных кадров")
-        result["frames_us"] = sorted(
-            {
-                round((float(f["best_effort_timestamp_time"]) - start_time) * 1_000_000)
-                for f in frames["frames"]
-                if "best_effort_timestamp_time" in f
-            }
-        )
+        result["frames_us"] = video_timestamps(source, start_time, cancel)
         progress("proxy", "Подготовка видео для просмотра")
         write_media(
             [

@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Event
 from uuid import UUID, uuid4, uuid5
 
+import cv2
 from pydantic import Field
 
 from .domain import StrictModel
@@ -31,6 +32,11 @@ class RecordingDecision(PhraseDecision):
 class RecordingRhythm(RhythmSelection):
     expected_version: str = Field(min_length=1, max_length=128)
     idempotency_key: str = Field(min_length=8, max_length=128)
+
+
+class RecordingVision(StrictModel):
+    expected_version: str = Field(min_length=1, max_length=128)
+    number: int | None = Field(default=None, ge=0, le=24)
 
 
 class RecordingCommit(StrictModel):
@@ -88,6 +94,40 @@ def publication_receipt(store, identifier):
     return receipt
 
 
+def restore_camera_cache(source, directory, state, original, digest):
+    """Copy only verified reports generated alongside this recording."""
+    from .vision import tracking_path, vision_fingerprint
+
+    snapshot = source.parent / "observations.json"
+    if not digest or not snapshot.is_file() or linked(snapshot):
+        return
+    payload = snapshot.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != digest:
+        return
+    evidence = json.loads(payload)
+    tracking = evidence["tracking"]
+    if tracking["input_fingerprint"] != vision_fingerprint(state, original.parent.name):
+        return
+    stat = original.stat()
+    tracking["source_signature"] = {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    path = tracking_path(directory, state["id"])
+    path.parent.mkdir(exist_ok=True)
+    atomic_json(path, tracking)
+    for kind, folder, prefix in (
+        ("classical", "auto-hand-cache", ""),
+        ("model", "model-evidence-cache", "hand-"),
+    ):
+        if kind not in evidence:
+            continue
+        report = evidence[kind]
+        key = report["cache_key"]
+        if len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
+            continue
+        cache = original.parent / folder
+        cache.mkdir(exist_ok=True)
+        atomic_json(cache / (prefix + key + ".json"), report)
+
+
 def publish_recording(store, identifier, gp, source, name, anchors, event_timing, receipt):
     """Publish only after GP, original media and synchronization are ready."""
     identifier = canonical_id(identifier)
@@ -139,6 +179,15 @@ def publish_recording(store, identifier, gp, source, name, anchors, event_timing
                 if not 0 <= onset < offset:
                     raise ValueError("Некорректные времена распознанной ноты")
                 state["timing"][event_id] = {"onset_us": onset, "offset_us": offset}
+            if calibration := receipt.get("camera", {}).get("calibration"):
+                from .vision import save_calibration
+
+                save_calibration(state, calibration)
+                for key in receipt["camera"].get("extra_keys", []):
+                    save_calibration(state, key)
+                restore_camera_cache(
+                    source, directory, state, original, receipt["camera"].get("observations_sha256")
+                )
             state["recording_publication"] = receipt
             return state
 
@@ -212,6 +261,7 @@ class RecordingPreviews:
             "name": data["name"],
             "tuning": data["tuning"],
             "requested_bpm": data["bpm"],
+            "vision": data.get("vision"),
             "requested_rhythm": {
                 "bpm": data["bpm"],
                 "meter": data.get("meter", "auto"),
@@ -232,7 +282,9 @@ class RecordingPreviews:
                 }
             return self.response(self.read(identifier)[1])
 
-    def prepare(self, source, name, tuning, bpm, phrase, track, rendered):
+    def prepare(
+        self, source, name, tuning, bpm, phrase, track, rendered, capture=None, models=False, reverse=False
+    ):
         identifier = str(uuid4())
         stage = Path(tempfile.mkdtemp(prefix=".preview-stage-", dir=self.root))
         try:
@@ -253,6 +305,9 @@ class RecordingPreviews:
                 "revision": 0,
                 "requests": {},
             }
+            if capture is not None:
+                atomic_json(stage / "acoustics.json", capture)
+                data["vision"] = {"status": "pending", "models": models, "reverse": reverse}
             atomic_json(stage / "preview.json", data)
             if stage.resolve().parent != self.root.resolve():
                 raise OSError("Папка подготовки предпросмотра повреждена")
@@ -260,6 +315,31 @@ class RecordingPreviews:
             return self.response(data)
         finally:
             remove_owned_folder(stage, self.root)
+
+    def camera(self, identifier, request):
+        from .preview_vision import visual_pass
+
+        folder, data = self.read(identifier)
+        current = data.get("vision") or {}
+        required = "pending" if request.number is None else "anchor"
+        if str(data["revision"]) != request.expected_version or current.get("status") != required:
+            raise Conflict("Предпросмотр изменился. Откройте последнюю версию")
+        if required == "anchor":
+            proposal = current["proposal"]
+            offset = request.number - proposal["anchor"]
+            if offset < 0 or offset + proposal["numbers"][-1] > 24:
+                raise ValueError("Номер не согласуется с видимыми ладами от 0 до 24")
+        try:
+            result, phrase = visual_pass(folder, data, request.number)
+            if phrase is not None:
+                rendered = phrase_preview(phrase, data["track"], 24, data["bpm"])
+                data.update(phrase=phrase, rendered=rendered)
+        except (ValueError, RuntimeError, OSError, cv2.error, IndexError, KeyError, TypeError):
+            logging.getLogger(__name__).exception("Camera preview unavailable")
+            result = {"status": "audio", "reason": "Не удалось проверить кадры. Сохранён звуковой вариант."}
+        data.update(vision={**current, **result}, revision=data["revision"] + 1)
+        atomic_json(folder / "preview.json", data)
+        return self.response(data)
 
     def change(self, identifier, request):
         if publication_receipt(self.store, canonical_id(identifier)) is not None:
@@ -297,6 +377,8 @@ class RecordingPreviews:
                 pickup_eighths=data.get("pickup_eighths"),
             )
         data.update(rendered=rendered, review=review, revision=data["revision"] + 1)
+        if (data.get("vision") or {}).get("status") in ("pending", "anchor"):
+            data["vision"] = {"status": "audio", "reason": "Сохранены ручные решения по звуку."}
         data["requests"][key] = signature
         atomic_json(folder / "preview.json", data)
         return self.response(data)
@@ -325,6 +407,8 @@ class RecordingPreviews:
             **selection,
         )
         data.update(**selection, rendered=rendered, revision=data["revision"] + 1)
+        if (data.get("vision") or {}).get("status") in ("pending", "anchor"):
+            data["vision"] = {"status": "audio", "reason": "Сохранены ручные решения по звуку."}
         data["requests"][key] = signature
         atomic_json(folder / "preview.json", data)
         return self.response(data)
@@ -357,6 +441,8 @@ class RecordingPreviews:
             "clock_sha256": json_digest([preview["anchors"], preview["event_timing"]]),
             "algorithm": data["phrase"].get("algorithm"),
         }
+        if data.get("vision"):
+            receipt["camera"] = {k: v for k, v in data["vision"].items() if k != "proposal"}
         publish_recording(
             self.store,
             identifier,
