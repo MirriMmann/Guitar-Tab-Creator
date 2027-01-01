@@ -174,7 +174,15 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         if automatic is not None and local_models:
             from .model_runtime import hand_model
 
-            hand_report = hand_model(directory, state, tracking, cancel, progress)
+            hand_report = hand_model(
+                directory,
+                state,
+                tracking,
+                cancel,
+                progress,
+                observations=() if polyphonic else features["observations"],
+                fallback=automatic,
+            )
             if hand_report["status"] == "ready":
                 fallback, automatic = automatic, hand_report
             else:

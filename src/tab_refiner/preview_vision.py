@@ -139,6 +139,7 @@ def visual_pass(folder, data, number=None):
     root = folder / "camera"
     directory = root / "assets" / aid
     directory.mkdir(parents=True, exist_ok=True)
+    audio = json.loads((folder / "acoustics.json").read_text(encoding="utf8"))
     staged = directory / "source.mp4"
     try:
         shutil.copyfile(source, staged)
@@ -190,7 +191,17 @@ def visual_pass(folder, data, number=None):
         fusion = {"segments": [], "automatic_hand": automatic}
         warning = None
         if data["vision"].get("models"):
-            model = hand_model(root, state, tracking, cancel, silent)
+            model = hand_model(
+                root,
+                state,
+                tracking,
+                cancel,
+                silent,
+                observations=audio["features"]["observations"]
+                if data["phrase"]["recognition"] == "monophonic"
+                else (),
+                fallback=automatic,
+            )
             if model["status"] == "ready":
                 fusion.update(automatic_hand=model, classical_hand=automatic)
             else:
@@ -198,13 +209,14 @@ def visual_pass(folder, data, number=None):
     finally:
         staged.unlink(missing_ok=True)
     report = fusion["automatic_hand"]
-    audio = json.loads((folder / "acoustics.json").read_text(encoding="utf8"))
     phrase = assemble_recording(track, 24, asset["duration_us"], cancel, **audio, fusion=fusion)
     onsets = {n["onset_us"] for n in phrase["notes"]}
     supported = {
         n["onset_us"]
         for n in phrase["notes"]
-        if n["visual"]["weight"] or n["visual"].get("fret_proximity", {}).get("physical_frets")
+        if n["cost_components"].get("motion")
+        or n["visual"]["weight"]
+        or n["visual"].get("fret_proximity", {}).get("physical_frets")
     }
     outside = []
     for frame in report["frames"]:

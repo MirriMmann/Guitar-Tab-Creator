@@ -28,7 +28,7 @@ from .vision import (
     video_asset,
 )
 
-ALGORITHM = "fingering-beam-9.2"
+ALGORITHM = "fingering-beam-9.3"
 ATTACK_WINDOW_US = 120_000
 CONTACT_BONUS = 0.06
 
@@ -710,7 +710,7 @@ def combine(
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.3"
+TRANSCRIPTION_VERSION = "recording-phrase-9.4"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -806,6 +806,7 @@ def recording_phrase(
     times = [f["time_us"] for f in frames]
     priors = comparison.get("polyphonic_priors", {})
     segments, excluded = [], []
+    provisional_positions = set()
     for obs in observations:
         check_cancel(cancel)
         identity, onset, offset = obs["id"], obs["onset_us"], obs["offset_us"]
@@ -857,6 +858,7 @@ def recording_phrase(
         # unreviewed positions the same prior cost as the other playable options.
         position_group = group
         if video_times and source and provisional_source:
+            provisional_positions.add(identity)
             position_group = {**group, "string": None}
         options = [
             c
@@ -905,6 +907,17 @@ def recording_phrase(
         segment["candidates"][step["candidate_index"]]
         for segment, step in zip(segments, paths[0]["steps"] if paths else [], strict=True)
     ]
+    if not polyphonic and automatic and automatic.get("motion"):
+        from .attack_motion import refine_path
+
+        selected_path = refine_path(
+            segments,
+            selected_path,
+            automatic["motion"],
+            search_paths,
+            cancel,
+            provisional=provisional_positions,
+        )
     for index, (segment, selected) in enumerate(zip(segments, selected_path, strict=True)):
         options = segment["candidates"]
         evidence = {k: v for k, v in segment.items() if k != "candidates"}

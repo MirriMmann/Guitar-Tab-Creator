@@ -1,0 +1,546 @@
+{
+  "bass-finger": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 581,
+      "gap_px": 34.63,
+      "motion_lag": {
+        "consistent": false,
+        "mad_us": 0,
+        "median_us": -2134,
+        "samples": 1
+      },
+      "quiet_windows": 8
+    },
+    "pair": {
+      "correct_pairs": 0,
+      "review_points": 7,
+      "wrong_predictions_outside_queue": 0
+    },
+    "pair_pick": {
+      "correct_pairs": 0,
+      "review_points": 7,
+      "wrong_predictions_outside_queue": 0
+    },
+    "regular": {
+      "correct_pairs": 0,
+      "review_points": 7,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window": {
+      "correct_pairs": 0,
+      "review_points": 7,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 0,
+      "review_points": 7,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_matched": {
+      "correct_pairs": 0,
+      "review_points": 7,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_pick": {
+      "correct_pairs": 0,
+      "review_points": 7,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "bass-pick": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 421,
+      "gap_px": 35.34,
+      "motion_lag": {
+        "consistent": false,
+        "mad_us": 25100,
+        "median_us": 44962,
+        "samples": 8
+      },
+      "quiet_windows": 0
+    },
+    "pair": {
+      "correct_pairs": 15,
+      "review_points": 4,
+      "wrong_predictions_outside_queue": 2
+    },
+    "pair_pick": {
+      "correct_pairs": 15,
+      "review_points": 4,
+      "wrong_predictions_outside_queue": 2
+    },
+    "regular": {
+      "correct_pairs": 15,
+      "review_points": 4,
+      "wrong_predictions_outside_queue": 2
+    },
+    "window": {
+      "correct_pairs": 15,
+      "review_points": 4,
+      "wrong_predictions_outside_queue": 2
+    },
+    "window_amplitude": {
+      "correct_pairs": 15,
+      "review_points": 4,
+      "wrong_predictions_outside_queue": 2
+    },
+    "window_matched": {
+      "correct_pairs": 15,
+      "review_points": 4,
+      "wrong_predictions_outside_queue": 2
+    },
+    "window_pick": {
+      "correct_pairs": 15,
+      "review_points": 4,
+      "wrong_predictions_outside_queue": 2
+    }
+  },
+  "bass-three": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 362,
+      "gap_px": 39.97,
+      "motion_lag": {
+        "samples": 0
+      },
+      "quiet_windows": 4
+    },
+    "pair": {
+      "correct_pairs": 9,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "pair_pick": {
+      "correct_pairs": 9,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "regular": {
+      "correct_pairs": 9,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window": {
+      "correct_pairs": 9,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 9,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_matched": {
+      "correct_pairs": 9,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_pick": {
+      "correct_pairs": 9,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "bass-two": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 631,
+      "gap_px": 37.91,
+      "motion_lag": {
+        "consistent": false,
+        "mad_us": 31365,
+        "median_us": 20794,
+        "samples": 13
+      },
+      "quiet_windows": 4
+    },
+    "pair": {
+      "correct_pairs": 30,
+      "review_points": 16,
+      "wrong_predictions_outside_queue": 0
+    },
+    "pair_pick": {
+      "correct_pairs": 30,
+      "review_points": 16,
+      "wrong_predictions_outside_queue": 0
+    },
+    "regular": {
+      "correct_pairs": 30,
+      "review_points": 16,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window": {
+      "correct_pairs": 30,
+      "review_points": 16,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 30,
+      "review_points": 16,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_matched": {
+      "correct_pairs": 30,
+      "review_points": 16,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_pick": {
+      "correct_pairs": 30,
+      "review_points": 16,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "first": {
+    "optical": {
+      "extra_frames": 5,
+      "fps": 60.12,
+      "frames": 366,
+      "gap_px": 20.915,
+      "motion_lag": {
+        "samples": 0
+      },
+      "quiet_windows": 9
+    },
+    "pair": {
+      "correct_pairs": 2,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    },
+    "pair_pick": {
+      "correct_pairs": 2,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    },
+    "regular": {
+      "correct_pairs": 2,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window": {
+      "correct_pairs": 2,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 2,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_matched": {
+      "correct_pairs": 2,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_pick": {
+      "correct_pairs": 2,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "five": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 1055,
+      "gap_px": 18.92,
+      "motion_lag": {
+        "consistent": false,
+        "mad_us": 7300,
+        "median_us": -47564,
+        "samples": 2
+      },
+      "quiet_windows": 5
+    },
+    "pair": {
+      "correct_pairs": 38,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "pair_pick": {
+      "correct_pairs": 38,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "regular": {
+      "correct_pairs": 38,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window": {
+      "correct_pairs": 38,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 38,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_matched": {
+      "correct_pairs": 38,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_pick": {
+      "correct_pairs": 38,
+      "review_points": 3,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "four": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 913,
+      "gap_px": 26.6,
+      "motion_lag": {
+        "consistent": false,
+        "mad_us": 32771,
+        "median_us": -21526,
+        "samples": 5
+      },
+      "quiet_windows": 6
+    },
+    "pair": {
+      "correct_pairs": 23,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 1
+    },
+    "pair_pick": {
+      "correct_pairs": 23,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 1
+    },
+    "regular": {
+      "correct_pairs": 23,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 1
+    },
+    "window": {
+      "correct_pairs": 23,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 1
+    },
+    "window_amplitude": {
+      "correct_pairs": 23,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 1
+    },
+    "window_matched": {
+      "correct_pairs": 23,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 1
+    },
+    "window_pick": {
+      "correct_pairs": 23,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 1
+    }
+  },
+  "second": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 496,
+      "gap_px": 20.935,
+      "motion_lag": {
+        "consistent": false,
+        "mad_us": 20490,
+        "median_us": -42872,
+        "samples": 2
+      },
+      "quiet_windows": 7
+    },
+    "pair": {
+      "correct_pairs": 11,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 0
+    },
+    "pair_pick": {
+      "correct_pairs": 11,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 0
+    },
+    "regular": {
+      "correct_pairs": 11,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window": {
+      "correct_pairs": 11,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 11,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_matched": {
+      "correct_pairs": 11,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_pick": {
+      "correct_pairs": 11,
+      "review_points": 0,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "seven": {
+    "optical": {
+      "extra_frames": 50,
+      "fps": 60.12,
+      "frames": 637,
+      "gap_px": 30.69,
+      "motion_lag": {
+        "consistent": true,
+        "mad_us": 11498,
+        "median_us": 50264,
+        "samples": 6
+      },
+      "quiet_windows": 7
+    },
+    "pair": {
+      "correct_pairs": 26,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 6
+    },
+    "pair_pick": {
+      "correct_pairs": 27,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 5
+    },
+    "regular": {
+      "correct_pairs": 28,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 4
+    },
+    "window": {
+      "correct_pairs": 32,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 28,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 4
+    },
+    "window_matched": {
+      "correct_pairs": 31,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 1
+    },
+    "window_pick": {
+      "correct_pairs": 32,
+      "review_points": 1,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "six": {
+    "optical": {
+      "extra_frames": 0,
+      "fps": 60.12,
+      "frames": 629,
+      "gap_px": 18.8,
+      "motion_lag": {
+        "consistent": false,
+        "mad_us": 0,
+        "median_us": -57773,
+        "samples": 1
+      },
+      "quiet_windows": 7
+    },
+    "pair": {
+      "correct_pairs": 6,
+      "review_points": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "pair_pick": {
+      "correct_pairs": 6,
+      "review_points": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "regular": {
+      "correct_pairs": 6,
+      "review_points": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window": {
+      "correct_pairs": 6,
+      "review_points": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_amplitude": {
+      "correct_pairs": 6,
+      "review_points": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_matched": {
+      "correct_pairs": 6,
+      "review_points": 2,
+      "wrong_predictions_outside_queue": 0
+    },
+    "window_pick": {
+      "correct_pairs": 6,
+      "review_points": 2,
+      "wrong_predictions_outside_queue": 0
+    }
+  },
+  "third": {
+    "optical": {
+      "extra_frames": 5,
+      "fps": 60.12,
+      "frames": 952,
+      "gap_px": 20.93,
+      "motion_lag": {
+        "consistent": true,
+        "mad_us": 20467,
+        "median_us": 28264,
+        "samples": 12
+      },
+      "quiet_windows": 1
+    },
+    "pair": {
+      "correct_pairs": 30,
+      "review_points": 5,
+      "wrong_predictions_outside_queue": 4
+    },
+    "pair_pick": {
+      "correct_pairs": 30,
+      "review_points": 5,
+      "wrong_predictions_outside_queue": 4
+    },
+    "regular": {
+      "correct_pairs": 30,
+      "review_points": 5,
+      "wrong_predictions_outside_queue": 4
+    },
+    "window": {
+      "correct_pairs": 30,
+      "review_points": 5,
+      "wrong_predictions_outside_queue": 4
+    },
+    "window_amplitude": {
+      "correct_pairs": 30,
+      "review_points": 5,
+      "wrong_predictions_outside_queue": 4
+    },
+    "window_matched": {
+      "correct_pairs": 30,
+      "review_points": 5,
+      "wrong_predictions_outside_queue": 4
+    },
+    "window_pick": {
+      "correct_pairs": 30,
+      "review_points": 5,
+      "wrong_predictions_outside_queue": 4
+    }
+  }
+}

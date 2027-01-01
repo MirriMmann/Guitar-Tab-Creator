@@ -207,8 +207,12 @@ def asset_audio_model(source, asset, features, config, start_us, end_us, cancel,
     return result
 
 
-def hand_model(directory, state, tracking, cancel, progress):
+def hand_model(directory, state, tracking, cancel, progress, *, observations=(), fallback=None):
     try:
+        from .attack_motion import VERSION, motion_frames
+        from .attack_sampling import ambiguous_attacks, extra_frames, uncertain_windows
+
+        events = ambiguous_attacks(state, observations) if observations else []
         runtime = resolve_model("hand")
         from .hand_detector import PROTOCOL
         from .mediapipe_geometry import NeckProjection, project_recording
@@ -220,13 +224,23 @@ def hand_model(directory, state, tracking, cancel, progress):
             MODEL_EVIDENCE_VERSION,
             HAND_MODEL_SHA,
             HAND_PROFILE,
+            VERSION,
+            events,
+            fallback.get("cache_key") if fallback else None,
             tracking["input_fingerprint"],
             tracking["frames"],
             tracking["calibrations"],
         )
         path = source.parent / "model-evidence-cache" / f"hand-{key}.json"
         result = cached_report(path, key, HAND_MODEL_SHA, ("frames",))
-        if result is not None:
+        if (
+            result is not None
+            and result.get("motion_version") == VERSION
+            and isinstance(result.get("motion"), dict)
+            and isinstance(result["motion"].get("base"), list)
+            and len(result["motion"]["base"]) == len(tracking["frames"])
+            and isinstance(result["motion"].get("dense", []), list)
+        ):
             cached = result["frames"]
             if len(cached) == len(tracking["frames"]) and all(
                 isinstance(observation, dict)
@@ -280,6 +294,26 @@ def hand_model(directory, state, tracking, cancel, progress):
             raise ValueError("Исходное видео изменилось")
         landmarks = hand_inference(runtime, source, item, cancel, progress)
         projected = project_recording(item, landmarks, HAND_PROFILE)
+        projected["detector"] = "mediapipe"
+        motion = {}
+        motion_complete = False
+        warnings = ["Положение пальцев используется для оценки расположения руки и ладов."]
+        try:
+            motion["base"] = motion_frames(item, landmarks, projected, HAND_PROFILE)
+            windows = uncertain_windows(projected, fallback, events)
+            extra = extra_frames(item, asset.get("frames_us", []), windows) if windows else []
+            if extra:
+                focused = {**item, "frames": extra}
+                progress("model_hand", "Проверка движения пальцев около спорных атак", 0, len(extra))
+                dense = hand_inference(runtime, source, focused, cancel, progress)
+                details = project_recording(focused, dense, HAND_PROFILE)
+                motion["dense"] = motion_frames(focused, dense, details, HAND_PROFILE)
+            motion_complete = True
+        except Cancelled:
+            raise
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError, np.linalg.LinAlgError):
+            warnings.append("Дополнительные кадры недоступны. Использована основная выборка.")
+        projected.update(motion=motion, motion_version=VERSION)
         result = {
             **projected,
             "status": "ready",
@@ -289,7 +323,7 @@ def hand_model(directory, state, tracking, cancel, progress):
             "cache_key": key,
             "cache_hit": False,
             "detector": "mediapipe",
-            "warnings": ["Положение пальцев используется для оценки расположения руки и ладов."],
+            "warnings": warnings,
             "summary": {
                 "frames": len(frames),
                 "visible_frames": sum(f["weight"] > 0 for f in projected["frames"]),
@@ -299,7 +333,8 @@ def hand_model(directory, state, tracking, cancel, progress):
                 "contact_confirmed_frames": 0,
             },
         }
-        save_report(path, result, cancel)
+        if motion_complete:
+            save_report(path, result, cancel)
         return result
     except Cancelled:
         raise
