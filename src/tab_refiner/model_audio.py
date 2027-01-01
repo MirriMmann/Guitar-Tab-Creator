@@ -218,7 +218,14 @@ def summarize_model(pcm, activations, profiles, features, *, time_scale=1.0, pit
                     pitch["repeated_support"] = True
                 elif pitch["confidence"] == "weak" and pitch["note_activation"] <= 0.20:
                     pitch["repeat_unconfirmed"] = True
-    return {"events": events, "attacks": attacks}
+    report = {"events": events, "attacks": attacks}
+    if features.get("preprocess", {}).get("fmin", 65) <= 45:
+        from .bass_attacks import bass_checks
+
+        report["bass_checks"] = bass_checks(
+            pcm, times, activations, features, pitch_scale=pitch_scale, time_scale=time_scale, cancel=cancel
+        )
+    return report
 
 
 def model_polyphonic(report, track, fret_count):

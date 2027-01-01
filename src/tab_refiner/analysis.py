@@ -144,6 +144,9 @@ def run_analysis(store: Projects, state, asset_id, config, start_us, end_us, ana
         recognition == "chords" or (recognition == "auto" and chord_draft)
     ) and not polyphonic
     progress("alignment", "Сопоставление последовательностей с черновиком", 0, None)
+    from .bass_attacks import refine_bass
+
+    features = refine_bass(features, audio_model, track, state["fret_count"], recognition)
     if polyphonic or chord_draft:
         comparison = chord_comparison(
             state, features, audio_model if polyphonic else None, config, start_us, end_us, cancel

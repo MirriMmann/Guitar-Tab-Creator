@@ -15,7 +15,7 @@ from .domain import StrictModel
 from .media import Cancelled, binaries, run_process
 from .media_input import input_options, media_type
 
-ALGORITHM = "audio-baseline-7.0"
+ALGORITHM = "audio-baseline-7.1"
 RATE = 22050
 HOP = 220  # actual 9.977 ms, never rounded to a nominal 10 ms in timestamps
 WINDOW = 4096
@@ -523,6 +523,8 @@ def extract_features(
             "dc": dc,
             "gain": gain,
             "pcm_rate": 44100,
+            "fmin": config.fmin,
+            "a4": config.a4,
             "analysis_rate": RATE,
             "hop": HOP,
             "window": WINDOW,

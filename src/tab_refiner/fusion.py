@@ -719,7 +719,7 @@ def combine(
     }
 
 
-TRANSCRIPTION_VERSION = "recording-phrase-9.8"
+TRANSCRIPTION_VERSION = "recording-phrase-9.9"
 UNKNOWN_VISUAL = {"weight": 0.0, "source": "unknown", "reason": "Область руки недоступна"}
 
 
@@ -1103,6 +1103,9 @@ def assemble_recording(
         "fret_count": fret_count,
         "anchors": [],
     }
+    from .bass_attacks import refine_bass
+
+    features = refine_bass(features, evidence, track, fret_count, recognition)
     phrase = recording_phrase(
         state,
         features,
@@ -1115,7 +1118,9 @@ def assemble_recording(
         fusion=fusion,
     )
     if evidence is not None:
-        phrase["models"] = {"audio": {k: v for k, v in evidence.items() if k not in ("events", "attacks")}}
+        phrase["models"] = {
+            "audio": {k: v for k, v in evidence.items() if k not in ("events", "attacks", "bass_checks")}
+        }
     if recognition == "chords" and (evidence is None or evidence["status"] != "ready"):
         phrase["status"] = "needs_polyphonic_model"
     return phrase
