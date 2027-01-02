@@ -1,4 +1,5 @@
 import { Icon } from './Brand';
+import { SourceArt } from './Studio';
 import {useEffect,useRef,useState} from 'react';
 import {FragmentReview,type Fragment} from './FragmentReview';
 import {Score,type TabApi} from './Score';
@@ -400,15 +401,16 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     }catch(e){setError((e as Error).message);}
     finally{active.current=false;setPending(false);}
   };
-  return <section className="audioDraft" aria-label="Табулатура из видео">
-    <button className="primary large full" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(!expanded)}><Icon name="video"/> Создать из видео</button>
-    {expanded&&<div className="audioDraftBody">
+  return <section className="audioDraft videoSource" aria-label="Табулатура из видео">
+    <button className="sourceTile" aria-label="Создать из видео" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(!expanded)}><SourceArt kind="video"/><span><strong>Создать из видео</strong><small>MP4 · звук и положение руки</small></span><Icon name="arrow"/></button>
+    {expanded&&<div className="audioDraftBody"><h2>Создать из видео</h2>
       {!identifier&&<>
         <label>Запись MP4<input type="file" accept=".mp4,video/mp4" disabled={locked} onChange={e=>{setFile(e.target.files?.[0]||null);setError('');}}/></label>
         <small>До 120 секунд и 128 МиБ. Сначала появится таб по звуку.</small>
-        <label className="check"><input type="checkbox" checked={camera} disabled={locked} onChange={e=>setCamera(e.target.checked)}/>Уточнить аппликатуру по видео</label>
+        <div className="captureOptions"><label className="check"><input type="checkbox" checked={camera} disabled={locked} onChange={e=>setCamera(e.target.checked)}/>Уточнить аппликатуру по видео</label>
         {camera&&<label className="check"><input type="checkbox" checked={reverse} disabled={locked} onChange={e=>setReverse(e.target.checked)}/>Тонкая струна сверху</label>}
         <label className="check"><input type="checkbox" aria-label="Локальная модель для видео" checked={localModels&&(models.audio||camera&&models.hand)} disabled={locked||!(models.audio||camera&&models.hand)} onChange={e=>{setLocalModels(e.target.checked);localStorage.setItem('localRecognitionModels',String(e.target.checked));if(!e.target.checked)setRecognition('auto');}}/>{[models.audio&&"Basic Pitch",camera&&models.hand&&"MediaPipe"].filter(Boolean).join(" + ")||"Локальные модели"}</label>
+        </div>
         {camera&&!models.hand&&<small>MediaPipe недоступна. Область руки оценит классический алгоритм.</small>}
         {!models.audio&&<small>Модель Basic Pitch недоступна. {models.reasons?.audio} · Доступно распознавание одиночных нот.</small>}
         {localModels&&models.audio&&<label>Тип исполнения<select aria-label="Тип исполнения видео" value={recognition} disabled={locked} onChange={e=>setRecognition(e.target.value)}><option value="auto">Автоматически</option><option value="mono">Одиночные ноты</option><option value="chords">Аккорды и двойные ноты</option></select></label>}
@@ -421,7 +423,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
           </select></label>
           <label>Темп (BPM)<input type="number" min={40} max={240} step={1} value={bpm} placeholder="Автооценка" disabled={locked} onChange={e=>setBpm(e.target.value)}/></label>
         </div>
-        <button disabled={locked||!file||!!bpm&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Собрать табулатуру</button>
+        <button className="primary" disabled={locked||!file||!!bpm&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Собрать табулатуру</button>
       </>}
        {pending&&!cameraPending&&<small role="status">{identifier?'Сохраняем или восстанавливаем партию…':'Анализируем запись…'}</small>}
       {error&&<p role="alert">{error}</p>}

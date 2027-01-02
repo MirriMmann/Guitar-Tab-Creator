@@ -8,6 +8,15 @@ function initialTheme() {
 document.documentElement.dataset.theme = initialTheme();
 
 const paths = {
+  inspector: 'M3 4h18v16H3zM14 4v16m3-12h1m-1 4h1m-1 4h1',
+  tempo: 'M9 3h6l5 18H4L9 3ZM8 16h8m-4 0 7-12',
+  frets: 'M2 6h20v12H2zM2 10h20M2 14h20M9 6v12m7-12v12',
+  sync: 'M3 8h17m-4-4 4 4-4 4M21 16H4l4 4m-4-4 4-4',
+  search: 'M16 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Zm-2 5 7 7',
+  split: 'M3 4h18v16H3zM12 4v16',
+  previous: 'M5 5v14m14-14v14L8 12z',
+  next: 'M19 5v14M5 5v14l11-7z',
+  loop: 'M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3M21 13v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3',
   moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   undo: 'M9 4 3 10l6 6M4 10h10q7 0 7 7v2',

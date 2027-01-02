@@ -1,4 +1,5 @@
 import { Icon } from './Brand';
+import { SourceArt } from './Studio';
 import {useRef,useState} from 'react';
 import {api,type ResearchPreview} from './types';
 
@@ -65,9 +66,9 @@ export function AudioDraft({disabled,onOpen,onResearchOpen,onResumeLegacy}:{disa
     if(!window.confirm('Проект мог уже сохраниться. Сначала проверьте список проектов. Прекратить проверку этой операции?'))return;
     sessionStorage.removeItem(recoveryKey);setRecoveryId('');reset();
   };
-  return <section className="audioDraft" aria-label="Создание табулатуры из записи">
-    <button type="button" className="secondary large full" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(x=>!x)}><Icon name="audio"/> Создать из записи</button>
-    {expanded&&<div className="audioDraftBody">
+  return <section className="audioDraft audioSource" aria-label="Создание табулатуры из записи">
+    <button type="button" className="sourceTile" aria-label="Создать из записи" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(x=>!x)}><SourceArt kind="audio"/><span><strong>Создать из записи</strong><small>WAV · распознавание по звуку</small></span><Icon name="arrow"/></button>
+    {expanded&&<div className="audioDraftBody"><h2>Создать из записи</h2>
       <p>Экспериментальный режим для одиночных нот. Аккорды и техники пока не восстанавливаются.</p>
       <label className="researchDraftToggle"><input type="checkbox" checked={research} disabled={inputsLocked} onChange={e=>{setResearch(e.target.checked);reset();}}/>Сохранять музыкальные свидетельства (эксперимент)</label>
       <label>Запись WAV<input type="file" accept=".wav,audio/wav" disabled={inputsLocked} onChange={e=>{setFile(e.target.files?.[0]||null);reset();}}/></label>
@@ -77,7 +78,7 @@ export function AudioDraft({disabled,onOpen,onResearchOpen,onResumeLegacy}:{disa
         <label>Строй<select value={tuning} disabled={inputsLocked} onChange={e=>{setTuning(e.target.value);reset();}}><option value="standard">Стандартный E</option><option value="half-step">На полтона ниже</option><option value="drop-d">Drop D</option><option value="bass-standard">Бас · стандартный EADG</option></select></label>
       </div>
       <small>Начало по первой распознанной ноте. Размер и детализация сетки подбираются по записи. Аппликатура предварительная.</small>
-      <button type="button" disabled={inputsLocked||!file||!!bpm.trim()&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Подготовить черновик</button>
+      <button className="primary" type="button" disabled={inputsLocked||!file||!!bpm.trim()&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Подготовить черновик</button>
       {pending&&<p role="status">{preview||researchPreview||recoveryId?'Создание проекта и подготовка записи…':'Обработка записи…'}</p>}
       {error&&<p role="alert">{error}</p>}
       {preview&&<div className="audioDraftResult"><p role="status">Черновик готов · {preview.note_count} нот{preview.bpm?` · ${preview.bpm} BPM`:''}{preview.meter&&` · ${preview.meter}`}{!!preview.pickup_eighths&&` · затакт ${preview.pickup_eighths}/8`}{preview.subdivision&&` · 1/${preview.subdivision}`}</p>

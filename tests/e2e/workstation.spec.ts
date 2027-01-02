@@ -14,8 +14,8 @@ test.beforeAll(()=>{
   expect(result.status,result.stderr).toBe(0);
 });
 
-test('manual edit, history, reopening, synchronization and checked export',async({page})=>{
-  const external:string[]=[];page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:8766')&&!r.url().startsWith('blob:'))external.push(r.url());});
+test('manual edit, history, reopening, synchronization and checked export',async({page,baseURL})=>{
+  const external:string[]=[];page.on('request',r=>{if(new URL(r.url()).origin!==baseURL&&!r.url().startsWith('blob:'))external.push(r.url());});
   await page.goto('/');
   await page.locator('input[type=file]').first().setInputFiles(resolve('tests/fixtures/stage0/reference.gp'));
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toHaveValue('0');

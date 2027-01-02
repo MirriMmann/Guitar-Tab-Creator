@@ -66,7 +66,7 @@ export function NeckPanel({project,asset,time,busy,job,tracking,onJob,onCommand,
   useEffect(()=>()=>{if(editing)URL.revokeObjectURL(editing.image);},[editing]);
   const start=async()=>{if(!asset)return;setLoading(true);try{onJob(await api<Job>(`/projects/${project.id}/vision/track`,jsonPost({asset_id:asset.id,expected_revision:project.revision,idempotency_key:crypto.randomUUID()})));}catch(e){onError(String(e));}finally{setLoading(false);}};
   const r=tracking.result,frame=frameAt(r,time);
-  return <section className="neckPanel settingsPanel"><span className="eyebrow accent">ГЕОМЕТРИЯ ПО ВИДЕО</span><h3>Гриф и опорные кадры</h3><p>Последовательно отметьте видимые лады, например 0 → 6 → 12 → 21: у каждого сначала конец на тонкой струне, затем на толстой. Все опоры уточняют единую сетку. После потери движения нужен новый опорный кадр.</p>
+  return <section className="neckPanel settingsPanel"><h3>Гриф и опорные кадры</h3><p>Последовательно отметьте видимые лады, например 0 → 6 → 12 → 21: у каждого сначала конец на тонкой струне, затем на толстой. Все опоры уточняют единую сетку. После потери движения нужен новый опорный кадр.</p>
     <button className="primary full" disabled={!asset||busy||loading||active} onClick={()=>void open()}>Разметить текущий кадр</button>
     {!asset&&<p>Добавьте видео и дождитесь его подготовки.</p>}
     <label className="check"><input type="checkbox" checked={showGrid} onChange={e=>onShowGrid(e.target.checked)}/>Показывать сетку на видео</label>
