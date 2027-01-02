@@ -7,6 +7,7 @@ import math
 import wave
 from fractions import Fraction
 
+from .audio import ALGORITHM
 from .audio_draft import MAX_AUDIO_BYTES
 from .gp import import_gp
 from .research_audio import ALGORITHM as LEGACY_ALGORITHM
@@ -17,7 +18,7 @@ MAX_LEDGER_BYTES = 8 * 1024 * 1024
 MAX_GP_BYTES = 32 * 1024 * 1024
 MAX_OBSERVATIONS = 2400
 SCHEMA = "partial-draft-ledger-a6.v1"
-RECOGNIZERS = {LEGACY_ALGORITHM, "audio-baseline-7.0"}
+RECOGNIZERS = {LEGACY_ALGORITHM, "audio-baseline-7.0", ALGORITHM}
 
 
 def _require(condition, message):

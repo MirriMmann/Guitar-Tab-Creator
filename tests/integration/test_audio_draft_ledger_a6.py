@@ -9,6 +9,7 @@ from copy import deepcopy
 
 import pytest
 
+from tab_refiner.audio import ALGORITHM
 from tab_refiner.audio_draft import render_gp
 from tab_refiner.research_draft_free import candidates
 from tab_refiner.research_partial_grid import partial_grid
@@ -54,6 +55,15 @@ def evidence():
             row("c", 35, 400000, 500000), row("d", 69, 500000, 700000)]
     report = report_for(rows)
     return rows, report, wav_bytes(), rendered(report)
+
+
+def test_partial_preview_supports_current_and_archived_recognizers(evidence):
+    _, report, wav, gp = evidence
+    for version in ("audio-baseline-7.0", ALGORITHM):
+        data = encode_ledger(report, wav, gp, recognizer=version)
+        assert decode_ledger(data, wav, gp)["recognizer"] == version
+    with pytest.raises(ValueError, match="invalid recognizer version"):
+        encode_ledger(report, wav, gp, recognizer="unknown")
 
 
 def test_roundtrip_preserves_every_observation_and_exact_bindings(evidence):
