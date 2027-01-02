@@ -95,8 +95,20 @@ test('saved MP4 preview survives reload and retries publication without duplicat
   await page.getByRole('button',{name:'Создать из видео',exact:true}).click();
   await page.getByLabel('Запись MP4',{exact:true}).setInputFiles(movie);
   await page.getByLabel('Темп (BPM)',{exact:true}).fill('120');
+  let releaseCamera!:()=>void;
+  const gate=new Promise<void>(resolve=>{releaseCamera=resolve;});
+  await page.route('**/api/v1/recording-preview/*/camera',async route=>{
+    await gate;
+    await route.continue();
+  },{times:1});
   await page.getByRole('button',{name:'Собрать табулатуру',exact:true}).click();
   const open=page.getByRole('button',{name:'Открыть партию в проекте',exact:true});
+  try{
+    await expect(page.getByText('Готов звуковой вариант.',{exact:false})).toBeVisible({timeout:120000});
+    await expect(open).toBeDisabled();
+  }finally{
+    releaseCamera();
+  }
   await expect(open).toBeEnabled({timeout:120000});
   const id=await page.evaluate(()=>localStorage.getItem('recordingPreviewPending'));
   expect(id).toBeTruthy();

@@ -278,7 +278,10 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     }).finally(()=>{if(!controller.signal.aborted)setPending(false);});
     return()=>controller.abort();
   },[identifier]);
-  const locked=disabled||pending;
+  // The audio preview renders before the effect that starts camera refinement.
+  // Keep edits and publication locked across that render, including on reload.
+  const cameraPending=preview?.vision?.status==='pending';
+  const locked=disabled||pending||(cameraPending&&!error);
   const refine=async(value:PreparedVideo,number?:number)=>{
     if(active.current)return;
     active.current=true;setPending(true);setError('');
@@ -420,10 +423,11 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
         </div>
         <button disabled={locked||!file||!!bpm&&(!Number.isInteger(Number(bpm))||Number(bpm)<40||Number(bpm)>240)} onClick={()=>void prepare()}>Собрать табулатуру</button>
       </>}
-       {pending&&preview?.vision?.status!=='pending'&&<small role="status">{identifier?'Сохраняем или восстанавливаем партию…':'Анализируем запись…'}</small>}
+       {pending&&!cameraPending&&<small role="status">{identifier?'Сохраняем или восстанавливаем партию…':'Анализируем запись…'}</small>}
       {error&&<p role="alert">{error}</p>}
       {preview&&<>
-        {preview.vision&&<CameraResult value={preview.vision} src={API+route(preview.preview_id)+'/neck.jpg'} locked={locked} onSeek={seek} onNumber={n=>void refine(preview,n)}/>}
+        {cameraPending&&error?<small role="status">Проверка видео прервалась. Доступен звуковой вариант.</small>
+          :preview.vision&&<CameraResult value={preview.vision} src={API+route(preview.preview_id)+'/neck.jpg'} locked={locked} onSeek={seek} onNumber={n=>void refine(preview,n)}/>}
         <small role="status">{preview.name} · решения проверки сохранены</small>
         <video className="phraseVideo" aria-label="Видео для сверки партии" ref={player} controls src={API+route(preview.preview_id)+'/source'}
           onTimeUpdate={e=>{
