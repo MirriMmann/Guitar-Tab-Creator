@@ -1,0 +1,3472 @@
+{
+  "baseline": "ad8fe5c9f96d0a691a8740ba2e759616b1be08f6",
+  "evaluation": "development",
+  "plan_sha256": "41b3e6025bbd4e0e77d97f9513edef428436832665edff8526a8e3a3062c1c9c",
+  "references_sha256": "7cce1363db3479d84683a5d45e58eceefec04dca0b4ad5eeca3b15fd12c945d5",
+  "installed": {
+    "release": "0.6.0-preview.1-20270101194854",
+    "phrase": "recording-phrase-9.9",
+    "fusion": "fingering-beam-9.3"
+  },
+  "capture_sha256": "21715af8a9c23b0385cca1d332671a31797fdde2769f3b6854dbecf092864bc1",
+  "replay_sha256": "7fbfe0bb1de5e934e68f44965e7fed5741e63998f16491bbd4da32316f4a5036",
+  "manual_edits_per_100": null,
+  "cases": {
+    "seven": {
+      "seconds": 126.395,
+      "audio_seconds": 22.599,
+      "process_high_water": 169271296,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 31,
+        "attacks": 32,
+        "coverage": 0.9698795180722891
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "complete"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 32,
+          "correct": 9,
+          "wrong_position": 23,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 21,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 32,
+          "errors": 23
+        },
+        "after": {
+          "known": 32,
+          "correct": 32,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 1,
+          "reference": 32,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 32,
+        "wrong_before_common": 23,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 23
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 32,
+          "correct": 9,
+          "wrong_position": 23,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 21,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 32,
+          "errors": 23
+        },
+        "after": {
+          "known": 32,
+          "correct": 9,
+          "wrong_position": 23,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 21,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 32,
+          "errors": 23
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "common_pitch": 32,
+        "wrong_before_common": 23,
+        "wrong_after_common": 23,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 32,
+          "correct": 9,
+          "wrong_position": 23,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 21,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 32,
+          "errors": 23
+        },
+        "after": {
+          "known": 32,
+          "correct": 32,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 1,
+          "reference": 32,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 32,
+        "wrong_before_common": 23,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 23
+      },
+      "replay_no_video": {
+        "before": {
+          "known": 32,
+          "correct": 9,
+          "wrong_position": 23,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 22,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 1,
+          "reference": 32,
+          "errors": 23
+        },
+        "after": {
+          "known": 32,
+          "correct": 9,
+          "wrong_position": 23,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 22,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 1,
+          "reference": 32,
+          "errors": 23
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 32,
+        "wrong_before_common": 23,
+        "wrong_after_common": 23,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "replay_video": {
+        "before": {
+          "known": 32,
+          "correct": 23,
+          "wrong_position": 9,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 9,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 2,
+          "reference": 32,
+          "errors": 9
+        },
+        "after": {
+          "known": 32,
+          "correct": 23,
+          "wrong_position": 9,
+          "wrong_pitch": 0,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 9,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 2,
+          "reference": 32,
+          "errors": 9
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 32,
+        "wrong_before_common": 9,
+        "wrong_after_common": 9,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "third": {
+      "seconds": 156.357,
+      "audio_seconds": 22.373,
+      "process_high_water": 175624192,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 35,
+        "attacks": 35,
+        "coverage": 0.9958847736625515
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "complete"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 35,
+          "correct": 19,
+          "wrong_position": 16,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 12,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 16
+        },
+        "after": {
+          "known": 35,
+          "correct": 32,
+          "wrong_position": 3,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 3
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 3,
+          "5": 4,
+          "8": 4
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 16,
+        "wrong_after_common": 3,
+        "lost_correct": 1,
+        "gained_correct": 14
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 35,
+          "correct": 19,
+          "wrong_position": 16,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 12,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 16
+        },
+        "after": {
+          "known": 35,
+          "correct": 19,
+          "wrong_position": 16,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 12,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 16
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 3,
+          "5": 4,
+          "8": 4
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 3,
+          "5": 4,
+          "8": 4
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 16,
+        "wrong_after_common": 16,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 35,
+          "correct": 19,
+          "wrong_position": 16,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 12,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 16
+        },
+        "after": {
+          "known": 35,
+          "correct": 32,
+          "wrong_position": 3,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 3
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 3,
+          "5": 4,
+          "8": 4
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 16,
+        "wrong_after_common": 3,
+        "lost_correct": 1,
+        "gained_correct": 14
+      },
+      "draft_replay": {
+        "before": {
+          "known": 35,
+          "correct": 31,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 4
+        },
+        "after": {
+          "known": 35,
+          "correct": 31,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 4
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 4,
+        "wrong_after_common": 4,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "draft_hashes": {
+        "draft_sha256": "287b604257c1faa9916fe7da3ee96407dd0b74aed1134f9609d860e38480fdcf",
+        "prediction_sha256": "32e03c1c17a31142b2aa8bb70a54288fc2065dcc83f96014ee9f1f13c3c974cc",
+        "analysis_sha256": "dc7c95d5d78611cc91d1591c85e0b02fad774b0f000d7aa9e6fe8dce866adc39"
+      },
+      "replay_no_video": {
+        "before": {
+          "known": 35,
+          "correct": 19,
+          "wrong_position": 16,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 13,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 35,
+          "errors": 16
+        },
+        "after": {
+          "known": 35,
+          "correct": 19,
+          "wrong_position": 16,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 13,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 35,
+          "errors": 16
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 3,
+          "5": 3,
+          "8": 3
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 3,
+          "5": 3,
+          "8": 3
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 16,
+        "wrong_after_common": 16,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "replay_video": {
+        "before": {
+          "known": 35,
+          "correct": 28,
+          "wrong_position": 7,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 5,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 35,
+          "errors": 7
+        },
+        "after": {
+          "known": 35,
+          "correct": 28,
+          "wrong_position": 7,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 5,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 35,
+          "errors": 7
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 2,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 2,
+          "5": 2,
+          "8": 2
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 7,
+        "wrong_after_common": 7,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "five": {
+      "seconds": 122.032,
+      "audio_seconds": 20.393,
+      "process_high_water": 184324096,
+      "vision": {
+        "status": "audio",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 0,
+        "attacks": 8,
+        "coverage": 0.9755244755244755
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "complete"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 42,
+          "correct": 38,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 38,
+          "missing": 4,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 4,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 42,
+          "errors": 4
+        },
+        "after": {
+          "known": 42,
+          "correct": 42,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 42,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 6,
+          "reference": 42,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 38,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 4
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 42,
+          "correct": 38,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 38,
+          "missing": 4,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 4,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 42,
+          "errors": 4
+        },
+        "after": {
+          "known": 42,
+          "correct": 42,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 42,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 6,
+          "reference": 42,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 38,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 4
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 42,
+          "correct": 42,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 42,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 6,
+          "reference": 42,
+          "errors": 0
+        },
+        "after": {
+          "known": 42,
+          "correct": 42,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 42,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 6,
+          "reference": 42,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 42,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "six": {
+      "seconds": 112.664,
+      "audio_seconds": 15.388,
+      "process_high_water": 184324096,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 1,
+        "attacks": 2,
+        "coverage": 0.9939759036144579
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "complete"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 8,
+          "correct": 6,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 6,
+          "missing": 2,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 2,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 2,
+          "reference": 8,
+          "errors": 2
+        },
+        "after": {
+          "known": 8,
+          "correct": 7,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 7,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 8,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 6,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 1
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 8,
+          "correct": 6,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 6,
+          "missing": 2,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 2,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 2,
+          "reference": 8,
+          "errors": 2
+        },
+        "after": {
+          "known": 8,
+          "correct": 7,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 7,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 8,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 6,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 1
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 8,
+          "correct": 7,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 7,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 8,
+          "errors": 1
+        },
+        "after": {
+          "known": 8,
+          "correct": 7,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 7,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 8,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 7,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "four": {
+      "seconds": 128.436,
+      "audio_seconds": 39.594,
+      "process_high_water": 184324096,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 25,
+        "attacks": 25,
+        "coverage": 0.9956709956709957
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "complete"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "after": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 24,
+        "wrong_before_common": 1,
+        "wrong_after_common": 1,
+        "lost_correct": 1,
+        "gained_correct": 1
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "after": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 24,
+        "wrong_before_common": 1,
+        "wrong_after_common": 1,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "after": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 24,
+        "wrong_before_common": 1,
+        "wrong_after_common": 1,
+        "lost_correct": 1,
+        "gained_correct": 1
+      },
+      "replay_no_video": {
+        "before": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "after": {
+          "known": 24,
+          "correct": 23,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 24,
+        "wrong_before_common": 1,
+        "wrong_after_common": 1,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "replay_video": {
+        "before": {
+          "known": 24,
+          "correct": 24,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 0
+        },
+        "after": {
+          "known": 24,
+          "correct": 24,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 25,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 0,
+          "unlabelled": 1,
+          "reference": 25,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 24,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "bass-pick": {
+      "seconds": 50.084,
+      "audio_seconds": 8.246,
+      "process_high_water": 184324096,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 18,
+        "attacks": 18,
+        "coverage": 0.8181818181818182
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "complete"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 18,
+          "correct": 0,
+          "wrong_position": 15,
+          "wrong_pitch": 2,
+          "pitch_matched": 15,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 16,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 21
+        },
+        "after": {
+          "known": 18,
+          "correct": 18,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 18,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 15,
+        "wrong_before_common": 15,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 18
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 18,
+          "correct": 0,
+          "wrong_position": 15,
+          "wrong_pitch": 2,
+          "pitch_matched": 15,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 16,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 21
+        },
+        "after": {
+          "known": 18,
+          "correct": 0,
+          "wrong_position": 15,
+          "wrong_pitch": 3,
+          "pitch_matched": 15,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 14,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 18
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 14,
+        "wrong_before_common": 14,
+        "wrong_after_common": 14,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 18,
+          "correct": 0,
+          "wrong_position": 15,
+          "wrong_pitch": 3,
+          "pitch_matched": 15,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 14,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 18
+        },
+        "after": {
+          "known": 18,
+          "correct": 18,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 18,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 15,
+        "wrong_before_common": 15,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 18
+      },
+      "replay_no_video": {
+        "before": {
+          "known": 18,
+          "correct": 0,
+          "wrong_position": 15,
+          "wrong_pitch": 2,
+          "pitch_matched": 15,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 16,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 21
+        },
+        "after": {
+          "known": 18,
+          "correct": 0,
+          "wrong_position": 15,
+          "wrong_pitch": 2,
+          "pitch_matched": 15,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 16,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 21
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 15,
+        "wrong_before_common": 15,
+        "wrong_after_common": 15,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "replay_video": {
+        "before": {
+          "known": 18,
+          "correct": 15,
+          "wrong_position": 0,
+          "wrong_pitch": 2,
+          "pitch_matched": 15,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 6
+        },
+        "after": {
+          "known": 18,
+          "correct": 15,
+          "wrong_position": 0,
+          "wrong_pitch": 2,
+          "pitch_matched": 15,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 4,
+          "reference": 18,
+          "errors": 6
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 15,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "bass-finger": {
+      "seconds": 104.849,
+      "audio_seconds": 34.47,
+      "process_high_water": 173420544,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 15,
+        "attacks": 15,
+        "coverage": 0.9933333333333333
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "complete",
+        "partial"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 8,
+          "missing": 2,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 0,
+          "reviews": 7,
+          "unlabelled": 8,
+          "reference": 10,
+          "errors": 2
+        },
+        "after": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 0,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 8,
+          "missing": 2,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 0,
+          "reviews": 7,
+          "unlabelled": 8,
+          "reference": 10,
+          "errors": 2
+        },
+        "after": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 0,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "after": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 0,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "bass-three": {
+      "seconds": 49.927,
+      "audio_seconds": 9.938,
+      "process_high_water": 173867008,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 9,
+        "attacks": 9,
+        "coverage": 0.9896907216494846
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "order"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 10,
+          "correct": 8,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 9,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 10,
+          "errors": 2
+        },
+        "after": {
+          "known": 10,
+          "correct": 10,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 9,
+        "wrong_before_common": 1,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 2
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 10,
+          "correct": 8,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 9,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 10,
+          "errors": 2
+        },
+        "after": {
+          "known": 10,
+          "correct": 9,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 10,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 9,
+        "wrong_before_common": 1,
+        "wrong_after_common": 1,
+        "lost_correct": 0,
+        "gained_correct": 1
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 10,
+          "correct": 9,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 10,
+          "errors": 1
+        },
+        "after": {
+          "known": 10,
+          "correct": 10,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 4,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 10,
+        "wrong_before_common": 1,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 1
+      },
+      "replay_no_video": {
+        "before": {
+          "known": 10,
+          "correct": 8,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 9,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 10,
+          "errors": 2
+        },
+        "after": {
+          "known": 10,
+          "correct": 8,
+          "wrong_position": 1,
+          "wrong_pitch": 0,
+          "pitch_matched": 9,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 1,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 10,
+          "errors": 2
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 9,
+        "wrong_before_common": 1,
+        "wrong_after_common": 1,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "replay_video": {
+        "before": {
+          "known": 10,
+          "correct": 9,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 9,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 10,
+          "errors": 1
+        },
+        "after": {
+          "known": 10,
+          "correct": 9,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 9,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 3,
+          "reference": 10,
+          "errors": 1
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 9,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    },
+    "bass-two": {
+      "seconds": 82.556,
+      "audio_seconds": 12.906,
+      "process_high_water": 173867008,
+      "vision": {
+        "status": "applied",
+        "detector": "mediapipe",
+        "model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        "supported": 36,
+        "attacks": 36,
+        "coverage": 0.9938271604938271
+      },
+      "audio_model": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "annotations": [
+        "order"
+      ],
+      "baseline_to_auto": {
+        "before": {
+          "known": 33,
+          "correct": 21,
+          "wrong_position": 8,
+          "wrong_pitch": 3,
+          "pitch_matched": 29,
+          "missing": 1,
+          "extra": 1,
+          "hidden": 6,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 16,
+          "reference": 33,
+          "errors": 13
+        },
+        "after": {
+          "known": 33,
+          "correct": 33,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 33,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 19,
+          "reference": 33,
+          "errors": 3
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 29,
+        "wrong_before_common": 8,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 12
+      },
+      "baseline_to_audio": {
+        "before": {
+          "known": 33,
+          "correct": 21,
+          "wrong_position": 8,
+          "wrong_pitch": 3,
+          "pitch_matched": 29,
+          "missing": 1,
+          "extra": 1,
+          "hidden": 6,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 16,
+          "reference": 33,
+          "errors": 13
+        },
+        "after": {
+          "known": 33,
+          "correct": 19,
+          "wrong_position": 13,
+          "wrong_pitch": 1,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 8,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 19,
+          "reference": 33,
+          "errors": 17
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 29,
+        "wrong_before_common": 8,
+        "wrong_after_common": 11,
+        "lost_correct": 3,
+        "gained_correct": 1
+      },
+      "audio_to_auto": {
+        "before": {
+          "known": 33,
+          "correct": 19,
+          "wrong_position": 13,
+          "wrong_pitch": 1,
+          "pitch_matched": 32,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 8,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 19,
+          "reference": 33,
+          "errors": 17
+        },
+        "after": {
+          "known": 33,
+          "correct": 33,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 33,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 19,
+          "reference": 33,
+          "errors": 3
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 32,
+        "wrong_before_common": 13,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 14
+      },
+      "replay_no_video": {
+        "before": {
+          "known": 33,
+          "correct": 17,
+          "wrong_position": 12,
+          "wrong_pitch": 3,
+          "pitch_matched": 29,
+          "missing": 1,
+          "extra": 1,
+          "hidden": 11,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 14,
+          "reference": 33,
+          "errors": 17
+        },
+        "after": {
+          "known": 33,
+          "correct": 17,
+          "wrong_position": 12,
+          "wrong_pitch": 3,
+          "pitch_matched": 29,
+          "missing": 1,
+          "extra": 1,
+          "hidden": 11,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 14,
+          "reference": 33,
+          "errors": 17
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 29,
+        "wrong_before_common": 12,
+        "wrong_after_common": 12,
+        "lost_correct": 0,
+        "gained_correct": 0
+      },
+      "replay_video": {
+        "before": {
+          "known": 33,
+          "correct": 30,
+          "wrong_position": 0,
+          "wrong_pitch": 2,
+          "pitch_matched": 30,
+          "missing": 1,
+          "extra": 1,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 16,
+          "reference": 33,
+          "errors": 4
+        },
+        "after": {
+          "known": 33,
+          "correct": 30,
+          "wrong_position": 0,
+          "wrong_pitch": 2,
+          "pitch_matched": 30,
+          "missing": 1,
+          "extra": 1,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 16,
+          "reference": 33,
+          "errors": 4
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 30,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0
+      }
+    }
+  },
+  "totals": {
+    "baseline_to_auto": {
+      "timed": {
+        "before": {
+          "known": 159,
+          "correct": 95,
+          "wrong_position": 55,
+          "wrong_pitch": 2,
+          "pitch_matched": 151,
+          "missing": 7,
+          "extra": 3,
+          "hidden": 50,
+          "missing_voice": 6,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 18,
+          "reference": 160,
+          "errors": 67,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 159,
+          "correct": 154,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 159,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 3,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 19,
+          "reference": 160,
+          "errors": 5,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 2,
+          "3": 6,
+          "5": 8,
+          "8": 8
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 150,
+        "wrong_before_common": 55,
+        "wrong_after_common": 4,
+        "lost_correct": 2,
+        "gained_correct": 61,
+        "position_error_reduction": 0.92727
+      },
+      "partial": {
+        "before": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 8,
+          "missing": 2,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 0,
+          "reviews": 7,
+          "unlabelled": 8,
+          "reference": 10,
+          "errors": 2
+        },
+        "after": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 0,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": null
+      },
+      "order": {
+        "before": {
+          "known": 43,
+          "correct": 29,
+          "wrong_position": 9,
+          "wrong_pitch": 3,
+          "pitch_matched": 38,
+          "missing": 2,
+          "extra": 1,
+          "hidden": 7,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 19,
+          "reference": 43,
+          "errors": 15
+        },
+        "after": {
+          "known": 43,
+          "correct": 43,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 43,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 23,
+          "reference": 43,
+          "errors": 3
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 38,
+        "wrong_before_common": 9,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 14,
+        "position_error_reduction": 1.0
+      },
+      "nonpartial": {
+        "before": {
+          "known": 202,
+          "correct": 124,
+          "wrong_position": 64,
+          "wrong_pitch": 5,
+          "pitch_matched": 189,
+          "missing": 9,
+          "extra": 4,
+          "hidden": 57,
+          "missing_voice": 7,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 4,
+          "reviews": 37,
+          "reference": 203,
+          "errors": 82,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 202,
+          "correct": 197,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 202,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 3,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 42,
+          "reference": 203,
+          "errors": 8,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 2,
+          "3": 6,
+          "5": 8,
+          "8": 8
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 188,
+        "wrong_before_common": 64,
+        "wrong_after_common": 4,
+        "lost_correct": 2,
+        "gained_correct": 75,
+        "position_error_reduction": 0.9375
+      }
+    },
+    "baseline_to_audio": {
+      "timed": {
+        "before": {
+          "known": 159,
+          "correct": 95,
+          "wrong_position": 55,
+          "wrong_pitch": 2,
+          "pitch_matched": 151,
+          "missing": 7,
+          "extra": 3,
+          "hidden": 50,
+          "missing_voice": 6,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 18,
+          "reference": 160,
+          "errors": 67,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 159,
+          "correct": 100,
+          "wrong_position": 55,
+          "wrong_pitch": 3,
+          "pitch_matched": 156,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 48,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 22,
+          "reference": 160,
+          "errors": 59,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 2,
+          "3": 6,
+          "5": 8,
+          "8": 8
+        },
+        "offers_after": {
+          "1": 3,
+          "3": 5,
+          "5": 7,
+          "8": 7
+        },
+        "common_pitch": 149,
+        "wrong_before_common": 54,
+        "wrong_after_common": 54,
+        "lost_correct": 0,
+        "gained_correct": 5,
+        "position_error_reduction": 0.0
+      },
+      "partial": {
+        "before": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 8,
+          "missing": 2,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 0,
+          "reviews": 7,
+          "unlabelled": 8,
+          "reference": 10,
+          "errors": 2
+        },
+        "after": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 0,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": null
+      },
+      "order": {
+        "before": {
+          "known": 43,
+          "correct": 29,
+          "wrong_position": 9,
+          "wrong_pitch": 3,
+          "pitch_matched": 38,
+          "missing": 2,
+          "extra": 1,
+          "hidden": 7,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 19,
+          "reference": 43,
+          "errors": 15
+        },
+        "after": {
+          "known": 43,
+          "correct": 28,
+          "wrong_position": 14,
+          "wrong_pitch": 1,
+          "pitch_matched": 42,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 9,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 23,
+          "reference": 43,
+          "errors": 18
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 38,
+        "wrong_before_common": 9,
+        "wrong_after_common": 12,
+        "lost_correct": 3,
+        "gained_correct": 2,
+        "position_error_reduction": -0.33333
+      },
+      "nonpartial": {
+        "before": {
+          "known": 202,
+          "correct": 124,
+          "wrong_position": 64,
+          "wrong_pitch": 5,
+          "pitch_matched": 189,
+          "missing": 9,
+          "extra": 4,
+          "hidden": 57,
+          "missing_voice": 7,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 4,
+          "reviews": 37,
+          "reference": 203,
+          "errors": 82,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 202,
+          "correct": 128,
+          "wrong_position": 69,
+          "wrong_pitch": 4,
+          "pitch_matched": 198,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 57,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 45,
+          "reference": 203,
+          "errors": 77,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 2,
+          "3": 6,
+          "5": 8,
+          "8": 8
+        },
+        "offers_after": {
+          "1": 3,
+          "3": 5,
+          "5": 8,
+          "8": 8
+        },
+        "common_pitch": 187,
+        "wrong_before_common": 63,
+        "wrong_after_common": 66,
+        "lost_correct": 3,
+        "gained_correct": 7,
+        "position_error_reduction": -0.04762
+      }
+    },
+    "audio_to_auto": {
+      "timed": {
+        "before": {
+          "known": 159,
+          "correct": 100,
+          "wrong_position": 55,
+          "wrong_pitch": 3,
+          "pitch_matched": 156,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 48,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 22,
+          "reference": 160,
+          "errors": 59,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 159,
+          "correct": 154,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 159,
+          "missing": 1,
+          "extra": 0,
+          "hidden": 3,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 19,
+          "reference": 160,
+          "errors": 5,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 3,
+          "3": 5,
+          "5": 7,
+          "8": 7
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 155,
+        "wrong_before_common": 55,
+        "wrong_after_common": 4,
+        "lost_correct": 2,
+        "gained_correct": 56,
+        "position_error_reduction": 0.92727
+      },
+      "partial": {
+        "before": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "after": {
+          "known": 0,
+          "correct": 0,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 10,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 8,
+          "unlabelled": 10,
+          "reference": 10,
+          "errors": 0
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 0,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": null
+      },
+      "order": {
+        "before": {
+          "known": 43,
+          "correct": 28,
+          "wrong_position": 14,
+          "wrong_pitch": 1,
+          "pitch_matched": 42,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 9,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 23,
+          "reference": 43,
+          "errors": 18
+        },
+        "after": {
+          "known": 43,
+          "correct": 43,
+          "wrong_position": 0,
+          "wrong_pitch": 0,
+          "pitch_matched": 43,
+          "missing": 0,
+          "extra": 3,
+          "hidden": 0,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 23,
+          "reference": 43,
+          "errors": 3
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 42,
+        "wrong_before_common": 14,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 15,
+        "position_error_reduction": 1.0
+      },
+      "nonpartial": {
+        "before": {
+          "known": 202,
+          "correct": 128,
+          "wrong_position": 69,
+          "wrong_pitch": 4,
+          "pitch_matched": 198,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 57,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 45,
+          "reference": 203,
+          "errors": 77,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 202,
+          "correct": 197,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 202,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 3,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 3,
+          "reviews": 42,
+          "reference": 203,
+          "errors": 8,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 3,
+          "3": 5,
+          "5": 8,
+          "8": 8
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 1,
+          "8": 1
+        },
+        "common_pitch": 197,
+        "wrong_before_common": 69,
+        "wrong_after_common": 4,
+        "lost_correct": 2,
+        "gained_correct": 71,
+        "position_error_reduction": 0.94203
+      }
+    },
+    "replay_video": {
+      "timed": {
+        "before": {
+          "known": 109,
+          "correct": 90,
+          "wrong_position": 16,
+          "wrong_pitch": 2,
+          "pitch_matched": 107,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 16,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 10,
+          "reference": 110,
+          "errors": 22,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 109,
+          "correct": 90,
+          "wrong_position": 16,
+          "wrong_pitch": 2,
+          "pitch_matched": 107,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 16,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 10,
+          "reference": 110,
+          "errors": 22,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 2,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 2,
+          "5": 2,
+          "8": 2
+        },
+        "common_pitch": 106,
+        "wrong_before_common": 16,
+        "wrong_after_common": 16,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": 0.0
+      },
+      "order": {
+        "before": {
+          "known": 43,
+          "correct": 39,
+          "wrong_position": 0,
+          "wrong_pitch": 2,
+          "pitch_matched": 39,
+          "missing": 2,
+          "extra": 1,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 19,
+          "reference": 43,
+          "errors": 5
+        },
+        "after": {
+          "known": 43,
+          "correct": 39,
+          "wrong_position": 0,
+          "wrong_pitch": 2,
+          "pitch_matched": 39,
+          "missing": 2,
+          "extra": 1,
+          "hidden": 0,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 19,
+          "reference": 43,
+          "errors": 5
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 39,
+        "wrong_before_common": 0,
+        "wrong_after_common": 0,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": null
+      },
+      "nonpartial": {
+        "before": {
+          "known": 152,
+          "correct": 129,
+          "wrong_position": 16,
+          "wrong_pitch": 4,
+          "pitch_matched": 146,
+          "missing": 3,
+          "extra": 4,
+          "hidden": 16,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 4,
+          "reviews": 29,
+          "reference": 153,
+          "errors": 27,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 152,
+          "correct": 129,
+          "wrong_position": 16,
+          "wrong_pitch": 4,
+          "pitch_matched": 146,
+          "missing": 3,
+          "extra": 4,
+          "hidden": 16,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 4,
+          "reviews": 29,
+          "reference": 153,
+          "errors": 27,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 2,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 2,
+          "5": 2,
+          "8": 2
+        },
+        "common_pitch": 145,
+        "wrong_before_common": 16,
+        "wrong_after_common": 16,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": 0.0
+      }
+    },
+    "replay_no_video": {
+      "timed": {
+        "before": {
+          "known": 109,
+          "correct": 51,
+          "wrong_position": 55,
+          "wrong_pitch": 2,
+          "pitch_matched": 107,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 52,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 9,
+          "reference": 110,
+          "errors": 61,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 109,
+          "correct": 51,
+          "wrong_position": 55,
+          "wrong_pitch": 2,
+          "pitch_matched": 107,
+          "missing": 1,
+          "extra": 3,
+          "hidden": 52,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 3,
+          "reviews": 9,
+          "reference": 110,
+          "errors": 61,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 2,
+          "3": 5,
+          "5": 5,
+          "8": 5
+        },
+        "offers_after": {
+          "1": 2,
+          "3": 5,
+          "5": 5,
+          "8": 5
+        },
+        "common_pitch": 106,
+        "wrong_before_common": 55,
+        "wrong_after_common": 55,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": 0.0
+      },
+      "order": {
+        "before": {
+          "known": 43,
+          "correct": 25,
+          "wrong_position": 13,
+          "wrong_pitch": 3,
+          "pitch_matched": 38,
+          "missing": 2,
+          "extra": 1,
+          "hidden": 12,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 17,
+          "reference": 43,
+          "errors": 19
+        },
+        "after": {
+          "known": 43,
+          "correct": 25,
+          "wrong_position": 13,
+          "wrong_pitch": 3,
+          "pitch_matched": 38,
+          "missing": 2,
+          "extra": 1,
+          "hidden": 12,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 1,
+          "extra_attack": 1,
+          "reviews": 17,
+          "reference": 43,
+          "errors": 19
+        },
+        "offers_before": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "offers_after": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "8": 0
+        },
+        "common_pitch": 38,
+        "wrong_before_common": 13,
+        "wrong_after_common": 13,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": 0.0
+      },
+      "nonpartial": {
+        "before": {
+          "known": 152,
+          "correct": 76,
+          "wrong_position": 68,
+          "wrong_pitch": 5,
+          "pitch_matched": 145,
+          "missing": 3,
+          "extra": 4,
+          "hidden": 64,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 4,
+          "reviews": 26,
+          "reference": 153,
+          "errors": 80,
+          "unlabelled": 1
+        },
+        "after": {
+          "known": 152,
+          "correct": 76,
+          "wrong_position": 68,
+          "wrong_pitch": 5,
+          "pitch_matched": 145,
+          "missing": 3,
+          "extra": 4,
+          "hidden": 64,
+          "missing_voice": 1,
+          "extra_voice": 0,
+          "missed_attack": 2,
+          "extra_attack": 4,
+          "reviews": 26,
+          "reference": 153,
+          "errors": 80,
+          "unlabelled": 1
+        },
+        "offers_before": {
+          "1": 2,
+          "3": 5,
+          "5": 5,
+          "8": 5
+        },
+        "offers_after": {
+          "1": 2,
+          "3": 5,
+          "5": 5,
+          "8": 5
+        },
+        "common_pitch": 144,
+        "wrong_before_common": 68,
+        "wrong_after_common": 68,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": 0.0
+      }
+    },
+    "draft_replay": {
+      "timed": {
+        "before": {
+          "known": 35,
+          "correct": 31,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 4
+        },
+        "after": {
+          "known": 35,
+          "correct": 31,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 4
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 4,
+        "wrong_after_common": 4,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": 0.0
+      },
+      "nonpartial": {
+        "before": {
+          "known": 35,
+          "correct": 31,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 4
+        },
+        "after": {
+          "known": 35,
+          "correct": 31,
+          "wrong_position": 4,
+          "wrong_pitch": 0,
+          "pitch_matched": 35,
+          "missing": 0,
+          "extra": 0,
+          "hidden": 2,
+          "missing_voice": 0,
+          "extra_voice": 0,
+          "missed_attack": 0,
+          "extra_attack": 0,
+          "reviews": 5,
+          "reference": 35,
+          "errors": 4
+        },
+        "offers_before": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "offers_after": {
+          "1": 1,
+          "3": 1,
+          "5": 2,
+          "8": 2
+        },
+        "common_pitch": 35,
+        "wrong_before_common": 4,
+        "wrong_after_common": 4,
+        "lost_correct": 0,
+        "gained_correct": 0,
+        "position_error_reduction": 0.0
+      }
+    }
+  },
+  "parity": {
+    "sha256": "15a51cb000a242d937f32121a58e705299724dd2c59e29752d3e197bfe979ee5",
+    "identical": {
+      "seven": {
+        "audio": true,
+        "auto": true
+      },
+      "third": {
+        "audio": true,
+        "auto": true
+      },
+      "five": {
+        "audio": true,
+        "auto": true
+      },
+      "six": {
+        "audio": true,
+        "auto": true
+      },
+      "four": {
+        "audio": true,
+        "auto": true
+      },
+      "bass-pick": {
+        "audio": true,
+        "auto": true
+      },
+      "bass-finger": {
+        "audio": true,
+        "auto": true
+      },
+      "bass-three": {
+        "audio": true,
+        "auto": true
+      },
+      "bass-two": {
+        "audio": true,
+        "auto": true
+      }
+    }
+  }
+}
