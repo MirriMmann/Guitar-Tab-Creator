@@ -56,9 +56,13 @@ class Launcher : Form {
         }catch(Exception){status.Text="Не удалось открыть рабочее место. Повторите запуск приложения.";}
     }
     Launcher(string appRoot,string projectData,Mutex mutex){
-        root=appRoot;data=projectData;singleton=mutex;Text="Guitar Tab Refiner";Width=575;Height=285;
+        root=appRoot;data=projectData;singleton=mutex;Text="RITSU";Width=575;Height=285;
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-        Controls.Add(new Label{Left=24,Top=22,Width=500,Height=35,Text="Guitar Tab Refiner",Font=new System.Drawing.Font("Segoe UI",18,System.Drawing.FontStyle.Bold)});
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor=System.Drawing.Color.FromArgb(244,242,238);
+        ForeColor=System.Drawing.Color.FromArgb(25,25,29);
+        Controls.Add(new PictureBox{Left=24,Top=22,Width=32,Height=32,Image=Icon.ToBitmap()});
+        Controls.Add(new Label{Left=66,Top=20,Width=460,Height=35,Text="RITSU",Font=new System.Drawing.Font("Segoe UI",18,System.Drawing.FontStyle.Bold)});
         Controls.AddRange(new Control[]{status,open,folder,stop});
         open.Click+=async(s,e)=>await OpenWorkspace();folder.Click+=(s,e)=>Process.Start(Directory.GetParent(data).FullName);
         stop.Click+=(s,e)=>Close();Shown+=async(s,e)=>await StartService();
@@ -75,7 +79,7 @@ class Launcher : Form {
             for(int i=0;i<300;i++){if(Existing())return;if(controller.HasExited){string error=Path.Combine(Directory.GetParent(data).FullName,"launcher-error.txt");throw new Exception(File.Exists(error)?File.ReadAllText(error):"Сервер не запустился. Проверьте журнал приложения");}Thread.Sleep(100);}
             throw new Exception("Сервер запускается дольше обычного. Журнал находится рядом с проектами");});
             status.Text="Рабочее место открывается в браузере.\nЗаписи остаются на этом компьютере.";open.Enabled=true;await OpenWorkspace();
-        }catch(Exception error){status.Text=error.Message;MessageBox.Show(error.Message,"Guitar Tab Refiner",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+        }catch(Exception error){status.Text=error.Message;MessageBox.Show(error.Message,"RITSU",MessageBoxButtons.OK,MessageBoxIcon.Error);}
         finally{starting=false;stop.Enabled=true;}
     }
     protected override void Dispose(bool disposing){if(disposing){if(controller!=null)controller.Dispose();if(singleton!=null){singleton.ReleaseMutex();singleton.Dispose();singleton=null;}}base.Dispose(disposing);}
@@ -86,8 +90,8 @@ class Launcher : Form {
             string data=Path.GetFullPath(Environment.GetEnvironmentVariable("TAB_REFINER_DATA")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GuitarTabRefiner","data","projects"));
             string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(data.ToUpperInvariant()))).Replace("-","");
             bool created;var mutex=new Mutex(true,"Local\\GuitarTabRefiner-UI-"+key,out created);
-            if(!created){mutex.Dispose();MessageBox.Show("Окно управления уже открыто. Используйте его кнопку «Открыть рабочее место».","Guitar Tab Refiner");return;}
+            if(!created){mutex.Dispose();MessageBox.Show("Окно управления уже открыто. Используйте его кнопку «Открыть рабочее место».","RITSU");return;}
             Application.Run(new Launcher(root,data,mutex));
-        }catch(Exception error){MessageBox.Show(error.Message,"Guitar Tab Refiner",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+        }catch(Exception error){MessageBox.Show(error.Message,"RITSU",MessageBoxButtons.OK,MessageBoxIcon.Error);}
     }
 }

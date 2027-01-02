@@ -20,7 +20,8 @@ class Setup {
 #else
     const string Expected = "__MANIFEST_SHA256__";
 #endif
-    const string Product = "Guitar Tab Refiner";
+    const string Product = "RITSU";
+    const string LegacyProduct = "Guitar Tab Refiner";
     static string Hash(Stream stream) { using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant(); }
     static string HashFile(string path) { using(var s=File.OpenRead(path))return Hash(s); }
     static Dictionary<string,object> Json(string text) { var j=new JavaScriptSerializer();j.MaxJsonLength=16*1024*1024;return j.Deserialize<Dictionary<string,object>>(text); }
@@ -31,9 +32,19 @@ class Setup {
         for(string parent=Path.GetDirectoryName(target);parent!=null&&parent.Length>=Path.GetFullPath(root).Length;parent=Path.GetDirectoryName(parent))if(Directory.Exists(parent)&&(File.GetAttributes(parent)&FileAttributes.ReparsePoint)!=0)throw new Exception("Ссылка в папке приложения не поддерживается");
         return target;
     }
+    static dynamic ShortcutLink(string path) {
+        Type shell=Type.GetTypeFromProgID("WScript.Shell");
+        return shell.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,Activator.CreateInstance(shell),new object[]{path});
+    }
+    static bool OwnShortcut(string path,string target) {
+        return File.Exists(path)&&string.Equals((string)ShortcutLink(path).TargetPath,target,StringComparison.OrdinalIgnoreCase);
+    }
     static void Shortcut(string path,string target) {
-        Type shell=Type.GetTypeFromProgID("WScript.Shell");object instance=Activator.CreateInstance(shell);
-        dynamic link=shell.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,instance,new object[]{path});
+        // Preserve existing shortcuts on upgrade and never replace an unrelated RITSU link.
+        string legacy=Path.Combine(Path.GetDirectoryName(path),LegacyProduct+".lnk");
+        if(OwnShortcut(legacy,target)) path=legacy;
+        else if(File.Exists(path)&&!OwnShortcut(path,target)) return;
+        dynamic link=ShortcutLink(path);
         link.TargetPath=target;link.WorkingDirectory=Path.GetDirectoryName(target);link.Description=Product;link.Save();
     }
     // Keep this identity identical to APP_CONTAINER_NAME in windows_sandbox.py.
@@ -95,7 +106,7 @@ class Setup {
         root=Path.GetFullPath(root);
         if(root.Length<8||Path.GetPathRoot(root)==root)throw new Exception("Выберите отдельную папку приложения");
         Directory.CreateDirectory(root);
-        if(Directory.GetFileSystemEntries(root).Length>0&&(!File.Exists(Path.Combine(root,"installation.json"))||(string)Json(File.ReadAllText(Path.Combine(root,"installation.json")))["product"]!="GuitarTabRefiner"))throw new Exception("Выберите пустую папку или существующую установку Guitar Tab Refiner");
+        if(Directory.GetFileSystemEntries(root).Length>0&&(!File.Exists(Path.Combine(root,"installation.json"))||(string)Json(File.ReadAllText(Path.Combine(root,"installation.json")))["product"]!="GuitarTabRefiner"))throw new Exception("Выберите пустую папку или существующую установку RITSU (Guitar Tab Refiner)");
         if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new Exception("Ссылка вместо папки установки не поддерживается");
         File.WriteAllText(Path.Combine(root,"installation.json"),"{\"product\":\"GuitarTabRefiner\",\"data_preserved_on_uninstall\":true}");
         string staging=Directory.GetDirectories(root,".install-*").FirstOrDefault(d=>(File.GetAttributes(d)&FileAttributes.ReparsePoint)==0&&File.Exists(Path.Combine(d,".manifest-sha256"))&&File.ReadAllText(Path.Combine(d,".manifest-sha256"))==Expected)??Child(root,".install-"+Guid.NewGuid());
@@ -142,6 +153,7 @@ class Setup {
                 Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),Product+".lnk"),Path.Combine(root,"Guitar Tab Refiner.exe"));
                 Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),Product+".lnk"),Path.Combine(root,"Guitar Tab Refiner.exe"));
                 using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\GuitarTabRefiner")) {
+                    key.SetValue("DisplayIcon",Path.Combine(root,"Guitar Tab Refiner.exe"));
                     key.SetValue("DisplayName",Product+" (Preview)");key.SetValue("DisplayVersion","0.6.0-preview.1");key.SetValue("InstallLocation",root);
                     key.SetValue("UninstallString","\""+Path.Combine(root,"Uninstall.exe")+"\"");key.SetValue("NoModify",1);key.SetValue("NoRepair",1);
                 }
@@ -172,9 +184,10 @@ class Setup {
         foreach(string name in new[]{"current.txt","installation.json","Guitar Tab Refiner.exe"})try{File.Delete(Child(root,name));}catch(IOException){}
         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\GuitarTabRefiner"))if(key!=null&&(string)key.GetValue("InstallLocation")==root){key.Close();Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\GuitarTabRefiner",false);}
         foreach(string folder in new[]{Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),Environment.GetFolderPath(Environment.SpecialFolder.Programs)}) {
-            string shortcut=Path.Combine(folder,Product+".lnk");if(!File.Exists(shortcut))continue;
-            Type shell=Type.GetTypeFromProgID("WScript.Shell");object instance=Activator.CreateInstance(shell);dynamic link=shell.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,instance,new object[]{shortcut});
-            if(string.Equals((string)link.TargetPath,Path.Combine(root,"Guitar Tab Refiner.exe"),StringComparison.OrdinalIgnoreCase))File.Delete(shortcut);
+            foreach(string title in new[]{Product,LegacyProduct}) {
+                string shortcut=Path.Combine(folder,title+".lnk");
+                if(OwnShortcut(shortcut,Path.Combine(root,"Guitar Tab Refiner.exe")))File.Delete(shortcut);
+            }
         }
         if(!quiet)MessageBox.Show("Приложение удалено. Пользовательские проекты сохранены. Изменённые или занятые файлы могут остаться в папке установки.",Product);
     }
@@ -187,7 +200,7 @@ class Setup {
             Uninstall(AppDomain.CurrentDomain.BaseDirectory,quiet);return;
 #else
             if(quiet){Install(root,!args.Contains("--no-shortcuts"));return;}
-            var form=new Form{Text=Product+" · установка Preview",Width=640,Height=285,StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false};
+            var form=new Form{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath),BackColor=System.Drawing.Color.FromArgb(244,242,238),Text=Product+" · установка Preview",Width=640,Height=285,StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false};
             var label=new Label{Left=22,Top=20,Width=585,Height=58,Text="Локальная установка без Node.js, Python и интернета.\nПрава администратора не нужны. Проекты хранятся отдельно от программы."};
             var folder=new TextBox{Left=22,Top=88,Width=485,Text=root};var browse=new Button{Left=515,Top=85,Width=85,Text="Папка…"};
             browse.Click+=(s,e)=>{using(var dialog=new FolderBrowserDialog()){dialog.SelectedPath=folder.Text;if(dialog.ShowDialog()==DialogResult.OK)folder.Text=dialog.SelectedPath;}};

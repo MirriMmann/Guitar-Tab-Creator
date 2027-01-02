@@ -230,6 +230,7 @@ def compile_cs(source, destination, define=None):
         "/platform:x64",
         "/codepage:65001",
         "/optimize+",
+        "/win32icon:" + str(ROOT / "packaging/windows/ritsu.ico"),
         "/win32manifest:" + str(ROOT / "packaging/windows/app.manifest"),
         "/out:" + str(destination),
         "/r:System.Windows.Forms.dll",

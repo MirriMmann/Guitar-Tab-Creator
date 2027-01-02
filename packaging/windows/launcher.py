@@ -156,10 +156,10 @@ def main():
         from tkinter import messagebox
 
         window = tk.Tk()
-        window.title("Guitar Tab Refiner")
+        window.title("RITSU")
         window.geometry("540x290")
         window.resizable(False, False)
-        tk.Label(window, text="Guitar Tab Refiner", font=("Segoe UI", 19, "bold")).pack(pady=(24, 8))
+        tk.Label(window, text="RITSU", font=("Segoe UI", 19, "bold")).pack(pady=(24, 8))
         tk.Label(
             window,
             text="Рабочее место открыто в браузере.\nЗаписи остаются на этом компьютере.",
@@ -190,7 +190,7 @@ def main():
         if args.headless:
             (DATA.parent / "launcher-error.txt").write_text(str(error), encoding="utf8")
             raise
-        ctypes.windll.user32.MessageBoxW(None, str(error), "Guitar Tab Refiner", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, str(error), "RITSU", 0x10)
     finally:
         if mutex:
             kernel.ReleaseMutex.argtypes = [ctypes.c_void_p]

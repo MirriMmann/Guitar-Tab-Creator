@@ -1,3 +1,4 @@
+import { Icon } from './Brand';
 import {useEffect,useRef,useState} from 'react';
 import {FragmentReview,type Fragment} from './FragmentReview';
 import {Score,type TabApi} from './Score';
@@ -397,7 +398,7 @@ export function VideoPhrasePreview({disabled,onOpen}:{disabled:boolean;onOpen:(i
     finally{active.current=false;setPending(false);}
   };
   return <section className="audioDraft" aria-label="Табулатура из видео">
-    <button className="primary large full" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(!expanded)}>Создать из видео</button>
+    <button className="primary large full" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(!expanded)}><Icon name="video"/> Создать из видео</button>
     {expanded&&<div className="audioDraftBody">
       {!identifier&&<>
         <label>Запись MP4<input type="file" accept=".mp4,video/mp4" disabled={locked} onChange={e=>{setFile(e.target.files?.[0]||null);setError('');}}/></label>

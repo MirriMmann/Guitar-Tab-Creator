@@ -5,13 +5,14 @@ import type {ReviewExcerpt} from './ReviewExcerpt';
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
 const ZOOMS=[1,2,4,8,16,32];
 
-export function Waveform({asset,project,time,reviewExcerpt,onSeek,onRange}: {asset:Asset|undefined;project:Project;time:number;reviewExcerpt?:ReviewExcerpt|null;
+export function Waveform({asset,picture,project,time,reviewExcerpt,onSeek,onRange}: {asset:Asset|undefined;picture?:Asset;project:Project;time:number;reviewExcerpt?:ReviewExcerpt|null;
   onSeek:(time:number)=>void;onRange:(start:number,end:number)=>void}) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const start=useRef<{time:number;x:number;pointer:number}|null>(null);
   const [zoom,setZoom]=useState(1),[center,setCenter]=useState(0);
-  const duration=Math.max(0.001,asset?asset.duration_us*asset.scale/1e6:Math.max(project.range.end_us/1e6,20));
-  const offset=asset?asset.offset_us/1e6:0;
+  const timeline=asset??picture;
+  const duration=Math.max(0.001,timeline?timeline.duration_us*timeline.scale/1e6:Math.max(project.range.end_us/1e6,20));
+  const offset=timeline?timeline.offset_us/1e6:0;
   const span=duration/zoom, left=clamp(center-span/2,offset,offset+duration-span);
   const right=left+span, minTime=Math.max(0,offset), maxTime=Math.max(minTime,offset+duration);
   const seekable=(target:number)=>clamp(Math.round(target*1e6)/1e6,minTime,maxTime);
@@ -26,12 +27,12 @@ export function Waveform({asset,project,time,reviewExcerpt,onSeek,onRange}: {ass
       const dpr=window.devicePixelRatio||1;el.width=w*dpr;el.height=h*dpr;
       const ctx=el.getContext('2d');if(!ctx)return;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
       const toX=(t:number)=>(t-left)/span*w;
-      ctx.fillStyle='#111a23';ctx.fillRect(0,0,w,h);
-      ctx.strokeStyle='#263440';ctx.lineWidth=1;
+      ctx.fillStyle='#19191D';ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle='#39393E';ctx.lineWidth=1;
       const ticks=Math.max(2,Math.min(10,Math.floor(w/85)));
       for(let i=0;i<=ticks;i++){
         const x=i*w/ticks;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();
-        if(i<ticks){ctx.fillStyle='#9babb7';ctx.font='10px monospace';ctx.fillText(`${(left+i*span/ticks).toFixed(span<2?3:span<10?2:1)}s`,x+5,14);}
+        if(i<ticks){ctx.fillStyle='#C2C2C9';ctx.font='12px "JetBrains Mono Variable", monospace';ctx.fillText(`${(left+i*span/ticks).toFixed(span<2?3:span<10?2:1)}s`,x+5,14);}
       }
       const channels=Math.max(1,asset?.channels||1);
       if(asset?.peaks.length&&asset.peak_step_us>0&&asset.scale>0){
@@ -41,7 +42,7 @@ export function Waveform({asset,project,time,reviewExcerpt,onSeek,onRange}: {ass
         const last=Math.min(asset.peaks.length-1,Math.floor((right-peakStart)/peakStep));
         for(let c=0;c<channels;c++){
           const middle=25+(h-28)*(c+.5)/channels, amplitude=Math.max(0,h-32)/channels/2;
-          ctx.strokeStyle=c===0?'#b7cbb8':'#799b9e';ctx.lineWidth=Math.max(1,Math.min(4,w*peakStep/span));
+          ctx.strokeStyle=c===0?'#F4F2EE':'#C6C4BF';ctx.lineWidth=Math.max(1,Math.min(4,w*peakStep/span));
           ctx.beginPath();
           for(let i=first;i<=last;i++){
             const x=toX(peakStart+i*peakStep),peak=(asset.peaks[i][c]||0)*amplitude;
@@ -49,11 +50,11 @@ export function Waveform({asset,project,time,reviewExcerpt,onSeek,onRange}: {ass
           }
           ctx.stroke();
         }
-      }else{ctx.fillStyle='#9babb7';ctx.font='13px sans-serif';ctx.fillText('Добавьте видео или аудио, чтобы увидеть волну',20,h/2);}
+      }else{ctx.fillStyle='#C2C2C9';ctx.font='13px sans-serif';ctx.fillText(picture&&!asset?'В видео нет звуковой дорожки':'Добавь запись, чтобы увидеть волну',16,h/2,w-32);}
       const x0=toX(project.range.start_us/1e6),x1=toX(project.range.end_us/1e6);
       if(x1>=0&&x0<=w){
         const a=clamp(x0,0,w),b=clamp(x1,0,w);
-        ctx.fillStyle='#dca15c20';ctx.fillRect(a,20,b-a,h-20);ctx.strokeStyle='#dca15c80';ctx.strokeRect(a,20,b-a,h-20);
+        ctx.fillStyle='#D2604B30';ctx.fillRect(a,20,b-a,h-20);ctx.strokeStyle='#D2604BAA';ctx.strokeRect(a,20,b-a,h-20);
       }
       if(reviewExcerpt&&reviewExcerpt.endUs/1e6>=left&&reviewExcerpt.startUs/1e6<=right){
         const a=clamp(toX(reviewExcerpt.startUs/1e6),0,w),b=clamp(toX(reviewExcerpt.endUs/1e6),0,w);
@@ -70,10 +71,10 @@ export function Waveform({asset,project,time,reviewExcerpt,onSeek,onRange}: {ass
         });
       }
       const x=toX(time);
-      if(x>=0&&x<=w){ctx.fillStyle='#f5bc72';ctx.fillRect(x-1,0,2,h);}
+      if(x>=0&&x<=w){ctx.fillStyle='#FF927D';ctx.fillRect(x-1,0,2,h);}
     };
     draw();const observer=new ResizeObserver(draw);if(canvas.current)observer.observe(canvas.current);return()=>observer.disconnect();
-  },[asset,project.range,project.anchors,time,span,left,right,offset,reviewExcerpt]);
+  },[asset,picture,project.range,project.anchors,time,span,left,right,offset,reviewExcerpt]);
   const pointerTime=(e:React.PointerEvent)=>{
     const r=e.currentTarget.getBoundingClientRect();
     return seekable(left+clamp((e.clientX-r.left)/Math.max(1,r.width),0,1)*span);

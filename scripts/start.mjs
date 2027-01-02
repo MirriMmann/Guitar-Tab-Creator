@@ -19,6 +19,6 @@ const build=spawnSync(process.execPath,[fileURLToPath(new URL('../node_modules/v
 if(build.status!==0)process.exit(build.status||1);
 const child=spawn(python,['-m','tab_refiner'],{cwd:root,stdio:'inherit',windowsHide:true,
   env});
-console.log(`\nGuitar Tab Refiner запускается.\nОстановить: Ctrl+C. Проекты сохраняются автоматически.`);
+console.log(`\nRITSU запускается.\nОстановить: Ctrl+C. Проекты сохраняются автоматически.`);
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>child.kill(signal));
 child.on('exit',code=>{process.exitCode=code||0;});

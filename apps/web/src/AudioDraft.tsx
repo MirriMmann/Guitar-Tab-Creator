@@ -1,3 +1,4 @@
+import { Icon } from './Brand';
 import {useRef,useState} from 'react';
 import {api,type ResearchPreview} from './types';
 
@@ -65,7 +66,7 @@ export function AudioDraft({disabled,onOpen,onResearchOpen,onResumeLegacy}:{disa
     sessionStorage.removeItem(recoveryKey);setRecoveryId('');reset();
   };
   return <section className="audioDraft" aria-label="Создание табулатуры из записи">
-    <button type="button" className="primary large full" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(x=>!x)}>Создать из записи</button>
+    <button type="button" className="secondary large full" aria-expanded={expanded} disabled={locked} onClick={()=>setExpanded(x=>!x)}><Icon name="audio"/> Создать из записи</button>
     {expanded&&<div className="audioDraftBody">
       <p>Экспериментальный режим для одиночных нот. Аккорды и техники пока не восстанавливаются.</p>
       <label className="researchDraftToggle"><input type="checkbox" checked={research} disabled={inputsLocked} onChange={e=>{setResearch(e.target.checked);reset();}}/>Сохранять музыкальные свидетельства (эксперимент)</label>

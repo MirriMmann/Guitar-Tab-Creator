@@ -43,6 +43,8 @@ test('fretboard calibration, loss, keyframe recovery, history and stale overlay'
   await expect(page.getByRole('spinbutton',{name:'Лад',exact:true})).toBeVisible();
   await page.locator('input[type=file]').nth(1).setInputFiles(video);
   await expect(page.locator('.mediaStrip')).toContainText('ui-board.mp4',{timeout:120000});
+  // With no audio track the timeline still spans the actual 70-frame clip.
+  await expect(page.locator('.waveform')).toHaveAttribute('aria-valuemax', '3.5');
   await page.getByRole('button',{name:'Гриф',exact:true}).click();
   await page.getByRole('button',{name:'Разметить текущий кадр',exact:true}).click();await mark(page,0);
   await expect(page.locator('.keyframeList article')).toHaveCount(1);

@@ -1,4 +1,11 @@
-# Guitar Tab Refiner
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/assets/ritsu/ritsu-mono-light.svg">
+  <img src="apps/web/public/assets/ritsu/ritsu-mono-dark.svg" width="200" alt="RITSU">
+</picture>
+
+# RITSU · The logic of music.
+
+**RITSU** — рабочее название Guitar Tab Refiner. [Айдентика и проверка названия](docs/branding/ritsu/README.md).
 
 Локальный помощник для создания и уточнения гитарной табулатуры по записи исполнения. Поддерживает классический анализ и опциональные локальные модели Basic Pitch и MediaPipe без внешних AI API.
 

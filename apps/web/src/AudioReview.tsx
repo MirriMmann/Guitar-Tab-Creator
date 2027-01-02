@@ -396,9 +396,9 @@ function ProposalChange({proposal:p,selected,visual}:{proposal:Proposal;selected
 function AudioPlot({analysis:a,time,onSeek}:{analysis:Analysis;time:number;onSeek:(t:number)=>void}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const start=a.features.start_us,end=a.features.frames.at(-1)?.time_us||start+1;
-  useEffect(()=>{const el=canvas.current;if(!el)return;const ctx=el.getContext('2d')!;ctx.fillStyle='#0a121b';ctx.fillRect(0,0,600,260);const spec=a.features.spectrogram;spec.forEach((column,x)=>column.forEach((v,y)=>{ctx.fillStyle=`rgba(202,142,73,${Math.min(0.65,v/200)})`;ctx.fillRect(x/spec.length*600,260-(y+1)/80*260,600/spec.length+1,260/80+1);}));
+  useEffect(()=>{const el=canvas.current;if(!el)return;const ctx=el.getContext('2d')!;ctx.fillStyle='#19191d';ctx.fillRect(0,0,600,260);const spec=a.features.spectrogram;spec.forEach((column,x)=>column.forEach((v,y)=>{ctx.fillStyle=`rgba(210,96,75,${Math.min(0.65,v/200)})`;ctx.fillRect(x/spec.length*600,260-(y+1)/80*260,600/spec.length+1,260/80+1);}));
     const lo=69+12*Math.log2(a.config.fmin*a.features.preprocess.pitch_scale/a.config.a4),hi=69+12*Math.log2(a.config.fmax*4*a.features.preprocess.pitch_scale/a.config.a4);
-    ctx.fillStyle='#8ea1ad';ctx.font='12px monospace';for(let m=Math.ceil(lo);m<hi;m++){if(m%12===0){const y=260-(m-lo)/(hi-lo)*260;ctx.fillText(pitch(m),3,y);ctx.strokeStyle='#ffffff15';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(600,y);ctx.stroke();}}
+    ctx.fillStyle='#e3e1dd';ctx.font='12px monospace';for(let m=Math.ceil(lo);m<hi;m++){if(m%12===0){const y=260-(m-lo)/(hi-lo)*260;ctx.fillText(pitch(m),3,y);ctx.strokeStyle='#ffffff15';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(600,y);ctx.stroke();}}
     ctx.lineWidth=2;ctx.strokeStyle='#a5e5d3';ctx.beginPath();let pen=false;a.features.frames.forEach(f=>{if(f.midi===null){pen=false;return;}const x=(f.time_us-start)/(end-start)*600,y=260-(f.midi-lo)/(hi-lo)*260;if(pen)ctx.lineTo(x,y);else ctx.moveTo(x,y);pen=true;});ctx.stroke();
       const x=(time*1e6-start)/(end-start)*600;if(x>=0&&x<=600){ctx.strokeStyle='#ffffff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,260);ctx.stroke();}
   },[a,time]);
